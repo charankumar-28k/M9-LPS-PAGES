@@ -1,0 +1,322 @@
+import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import PageHeader from '../components/PageHeader';
+import FloatingCart from '../components/FloatingCart';
+import Sidebar from '../components/Sidebar';
+import EventPage from './EventPage';
+
+const pub = (path) => `${import.meta.env.BASE_URL}${path.replace(/^\//, '')}`;
+
+const SLIDES = [
+  {
+    src: pub('/hero-1.jpg'),
+    kick: 'Ceremonies',
+    title: 'Traditional Weddings',
+    desc: 'Silks, jewellery, rituals and every family group, photographed with time and care.',
+  },
+  {
+    src: pub('/hero-2.jpg'),
+    kick: 'Cinematic coverage',
+    title: 'Wedding Films',
+    desc: 'Gimbal-smooth film of the ceremony, the reception and the quiet moments between.',
+  },
+  {
+    src: pub('/hero-3.jpg'),
+    kick: 'Maternity',
+    title: 'Maternity Stories',
+    desc: 'Relaxed outdoor sessions in soft light, for the months before your family grows.',
+  },
+  {
+    src: pub('/hero-4.jpg'),
+    kick: 'Keepsakes',
+    title: 'Printed Albums',
+    desc: 'Your favourite frames, chosen with you and printed to keep for the next generation.',
+  },
+];
+
+const EZ = 'cubic-bezier(.77,0,.18,1)';
+const EO = 'cubic-bezier(.2,.7,.2,1)';
+
+export default function LandingPage() {
+  const location = useLocation();
+  const heroRef = useRef(null);
+  const bgRef = useRef(null);
+  const cardsRef = useRef(null);
+  const fillRef = useRef(null);
+  const kickRef = useRef(null);
+  const ttlRef = useRef(null);
+  const descRef = useRef(null);
+  const ctaRef = useRef(null);
+  const numRef = useRef(null);
+  const eventsRef = useRef(null);
+
+  const [showCart, setShowCart] = useState(false);
+
+  // Scroll to #events if navigated back from booking steps (e.g. /#events)
+  useEffect(() => {
+    if (location.hash === '#events' && eventsRef.current) {
+      eventsRef.current.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [location.hash]);
+
+  // Show FloatingCart only once scrolled past the hero into the bottom Event selection section
+  useEffect(() => {
+    const el = eventsRef.current;
+    if (!el) return;
+    if (typeof IntersectionObserver !== 'undefined') {
+      const obs = new IntersectionObserver(
+        ([entry]) => setShowCart(entry.isIntersecting),
+        { threshold: 0.15 }
+      );
+      obs.observe(el);
+      return () => obs.disconnect();
+    }
+    const checkScroll = () => {
+      const rect = el.getBoundingClientRect();
+      setShowCart(rect.top < window.innerHeight * 0.85);
+    };
+    checkScroll();
+    window.addEventListener('scroll', checkScroll, { passive: true });
+    return () => window.removeEventListener('scroll', checkScroll);
+  }, []);
+
+  // Hero carousel logic (matching the original hero slider)
+  useEffect(() => {
+    const hero = heroRef.current;
+    const bg = bgRef.current;
+    const cards = cardsRef.current;
+    const fill = fillRef.current;
+    if (!hero || !bg || !cards || !fill) return;
+
+    const D = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1;
+    const els = [kickRef.current, ttlRef.current, descRef.current, ctaRef.current, numRef.current].filter(Boolean);
+    const url = (i) => `url("${SLIDES[i].src}")`;
+
+    let order = [0, 1, 2, 3];
+    let busy = false;
+    let bar = null;
+    let destroyed = false;
+
+    function mk(i) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'm9-card';
+      b.dataset.i = String(i);
+      b.setAttribute('aria-label', `Show ${SLIDES[i].title}`);
+      b.style.backgroundImage = url(i);
+      b.innerHTML = `<span><small>${SLIDES[i].kick}</small><b>${SLIDES[i].title}</b></span>`;
+      b.onclick = () => go(i);
+      return b;
+    }
+
+    function paint() {
+      const s = SLIDES[order[0]];
+      if (kickRef.current) kickRef.current.textContent = s.kick;
+      if (ttlRef.current) ttlRef.current.textContent = s.title;
+      if (descRef.current) descRef.current.textContent = s.desc;
+      if (numRef.current) numRef.current.textContent = String(order[0] + 1).padStart(2, '0');
+    }
+
+    function textIn() {
+      els.forEach((e, n) => {
+        e.animate(
+          [{ opacity: 0, transform: 'translateY(28px)' }, { opacity: 1, transform: 'none' }],
+          { duration: 700 * D, delay: n * 90 * D, easing: EO, fill: 'backwards' }
+        );
+      });
+    }
+
+    function play() {
+      if (!D || destroyed) return;
+      if (bar) bar.cancel();
+      bar = fill.animate(
+        [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }],
+        { duration: 5000, easing: 'linear', fill: 'forwards' }
+      );
+      bar.onfinish = () => {
+        if (!destroyed) go(order[1]);
+      };
+    }
+
+    function go(t) {
+      if (busy || t === order[0] || destroyed) return;
+      busy = true;
+      if (bar) bar.cancel();
+
+      const outs = els.map((e) =>
+        e.animate(
+          [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-18px)' }],
+          { duration: 380 * D, easing: 'ease-in', fill: 'forwards' }
+        )
+      );
+
+      const kids = [...cards.children];
+      const from = kids.find((c) => +c.dataset.i === t);
+      if (!from) {
+        busy = false;
+        return;
+      }
+
+      const hr = hero.getBoundingClientRect();
+      const fr = from.getBoundingClientRect();
+      const old = {};
+      kids.forEach((c) => {
+        if (c !== from) old[c.dataset.i] = c.getBoundingClientRect().left;
+      });
+
+      const idx = order.indexOf(t);
+      const no = order.slice(idx).concat(order.slice(0, idx));
+
+      const ov = document.createElement('div');
+      ov.className = 'm9-ov';
+      ov.style.backgroundImage = url(t);
+      const L = fr.left - hr.left;
+      const T = fr.top - hr.top;
+      Object.assign(ov.style, {
+        left: `${L}px`,
+        top: `${T}px`,
+        width: `${fr.width}px`,
+        height: `${fr.height}px`,
+        borderRadius: '14px',
+      });
+      hero.append(ov);
+
+      no.slice(1).forEach((i) => {
+        const el = kids.find((c) => +c.dataset.i === i && c !== from);
+        cards.append(el || mk(i));
+      });
+      from.remove();
+
+      [...cards.children].forEach((el) => {
+        const i = el.dataset.i;
+        if (old[i] != null) {
+          const dx = old[i] - el.getBoundingClientRect().left;
+          if (dx) {
+            el.animate(
+              [{ transform: `translateX(${dx}px)` }, { transform: 'none' }],
+              { duration: 900 * D, delay: 150 * D, easing: EZ }
+            );
+          }
+        } else {
+          el.animate(
+            [{ opacity: 0, transform: 'translateX(40px)' }, { opacity: 1, transform: 'none' }],
+            { duration: 700 * D, delay: 500 * D, easing: EO, fill: 'backwards' }
+          );
+        }
+      });
+
+      ov.animate(
+        [
+          { left: `${L}px`, top: `${T}px`, width: `${fr.width}px`, height: `${fr.height}px`, borderRadius: '14px' },
+          { left: '0px', top: '0px', width: `${hr.width}px`, height: `${hr.height}px`, borderRadius: '0px' },
+        ],
+        { duration: 1000 * D, easing: EZ, fill: 'forwards' }
+      ).finished.then(() => {
+        if (destroyed) return;
+        order = no;
+        bg.style.backgroundImage = url(t);
+        ov.remove();
+        outs.forEach((o) => o.cancel());
+        paint();
+        textIn();
+        busy = false;
+        play();
+      });
+    }
+
+    const prevBtn = hero.querySelector('#m9-prev');
+    const nxtBtn = hero.querySelector('#m9-nxt');
+    if (nxtBtn) nxtBtn.onclick = () => go(order[1]);
+    if (prevBtn) prevBtn.onclick = () => go(order[order.length - 1]);
+
+    cards.innerHTML = '';
+    bg.style.backgroundImage = url(0);
+    order.slice(1).forEach((i) => cards.append(mk(i)));
+    paint();
+    textIn();
+    play();
+
+    return () => {
+      destroyed = true;
+      if (bar) bar.cancel();
+      cards.innerHTML = '';
+      hero.querySelectorAll('.m9-ov').forEach((el) => el.remove());
+    };
+  }, []);
+
+  const scrollToEvents = (e) => {
+    e.preventDefault();
+    eventsRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  return (
+    <div id="top" style={{ background: '#FFFFFF', minHeight: '100vh' }}>
+      <header className="m9-landing-header">
+        <a className="m9-logo" href="#top" aria-label="Memories 9">
+          <img src={pub('/memories-9-logo.png')} alt="Memories 9" className="m9-logo-img" />
+        </a>
+        <nav aria-label="Main" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <a href="#events" onClick={scrollToEvents}>Book a date</a>
+          <a href="/?dashboard=overview">User Dashboard</a>
+        </nav>
+      </header>
+
+      <main>
+        <div className="m9-hero" ref={heroRef} role="region" aria-label="What we shoot">
+          <div className="m9-bg" ref={bgRef} />
+          <div className="m9-shade" />
+          <div className="m9-txt" aria-live="polite">
+            <p className="m9-kick" ref={kickRef} />
+            <h1 ref={ttlRef} />
+            <p className="m9-desc" ref={descRef} />
+            <a className="m9-cta" ref={ctaRef} href="#events" onClick={scrollToEvents}>
+              <i />
+              Get Started
+            </a>
+            <div className="m9-scroll-wrap">
+              <a
+                className="m9-scroll-down"
+                href="#events"
+                onClick={scrollToEvents}
+                aria-label="Scroll down to events"
+              >
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <polyline points="6 7 12 13 18 7" />
+                  <polyline points="6 13 12 19 18 13" />
+                </svg>
+                <span>Scroll down</span>
+              </a>
+            </div>
+          </div>
+          <div className="m9-cards" ref={cardsRef} />
+          <div className="m9-ctrl">
+            <button id="m9-prev" type="button" aria-label="Previous slide">&#8249;</button>
+            <button id="m9-nxt" type="button" aria-label="Next slide">&#8250;</button>
+            <div className="m9-bar"><i ref={fillRef} /></div>
+          </div>
+          <div className="m9-num" ref={numRef}>01</div>
+        </div>
+      </main>
+
+      <section id="events" ref={eventsRef} className="m9-events-section">
+        <Sidebar currentPath="/#events" sticky />
+        <div className="m9-events-content">
+          <PageHeader path="/event-booking-experience" />
+          <EventPage />
+        </div>
+      </section>
+
+      {showCart && <FloatingCart />}
+    </div>
+  );
+}

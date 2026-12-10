@@ -1,0 +1,28 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "photography_landing_page": {
+      "root": "Photography_Landing_page",
+      "framework": "vite"
+    },
+    "m9": {
+      "root": "Photography_Landing_page/M9",
+      "framework": "vite"
+    },
+    "products": {
+      "root": "Photography_Landing_page/products",
+      "framework": "vite"
+    }
+  },
+  "redirects": [
+    { "source": "/m9", "destination": "/m9/", "permanent": false },
+    { "source": "/products", "destination": "/products/", "permanent": false }
+  ],
+  "rewrites": [
+    { "source": "/m9/", "destination": { "service": "m9", "path": "/index.html" } },
+    { "source": "/m9/(.*)", "destination": { "service": "m9", "path": "/$1" } },
+    { "source": "/products/", "destination": { "service": "products", "path": "/index.html" } },
+    { "source": "/products/(.*)", "destination": { "service": "products", "path": "/$1" } },
+    { "source": "/(.*)", "destination": { "service": "photography_landing_page" } }
+  ]
+}
