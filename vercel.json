@@ -7,11 +7,19 @@
     },
     "m9": {
       "root": "Photography_Landing_page/M9",
-      "framework": "vite"
+      "framework": "vite",
+      "rewrites": [
+        { "source": "/m9/", "destination": "/index.html" },
+        { "source": "/m9/:path(.*)", "destination": "/:path" }
+      ]
     },
     "products": {
       "root": "Photography_Landing_page/products",
-      "framework": "vite"
+      "framework": "vite",
+      "rewrites": [
+        { "source": "/products/", "destination": "/index.html" },
+        { "source": "/products/:path(.*)", "destination": "/:path" }
+      ]
     }
   },
   "redirects": [
@@ -19,10 +27,8 @@
     { "source": "/products", "destination": "/products/", "permanent": false }
   ],
   "rewrites": [
-    { "source": "/m9/", "destination": { "service": "m9", "path": "/index.html" } },
-    { "source": "/m9/(.*)", "destination": { "service": "m9", "path": "/$1" } },
-    { "source": "/products/", "destination": { "service": "products", "path": "/index.html" } },
-    { "source": "/products/(.*)", "destination": { "service": "products", "path": "/$1" } },
+    { "source": "/m9/(.*)", "destination": { "service": "m9" } },
+    { "source": "/products/(.*)", "destination": { "service": "products" } },
     { "source": "/(.*)", "destination": { "service": "photography_landing_page" } }
   ]
 }
