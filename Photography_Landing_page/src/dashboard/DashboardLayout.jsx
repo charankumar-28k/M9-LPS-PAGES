@@ -1,0 +1,439 @@
+import React, { useState } from 'react';
+
+export const USER_AVATAR =
+  'https://lh3.googleusercontent.com/aida/ALJJyrCV254cYw-YOcoIoh9aeGnWZepiDkLTCSH4SAlPhbeNXsh5danlFkBGq4shdfoXrFZYdWi_807YRjySFU3J4dXkLPzUb6BxTG2MapuFT6_IyecArusx3blUrt3sSruDRFgGJSEs8RtCkSG502cSiQrvompFsSHatckEmwO06s7hRk1EOLe6pgf4r1E7s195Z4tUqVG_9oPJdQ2qasFwOUG0HvGm5I8TtlWWwjLCSxztpFE26ef8tw';
+
+export const NAV_ITEMS = [
+  { id: 'overview', label: 'Dashboard', shortLabel: 'Home', icon: 'space_dashboard' },
+  { id: 'profile', label: 'My Profile', shortLabel: 'Profile', icon: 'person' },
+  { id: 'enquiries', label: 'My Enquiries', shortLabel: 'Enquiries', icon: 'mail' },
+  { id: 'bookings', label: 'My Bookings', shortLabel: 'Bookings', icon: 'event_available' },
+  { id: 'orders', label: 'My Orders', shortLabel: 'Orders', icon: 'inventory_2' },
+  { id: 'memories', label: 'My Memories', shortLabel: 'Memories', icon: 'photo_library' },
+  { id: 'loyalty', label: 'My Loyalty', shortLabel: 'Loyalty', icon: 'stars' },
+  { id: 'addresses', label: 'My Addresses', shortLabel: 'Addresses', icon: 'location_on' },
+  { id: 'notifications', label: 'Notifications', shortLabel: 'Alerts', icon: 'notifications' },
+  { id: 'support', label: 'Support', shortLabel: 'Support', icon: 'support_agent' },
+];
+
+const MOBILE_BOTTOM_TABS = ['overview', 'bookings', 'orders', 'profile'];
+
+export default function DashboardLayout({
+  activeTab,
+  onSelectTab,
+  unreadCount,
+  pageTitle,
+  pageSubtitle,
+  searchQuery,
+  onSearchChange,
+  journey,
+  onChangeExperience,
+  onSignOut,
+  children,
+}) {
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+
+  const handleNav = (id) => {
+    onSelectTab(id);
+    setDrawerOpen(false);
+    setProfileMenuOpen(false);
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col lg:flex-row bg-canvas-bg text-on-surface font-body">
+      {/* Desktop Persistent Left Sidebar */}
+      <aside className="hidden lg:flex lg:w-64 shrink-0 bg-sidebar-bg border-r border-border-beige min-h-screen flex-col justify-between p-gutter-lg sticky top-0 h-screen overflow-y-auto">
+        <div className="flex flex-col gap-gutter-lg">
+          <div className="px-gutter-sm pt-gutter-xs pb-gutter-md border-b border-border-beige">
+            <span className="font-brand text-brand-wordmark text-antique-ochre-gold block">Memories 9</span>
+            <span className="text-label-sm text-secondary-text uppercase tracking-wider">
+              Customer Atelier
+            </span>
+          </div>
+
+          {onChangeExperience && (
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={onChangeExperience}
+                className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded bg-accent-tint/50 border border-border-beige text-left hover:bg-accent-tint transition-colors duration-state-change cursor-pointer"
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <span className="material-symbols-outlined text-title-md text-on-accent-tint shrink-0" aria-hidden="true">
+                    {journey === 'products' ? 'photo_album' : 'photo_camera'}
+                  </span>
+                  <span className="text-label-md text-primary truncate">
+                    {journey === 'products' ? 'Media to Products' : 'Book Any Event'}
+                  </span>
+                </span>
+                <span className="text-label-sm text-gold-deep shrink-0">Switch</span>
+              </button>
+              <div className="grid grid-cols-2 gap-1.5">
+                <a
+                  href="/m9/"
+                  className="px-2.5 py-1.5 rounded border border-border-beige bg-surface text-label-sm text-primary text-center hover:bg-accent-tint/40 transition-colors"
+                >
+                  Events App
+                </a>
+                <a
+                  href="/products/"
+                  className="px-2.5 py-1.5 rounded border border-border-beige bg-surface text-label-sm text-primary text-center hover:bg-accent-tint/40 transition-colors"
+                >
+                  Products App
+                </a>
+              </div>
+            </div>
+          )}
+
+          <nav aria-label="Account navigation" className="flex flex-col gap-gutter-xs">
+            {NAV_ITEMS.map((item) => {
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleNav(item.id)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded font-body text-label-lg transition-colors duration-state-change cursor-pointer text-left ${
+                    isActive
+                      ? 'bg-accent text-on-accent font-semibold'
+                      : 'text-primary hover:bg-surface/60'
+                  }`}
+                >
+                  <span className="flex items-center gap-3">
+                    <span
+                      className={`material-symbols-outlined text-title-lg ${
+                        isActive ? 'text-on-accent' : 'text-secondary-text'
+                      }`}
+                      aria-hidden="true"
+                    >
+                      {item.icon}
+                    </span>
+                    <span>{item.label}</span>
+                  </span>
+                  {item.id === 'notifications' && unreadCount > 0 && (
+                    <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-label-sm tabular-nums">
+                      {unreadCount}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        {/* Bottom Account & Logout */}
+        <div className="pt-gutter-md border-t border-border-beige flex flex-col gap-gutter-sm">
+          <button
+            type="button"
+            onClick={() => handleNav('profile')}
+            className="flex items-center gap-3 px-2 py-1.5 rounded hover:bg-surface/60 text-left transition-colors cursor-pointer"
+          >
+            <img
+              src={USER_AVATAR}
+              alt="Ananya Sharma"
+              className="w-10 h-10 rounded-full object-cover border border-border-beige shrink-0"
+            />
+            <div className="min-w-0">
+              <p className="text-title-sm text-primary truncate">Ananya Sharma</p>
+              <p className="text-body-sm text-secondary-text tabular-nums">ID: M9-20481</p>
+            </div>
+          </button>
+          <button
+            type="button"
+            onClick={onSignOut}
+            className="flex items-center gap-3 px-3 py-2 rounded text-secondary-text hover:text-primary hover:bg-surface/60 font-body text-label-md transition-colors duration-state-change cursor-pointer"
+          >
+            <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+              logout
+            </span>
+            <span>Log Out</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* Mobile Top Header */}
+      <header className="lg:hidden sticky top-0 z-30 bg-sidebar-bg border-b border-border-beige px-4 py-3 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <button
+            type="button"
+            aria-label="Open navigation menu"
+            onClick={() => setDrawerOpen(true)}
+            className="inline-flex items-center justify-center w-10 h-10 rounded bg-surface border border-border-beige text-primary cursor-pointer"
+          >
+            <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+              menu
+            </span>
+          </button>
+          <div className="min-w-0">
+            <span className="font-brand text-2xl text-antique-ochre-gold block leading-none">Memories 9</span>
+            <span className="text-label-sm text-secondary-text truncate block">{pageTitle}</span>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            aria-label={`Notifications (${unreadCount} unread)`}
+            onClick={() => handleNav('notifications')}
+            className="relative inline-flex items-center justify-center w-10 h-10 rounded bg-surface border border-border-beige text-primary cursor-pointer"
+          >
+            <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+              notifications
+            </span>
+            {unreadCount > 0 && (
+              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-label-sm flex items-center justify-center tabular-nums">
+                {unreadCount}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            aria-label="My Profile"
+            onClick={() => handleNav('profile')}
+            className="w-10 h-10 rounded-full overflow-hidden border border-border-beige cursor-pointer"
+          >
+            <img src={USER_AVATAR} alt="Ananya Sharma" className="w-full h-full object-cover" />
+          </button>
+        </div>
+      </header>
+
+      {/* Mobile Slide-Over Navigation Drawer */}
+      {drawerOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div
+            className="fixed inset-0 bg-heading/40"
+            onClick={() => setDrawerOpen(false)}
+            aria-hidden="true"
+          />
+          <aside className="relative w-72 max-w-[85vw] bg-sidebar-bg border-r border-border-beige min-h-full flex flex-col justify-between p-5 z-10 overflow-y-auto">
+            <div className="flex flex-col gap-5">
+              <div className="flex items-center justify-between pb-4 border-b border-border-beige">
+                <div>
+                  <span className="font-brand text-brand-wordmark text-antique-ochre-gold block">Memories 9</span>
+                  <span className="text-label-sm text-secondary-text uppercase tracking-wider">
+                    Customer Atelier
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close navigation menu"
+                  onClick={() => setDrawerOpen(false)}
+                  className="inline-flex items-center justify-center w-9 h-9 rounded bg-surface border border-border-beige text-primary cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                    close
+                  </span>
+                </button>
+              </div>
+
+              <nav aria-label="Mobile account navigation" className="flex flex-col gap-1">
+                {NAV_ITEMS.map((item) => {
+                  const isActive = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => handleNav(item.id)}
+                      className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded font-body text-label-lg text-left cursor-pointer ${
+                        isActive
+                          ? 'bg-accent text-on-accent font-semibold'
+                          : 'text-primary hover:bg-surface/60'
+                      }`}
+                    >
+                      <span className="flex items-center gap-3">
+                        <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+                          {item.icon}
+                        </span>
+                        <span>{item.label}</span>
+                      </span>
+                      {item.id === 'notifications' && unreadCount > 0 && (
+                        <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-label-sm tabular-nums">
+                          {unreadCount}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </nav>
+            </div>
+
+            <div className="pt-4 border-t border-border-beige flex flex-col gap-1">
+              {onChangeExperience && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDrawerOpen(false);
+                    onChangeExperience();
+                  }}
+                  className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded bg-accent-tint/50 border border-border-beige text-primary font-body text-label-md cursor-pointer mb-1"
+                >
+                  <span className="flex items-center gap-2">
+                    <span className="material-symbols-outlined text-title-md text-on-accent-tint" aria-hidden="true">
+                      {journey === 'products' ? 'photo_album' : 'photo_camera'}
+                    </span>
+                    <span>{journey === 'products' ? 'Media to Products' : 'Book Any Event'}</span>
+                  </span>
+                  <span className="text-label-sm text-gold-deep">Switch</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onSignOut}
+                className="w-full flex items-center gap-3 px-3 py-2.5 rounded text-secondary-text hover:text-primary hover:bg-surface/60 font-body text-label-md cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                  logout
+                </span>
+                <span>Log Out</span>
+              </button>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* Main Workspace */}
+      <div className="flex-1 min-w-0 flex flex-col pb-20 lg:pb-0">
+        {/* Desktop Top Header */}
+        <header className="hidden lg:flex bg-canvas-bg border-b border-border-beige px-gutter-xl py-4 items-center justify-between gap-gutter-lg">
+          <div>
+            <h1 className="font-headline text-headline-lg text-heading">{pageTitle}</h1>
+            <p className="text-body-sm text-secondary-text">{pageSubtitle}</p>
+          </div>
+
+          <div className="flex items-center gap-gutter-md">
+            <label className="relative flex items-center w-72">
+              <span
+                className="material-symbols-outlined text-title-md text-secondary-text absolute left-3 pointer-events-none"
+                aria-hidden="true"
+              >
+                search
+              </span>
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => onSearchChange(e.target.value)}
+                placeholder="Search bookings, orders, or IDs"
+                className="w-full pl-10 pr-4 py-2 rounded bg-surface border border-border-beige text-body-sm text-heading placeholder:text-secondary-text focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none"
+              />
+            </label>
+
+            <button
+              type="button"
+              onClick={() => handleNav('notifications')}
+              aria-label={`Notifications (${unreadCount} unread)`}
+              className="relative inline-flex items-center justify-center w-10 h-10 rounded bg-surface text-primary border border-border-beige hover:bg-sidebar-bg transition-colors duration-state-change cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+                notifications
+              </span>
+              {unreadCount > 0 && (
+                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-label-sm flex items-center justify-center tabular-nums">
+                  {unreadCount}
+                </span>
+              )}
+            </button>
+
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setProfileMenuOpen((v) => !v)}
+                aria-label="Account profile menu"
+                aria-expanded={profileMenuOpen}
+                className="flex items-center gap-2.5 pl-1.5 pr-3 py-1.5 rounded bg-surface border border-border-beige hover:bg-sidebar-bg transition-colors duration-state-change cursor-pointer"
+              >
+                <img
+                  src={USER_AVATAR}
+                  alt="Ananya Sharma"
+                  className="w-7 h-7 rounded-full object-cover"
+                />
+                <span className="text-label-md text-primary">Ananya</span>
+                <span className="material-symbols-outlined text-title-sm text-secondary-text" aria-hidden="true">
+                  expand_more
+                </span>
+              </button>
+
+              {profileMenuOpen && (
+                <div className="absolute right-0 mt-2 w-48 bg-surface border border-border-beige rounded-md shadow-lg py-1.5 z-40">
+                  <button
+                    type="button"
+                    onClick={() => handleNav('profile')}
+                    className="w-full px-4 py-2 text-left text-body-sm text-heading hover:bg-sidebar-bg flex items-center gap-2 cursor-pointer"
+                  >
+                    <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                      person
+                    </span>
+                    <span>My Profile</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleNav('loyalty')}
+                    className="w-full px-4 py-2 text-left text-body-sm text-heading hover:bg-sidebar-bg flex items-center gap-2 cursor-pointer"
+                  >
+                    <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                      stars
+                    </span>
+                    <span>My Loyalty (245 pts)</span>
+                  </button>
+                  <div className="my-1 border-t border-border-beige" />
+                  <button
+                    type="button"
+                    onClick={onSignOut}
+                    className="w-full px-4 py-2 text-left text-body-sm text-error hover:bg-error-tint flex items-center gap-2 cursor-pointer"
+                  >
+                    <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                      logout
+                    </span>
+                    <span>Log Out</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </header>
+
+        {/* Main Content */}
+        <main className="p-4 sm:p-6 lg:p-gutter-xl flex flex-col gap-gutter-lg max-w-7xl w-full mx-auto">
+          {children}
+        </main>
+      </div>
+
+      {/* Mobile Bottom Navigation Bar */}
+      <nav
+        aria-label="Mobile quick navigation"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-surface border-t border-border-beige px-2 py-1.5 grid grid-cols-5 gap-1"
+      >
+        {MOBILE_BOTTOM_TABS.map((tabId) => {
+          const item = NAV_ITEMS.find((n) => n.id === tabId);
+          const isActive = activeTab === tabId;
+          return (
+            <button
+              key={tabId}
+              type="button"
+              onClick={() => handleNav(tabId)}
+              className={`flex flex-col items-center justify-center py-1 rounded text-label-sm cursor-pointer ${
+                isActive ? 'text-primary font-semibold bg-accent-tint/60' : 'text-secondary-text'
+              }`}
+            >
+              <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+                {item.icon}
+              </span>
+              <span className="truncate">{item.shortLabel}</span>
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => setDrawerOpen(true)}
+          className="flex flex-col items-center justify-center py-1 rounded text-label-sm text-secondary-text cursor-pointer"
+        >
+          <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+            apps
+          </span>
+          <span>More</span>
+        </button>
+      </nav>
+    </div>
+  );
+}

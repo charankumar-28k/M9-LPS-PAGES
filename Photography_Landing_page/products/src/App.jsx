@@ -1,0 +1,92 @@
+import React, { useEffect } from 'react';
+import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { StoreProvider } from './context/StoreContext';
+import Layout from './components/Layout';
+
+import HomePage from './pages/HomePage';
+import ShopPage from './pages/ShopPage';
+import CollectionsPage from './pages/CollectionsPage';
+import SearchPage from './pages/SearchPage';
+import ProductDetailsPage from './pages/ProductDetailsPage';
+import ProductCustomizePage from './pages/ProductCustomizePage';
+import ProductPreviewPage from './pages/ProductPreviewPage';
+import CartPage from './pages/CartPage';
+import WishlistPage from './pages/WishlistPage';
+import CheckoutPage from './pages/CheckoutPage';
+import PaymentPage from './pages/PaymentPage';
+import OrderReviewPage from './pages/OrderReviewPage';
+import OrderConfirmationPage from './pages/OrderConfirmationPage';
+import AboutPage from './pages/AboutPage';
+import ContactPage from './pages/ContactPage';
+import PoliciesPage from './pages/PoliciesPage';
+
+function DashboardRedirect({ tab = 'overview' }) {
+  useEffect(() => {
+    window.location.replace(`/?dashboard=${tab}`);
+  }, [tab]);
+
+  return (
+    <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 py-16 text-center">
+      <p className="font-body-md text-body-md text-on-surface-variant">
+        Opening Memories 9 User Dashboard…
+      </p>
+    </main>
+  );
+}
+
+function ScrollHandler() {
+  const { pathname, hash } = useLocation();
+
+  useEffect(() => {
+    if (hash) {
+      const id = hash.slice(1);
+      const timer = setTimeout(() => {
+        const el = document.getElementById(id);
+        if (el) el.scrollIntoView({ behavior: 'smooth' });
+      }, 60);
+      return () => clearTimeout(timer);
+    }
+    window.scrollTo(0, 0);
+  }, [pathname, hash]);
+
+  return null;
+}
+
+export default function App() {
+  return (
+    <StoreProvider>
+      <HashRouter>
+        <ScrollHandler />
+        <Layout>
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/index" element={<Navigate to="/" replace />} />
+            <Route path="/shop" element={<ShopPage />} />
+            <Route path="/collections" element={<CollectionsPage />} />
+            <Route path="/search" element={<SearchPage />} />
+            <Route path="/product-details" element={<ProductDetailsPage />} />
+            <Route path="/product-customize" element={<ProductCustomizePage />} />
+            <Route path="/product-preview" element={<ProductPreviewPage />} />
+            <Route path="/cart" element={<CartPage />} />
+            <Route path="/wishlist" element={<WishlistPage />} />
+            <Route path="/checkout" element={<CheckoutPage />} />
+            <Route path="/payment" element={<PaymentPage />} />
+            <Route path="/order-review" element={<OrderReviewPage />} />
+            <Route path="/order-confirmation" element={<OrderConfirmationPage />} />
+            <Route path="/orders" element={<DashboardRedirect tab="orders" />} />
+            <Route path="/order-details" element={<DashboardRedirect tab="orders" />} />
+            <Route path="/order-tracking" element={<DashboardRedirect tab="orders" />} />
+            <Route path="/account" element={<DashboardRedirect tab="overview" />} />
+            <Route path="/profile" element={<DashboardRedirect tab="profile" />} />
+            <Route path="/addresses" element={<DashboardRedirect tab="addresses" />} />
+            <Route path="/loyalty" element={<DashboardRedirect tab="loyalty" />} />
+            <Route path="/about" element={<AboutPage />} />
+            <Route path="/contact" element={<ContactPage />} />
+            <Route path="/policies" element={<PoliciesPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Layout>
+      </HashRouter>
+    </StoreProvider>
+  );
+}

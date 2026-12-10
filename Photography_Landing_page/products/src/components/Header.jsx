@@ -1,0 +1,485 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useStore } from '../context/StoreContext';
+
+const MEGA_MENUS = {
+  Shop: {
+    cols: [
+      {
+        heading: 'Shop by Product',
+        items: [
+          ['Photo Frames', '/shop'],
+          ['Photo Calendars', '/shop'],
+          ['Premium Albums', '/shop'],
+          ['Photo Prints', '/shop'],
+          ['Polaroids', '/shop'],
+          ['Shop All Products', '/shop', true],
+        ],
+      },
+      {
+        heading: 'Combos & Sets',
+        items: [
+          ['Family Memories Combo', '/shop'],
+          ['Memory Starter Combos', '/shop'],
+          ["Teacher's Memories Combos", '/shop'],
+          ['Signature Collection Combos', '/shop'],
+          ['My Gang Combos', '/shop'],
+        ],
+      },
+      {
+        heading: 'My Shopping',
+        items: [
+          ['My Wishlist', '/wishlist'],
+          ['My Cart', '/cart'],
+          ['My Orders', '/?dashboard=orders', false, true],
+          ['Order Tracking', '/?dashboard=orders', false, true],
+        ],
+      },
+    ],
+    feat: {
+      img: './images/product-13-a3-premium-album.jpg',
+      title: 'Premium Albums',
+      desc: 'Turn your favourite photographs into timeless albums.',
+      cta: 'Shop Now',
+      to: '/shop',
+    },
+  },
+  Collections: {
+    cols: [
+      {
+        heading: 'By Occasion',
+        items: [
+          ['Wedding Memories', '/shop'],
+          ['Maternity & Baby Milestones', '/shop'],
+          ['Newborn Memories', '/shop'],
+          ['Family & Anniversary', '/shop'],
+          ['Puberty Memories', '/shop'],
+        ],
+      },
+      {
+        heading: 'Celebrate & Learn',
+        items: [
+          ['Festival Memories', '/shop'],
+          ['Celebration Memories', '/shop'],
+          ['Academic Memories', '/shop'],
+          ['Corporate Memories', '/shop'],
+          ['All Collections', '/collections', true],
+        ],
+      },
+    ],
+    feat: {
+      img: './images/occasion-wedding.jpg',
+      title: 'Wedding Memories',
+      desc: 'Preserve every ritual, rhythm and smile.',
+      cta: 'Explore Collections',
+      to: '/collections',
+    },
+  },
+  'About Us': {
+    cols: [
+      {
+        heading: 'Who We Are',
+        items: [
+          ['Our Story & Craftsmanship', '/about'],
+          ['Milestones Since 2001', '/about'],
+          ['Our Promise', '/about'],
+          ['Customer Stories', '/about'],
+        ],
+      },
+      {
+        heading: 'Help & Policies',
+        items: [
+          ['Shipping, Returns & Privacy', '/policies'],
+          ['Frequently Asked Questions', '/contact#faq'],
+          ['Contact Us', '/contact'],
+        ],
+      },
+    ],
+    feat: {
+      img: './images/product-25-suitcase-type-album.jpg',
+      title: 'Since 2001',
+      desc: 'Quality, creativity and thoughtful craftsmanship.',
+      cta: 'Discover Our Story',
+      to: '/about',
+    },
+  },
+};
+
+export default function Header() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { wishlistIds, cartCount } = useStore();
+
+  const [openMenu, setOpenMenu] = useState(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const headerRef = useRef(null);
+  const closeTimerRef = useRef(null);
+
+  const path = location.pathname;
+  const isActive = (target) => {
+    if (target === '/') return path === '/' || path === '/index';
+    return path === target;
+  };
+
+  useEffect(() => {
+    setOpenMenu(null);
+    setMobileMenuOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    const onDocClick = (e) => {
+      if (headerRef.current && !headerRef.current.contains(e.target)) {
+        setOpenMenu(null);
+      }
+    };
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setOpenMenu(null);
+        setMobileMenuOpen(false);
+      }
+    };
+    document.addEventListener('click', onDocClick);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('click', onDocClick);
+      document.removeEventListener('keydown', onKeyDown);
+      clearTimeout(closeTimerRef.current);
+    };
+  }, []);
+
+  const showMenu = (key) => {
+    clearTimeout(closeTimerRef.current);
+    setOpenMenu(key);
+  };
+
+  const scheduleClose = () => {
+    clearTimeout(closeTimerRef.current);
+    closeTimerRef.current = setTimeout(() => setOpenMenu(null), 160);
+  };
+
+  const linkClass = (active) =>
+    active
+      ? 'text-primary font-semibold border-b-2 border-primary pb-1 hover:text-primary transition-colors duration-200 whitespace-nowrap'
+      : 'text-on-surface-variant hover:text-primary transition-colors duration-200 whitespace-nowrap pb-1 border-b-2 border-transparent';
+
+  const activeMega = openMenu ? MEGA_MENUS[openMenu] : null;
+
+  return (
+    <header
+      ref={headerRef}
+      className="bg-surface-container-low docked full-width top-0 sticky z-50 border-b border-[#E8DAC7]"
+    >
+      <div className="flex justify-between items-center w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-4">
+        <div className="flex items-center gap-6 lg:gap-10">
+          <Link
+            className="font-primaryFont text-[20px] sm:text-[22px] text-[#3F2512] font-extrabold uppercase tracking-[0.16em] whitespace-nowrap"
+            to="/"
+          >
+            MEMORIES 9
+          </Link>
+
+          <nav className="relative hidden md:flex items-center gap-6 lg:gap-7 font-label-lg text-label-lg">
+            <Link
+              aria-current={isActive('/') ? 'page' : undefined}
+              className={linkClass(isActive('/'))}
+              to="/"
+              onMouseEnter={() => setOpenMenu(null)}
+            >
+              Home
+            </Link>
+
+            {[
+              { key: 'Shop', to: '/shop' },
+              { key: 'Collections', to: '/collections' },
+              { key: 'About Us', to: '/about' },
+            ].map(({ key, to }) => {
+              const active = isActive(to);
+              const isOpen = openMenu === key;
+              return (
+                <div
+                  key={key}
+                  className="relative flex items-center"
+                  onMouseEnter={() => showMenu(key)}
+                  onMouseLeave={scheduleClose}
+                >
+                  <div className="flex items-center gap-1">
+                    <Link
+                      aria-current={active ? 'page' : undefined}
+                      className={`${linkClass(active)} ${isOpen ? 'm9-tab-open' : ''}`}
+                      to={to}
+                    >
+                      {key}
+                    </Link>
+                    <button
+                      type="button"
+                      aria-label={`${key} submenu`}
+                      aria-expanded={isOpen}
+                      aria-haspopup="true"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setOpenMenu(isOpen ? null : key);
+                      }}
+                      className="p-0.5 -mt-0.5 rounded transition-colors duration-200 text-on-surface-variant hover:text-primary"
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="24"
+                        height="24"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className={`lucide lucide-chevron-down w-3.5 h-3.5 transition-transform duration-200 ${
+                          isOpen ? 'rotate-180' : ''
+                        }`}
+                        aria-hidden="true"
+                      >
+                        <path d="m6 9 6 6 6-6" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+
+            <Link
+              aria-current={isActive('/contact') ? 'page' : undefined}
+              className={linkClass(isActive('/contact'))}
+              to="/contact"
+              onMouseEnter={() => setOpenMenu(null)}
+            >
+              Contact Us
+            </Link>
+          </nav>
+        </div>
+
+        <div className="flex items-center gap-3 sm:gap-5">
+          <div className="flex items-center gap-1.5 sm:gap-3 text-on-surface-variant">
+            <button
+              aria-label="Search"
+              onClick={() => navigate('/search')}
+              className="p-1.5 rounded-full hover:text-primary hover:bg-surface-container transition-colors duration-200"
+              type="button"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="22"
+                height="22"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="10.5" cy="10.5" r="6.5" />
+                <path d="M15.5 15.5 21 21" />
+              </svg>
+            </button>
+
+            <button
+              aria-label="Account"
+              title="Open User Dashboard"
+              onClick={() => {
+                window.location.assign('/?dashboard=overview');
+              }}
+              className="p-1.5 rounded-full hover:text-primary hover:bg-surface-container transition-colors duration-200"
+              type="button"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="22"
+                height="22"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4.5 20.5c.8-4 3.8-6 7.500-6s6.700 2 7.500 6" />
+              </svg>
+            </button>
+
+            <button
+              aria-label="Wishlist"
+              onClick={() => navigate('/wishlist')}
+              className="p-1.5 rounded-full hover:text-primary hover:bg-surface-container transition-colors duration-200 relative"
+              type="button"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="22"
+                height="22"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 20S3.500 15 3.500 8.800C3.500 6.100 5.500 4.200 8 4.200c1.700 0 3.200.9 4 2.300.8-1.400 2.300-2.300 4-2.300 2.500 0 4.500 1.900 4.500 4.600C20.500 15 12 20 12 20Z" />
+              </svg>
+              <span className="absolute -top-1 -right-1 bg-[#3F2512] text-white font-label-sm text-[10px] w-4 h-4 rounded-full flex items-center justify-center">
+                {wishlistIds.length}
+              </span>
+            </button>
+
+            <button
+              aria-label="Shopping Cart"
+              onClick={() => navigate('/cart')}
+              className="p-1.5 rounded-full hover:text-primary hover:bg-surface-container transition-colors duration-200 relative"
+              type="button"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="22"
+                height="22"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M5 8h14l-1 12.500H6L5 8Z" />
+                <path d="M8.500 10.500V7a3.500 3.500 0 0 1 7 0v3.500" />
+              </svg>
+              <span
+                id="cart-badge"
+                className="absolute -top-1 -right-1 bg-primary-container text-on-primary font-label-sm text-label-sm w-4 h-4 rounded-full flex items-center justify-center"
+              >
+                {cartCount}
+              </span>
+            </button>
+          </div>
+
+          <Link
+            className="hidden lg:inline-flex bg-primary-container text-on-primary font-label-lg text-label-lg px-5 py-2.5 rounded-lg hover:bg-primary transition-colors duration-200 active:scale-95 whitespace-nowrap"
+            to="/collections"
+          >
+            Explore Collections
+          </Link>
+
+          <button
+            aria-label="Toggle mobile menu"
+            aria-expanded={mobileMenuOpen}
+            onClick={() => setMobileMenuOpen((v) => !v)}
+            className="md:hidden p-2 rounded-lg border border-[#E8DAC7] bg-white text-[#3F2512]"
+            type="button"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="lucide lucide-menu"
+              aria-hidden="true"
+            >
+              <path d="M4 12h16" />
+              <path d="M4 18h16" />
+              <path d="M4 6h16" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      {/* Desktop Mega Menu */}
+      <div
+        className={`m9-mega${activeMega ? ' open' : ''}`}
+        role="menu"
+        onMouseEnter={() => clearTimeout(closeTimerRef.current)}
+        onMouseLeave={scheduleClose}
+      >
+        {activeMega && (
+          <div className="m9-mega-in" style={{ '--cols': activeMega.cols.length }}>
+            {activeMega.cols.map((col) => (
+              <div key={col.heading}>
+                <h4>{col.heading}</h4>
+                {col.items.map(([label, to, isAll, isExternalDashboard]) =>
+                  isExternalDashboard ? (
+                    <a
+                      key={label}
+                      className={`l ${isAll ? 'all' : ''}`}
+                      href={to}
+                      onClick={() => setOpenMenu(null)}
+                    >
+                      {label}
+                    </a>
+                  ) : (
+                    <Link
+                      key={label}
+                      className={`l ${isAll ? 'all' : ''}`}
+                      to={to}
+                      onClick={() => setOpenMenu(null)}
+                    >
+                      {label}
+                    </Link>
+                  )
+                )}
+              </div>
+            ))}
+            <Link
+              className="m9-feat"
+              to={activeMega.feat.to}
+              onClick={() => setOpenMenu(null)}
+            >
+              <div className="pic">
+                <img src={activeMega.feat.img} alt={activeMega.feat.title} />
+              </div>
+              <div className="t">
+                <b>{activeMega.feat.title}</b>
+                <p>{activeMega.feat.desc}</p>
+                <u>{activeMega.feat.cta} →</u>
+              </div>
+            </Link>
+          </div>
+        )}
+      </div>
+
+      {/* Mobile Navigation Drawer */}
+      {mobileMenuOpen && (
+        <div className="md:hidden border-t border-[#E8DAC7] bg-[#FBF8F3] px-4 py-4 flex flex-col gap-2">
+          {[
+            ['Home', '/', false],
+            ['Shop All Products', '/shop', false],
+            ['Collections', '/collections', false],
+            ['About Us', '/about', false],
+            ['Contact Us', '/contact', false],
+            ['User Dashboard', '/?dashboard=overview', true],
+            ['My Orders', '/?dashboard=orders', true],
+            ['Search', '/search', false],
+          ].map(([label, to, isExternal]) =>
+            isExternal ? (
+              <a
+                key={label}
+                href={to}
+                className="px-3 py-2 rounded-lg text-[#3F2512] hover:bg-[#F3E6D3]/60 font-label-lg text-label-lg"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                {label}
+              </a>
+            ) : (
+              <Link
+                key={label}
+                to={to}
+                className="px-3 py-2 rounded-lg text-[#3F2512] hover:bg-[#F3E6D3]/60 font-label-lg text-label-lg"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                {label}
+              </Link>
+            )
+          )}
+        </div>
+      )}
+    </header>
+  );
+}
