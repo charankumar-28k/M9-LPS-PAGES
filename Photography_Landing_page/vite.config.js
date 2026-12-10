@@ -92,6 +92,7 @@ function mountSubAppsPlugin() {
       }
     },
     closeBundle() {
+      if (process.env.VERCEL) return;
       for (const app of SUB_APPS) {
         if (fs.existsSync(app.srcDir)) {
           const outDir = path.resolve(__dirname, 'dist', app.outSubDir);
