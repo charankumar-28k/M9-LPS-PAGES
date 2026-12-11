@@ -41,7 +41,7 @@ export default function DashboardLayout({
   };
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-canvas-bg text-on-surface font-body">
+    <div className="min-h-screen flex flex-col lg:flex-row bg-canvas-bg text-on-surface font-body overflow-x-clip">
       {/* Desktop Persistent Left Sidebar */}
       <aside className="hidden lg:flex lg:w-64 shrink-0 bg-sidebar-bg border-r border-border-beige min-h-screen flex-col justify-between p-gutter-lg sticky top-0 h-screen overflow-y-auto">
         <div className="flex flex-col gap-gutter-lg">
@@ -261,22 +261,38 @@ export default function DashboardLayout({
 
             <div className="pt-4 border-t border-border-beige flex flex-col gap-1">
               {onChangeExperience && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDrawerOpen(false);
-                    onChangeExperience();
-                  }}
-                  className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded bg-accent-tint/50 border border-border-beige text-primary font-body text-label-md cursor-pointer mb-1"
-                >
-                  <span className="flex items-center gap-2">
-                    <span className="material-symbols-outlined text-title-md text-on-accent-tint" aria-hidden="true">
-                      {journey === 'products' ? 'photo_album' : 'photo_camera'}
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDrawerOpen(false);
+                      onChangeExperience();
+                    }}
+                    className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded bg-accent-tint/50 border border-border-beige text-primary font-body text-label-md cursor-pointer mb-1"
+                  >
+                    <span className="flex items-center gap-2">
+                      <span className="material-symbols-outlined text-title-md text-on-accent-tint" aria-hidden="true">
+                        {journey === 'products' ? 'photo_album' : 'photo_camera'}
+                      </span>
+                      <span>{journey === 'products' ? 'Media to Products' : 'Book Any Event'}</span>
                     </span>
-                    <span>{journey === 'products' ? 'Media to Products' : 'Book Any Event'}</span>
-                  </span>
-                  <span className="text-label-sm text-gold-deep">Switch</span>
-                </button>
+                    <span className="text-label-sm text-gold-deep">Switch</span>
+                  </button>
+                  <div className="grid grid-cols-2 gap-1.5 mb-2">
+                    <a
+                      href="/m9/"
+                      className="px-2.5 py-2 rounded border border-border-beige bg-surface text-label-sm text-primary text-center hover:bg-accent-tint/40 transition-colors"
+                    >
+                      Events App
+                    </a>
+                    <a
+                      href="/products/"
+                      className="px-2.5 py-2 rounded border border-border-beige bg-surface text-label-sm text-primary text-center hover:bg-accent-tint/40 transition-colors"
+                    >
+                      Products App
+                    </a>
+                  </div>
+                </>
               )}
               <button
                 type="button"
@@ -393,6 +409,25 @@ export default function DashboardLayout({
           </div>
         </header>
 
+        {/* Mobile Search Bar */}
+        <div className="lg:hidden px-4 pt-3">
+          <label className="relative flex items-center w-full">
+            <span
+              className="material-symbols-outlined text-title-md text-secondary-text absolute left-3 pointer-events-none"
+              aria-hidden="true"
+            >
+              search
+            </span>
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => onSearchChange(e.target.value)}
+              placeholder="Search bookings, orders, or IDs"
+              className="w-full pl-10 pr-4 py-2 rounded bg-surface border border-border-beige text-body-sm text-heading placeholder:text-secondary-text focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none"
+            />
+          </label>
+        </div>
+
         {/* Main Content */}
         <main className="p-4 sm:p-6 lg:p-gutter-xl flex flex-col gap-gutter-lg max-w-7xl w-full mx-auto">
           {children}
@@ -412,21 +447,21 @@ export default function DashboardLayout({
               key={tabId}
               type="button"
               onClick={() => handleNav(tabId)}
-              className={`flex flex-col items-center justify-center py-1 rounded text-label-sm cursor-pointer ${
+              className={`flex flex-col items-center justify-center py-1 px-0.5 min-w-0 rounded text-[11px] leading-tight cursor-pointer ${
                 isActive ? 'text-primary font-semibold bg-accent-tint/60' : 'text-secondary-text'
               }`}
             >
               <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
                 {item.icon}
               </span>
-              <span className="truncate">{item.shortLabel}</span>
+              <span className="truncate max-w-full">{item.shortLabel}</span>
             </button>
           );
         })}
         <button
           type="button"
           onClick={() => setDrawerOpen(true)}
-          className="flex flex-col items-center justify-center py-1 rounded text-label-sm text-secondary-text cursor-pointer"
+          className="flex flex-col items-center justify-center py-1 px-0.5 min-w-0 rounded text-[11px] leading-tight text-secondary-text cursor-pointer"
         >
           <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
             apps

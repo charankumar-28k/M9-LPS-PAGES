@@ -185,8 +185,8 @@ export default function HomePage() {
     <main>
       {/* Hero Carousel */}
       <section
-        className="w-full relative overflow-hidden bg-[#EBE4D8] flex items-end min-h-[540px] max-h-[860px]"
-        style={{ height: 'calc(100vh - 72px)' }}
+        className="w-full relative overflow-hidden bg-[#EBE4D8] flex items-end min-h-[520px] max-h-[900px]"
+        style={{ height: '100svh' }}
         id="hero"
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}

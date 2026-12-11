@@ -7,9 +7,7 @@ import FloatingCart from './components/FloatingCart';
 
 import LandingPage from './pages/LandingPage';
 import ServicesPage from './pages/ServicesPage';
-import FeaturesPage from './pages/FeaturesPage';
 import PackagePage from './pages/PackagePage';
-import EstimatePage from './pages/EstimatePage';
 import CustomerDetailsPage from './pages/CustomerDetailsPage';
 import RequirementsPage from './pages/RequirementsPage';
 import ThankYouPage from './pages/ThankYouPage';
@@ -49,9 +47,9 @@ export default function App() {
                 <Route path="/"                         element={<LandingPage />} />
                 <Route path="/event-booking-experience" element={<Navigate to="/#events" replace />} />
                 <Route path="/services"                 element={<ServicesPage />} />
-                <Route path="/features"                 element={<FeaturesPage />} />
+                <Route path="/features"                 element={<Navigate to="/services" replace />} />
                 <Route path="/deliverables-and-packages" element={<PackagePage />} />
-                <Route path="/estimation"               element={<EstimatePage />} />
+                <Route path="/estimation"               element={<Navigate to="/deliverables-and-packages" replace />} />
                 <Route path="/customer-details"         element={<CustomerDetailsPage />} />
                 <Route path="/requirements"             element={<RequirementsPage />} />
                 <Route path="/thank-you"                element={<ThankYouPage />} />

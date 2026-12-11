@@ -1,11 +1,9 @@
 export const STEP_HEADINGS = {
   '/event-booking-experience': { heading: "Let's Create Your Memories",        sub: 'Tell us about your special occasion and photography requirements.' },
-  '/services':                  { heading: 'What Services Are You Looking For?', sub: 'Choose the photography and videography services you need.' },
-  '/features':                  { heading: 'Enhance Your Special Event',         sub: 'Add special features to make your memories even more memorable.' },
-  '/deliverables-and-packages': { heading: 'Choose Your Deliverables',           sub: 'Select the experience that best matches your expectations.' },
-  '/estimation':                { heading: 'Plan Your Photography Budget',       sub: 'Select your preferred investment range for your special occasion.' },
-  '/customer-details':          { heading: 'Contact & Event Information',        sub: 'Share your details so our team can understand your requirements.' },
-  '/requirements':              { heading: 'Review Your Requirements',           sub: 'Please review your selections before submitting your enquiry.' },
+  '/services':                  { heading: 'Services & Special Features',       sub: 'Choose the photography, videography, and special enhancements for your event.' },
+  '/deliverables-and-packages': { heading: 'Choose Package & Budget',           sub: 'Select the experience tier and budget range that best matches your expectations.' },
+  '/customer-details':          { heading: 'Contact & Event Information',       sub: 'Share your details so our team can understand your requirements.' },
+  '/requirements':              { heading: 'Review Your Requirements',          sub: 'Please review your selections before submitting your enquiry.' },
 };
 
 export default function PageHeader({ path }) {

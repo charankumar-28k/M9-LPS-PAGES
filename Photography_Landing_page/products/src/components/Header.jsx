@@ -112,14 +112,38 @@ export default function Header() {
 
   const [openMenu, setOpenMenu] = useState(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const [overHero, setOverHero] = useState(true);
   const headerRef = useRef(null);
   const closeTimerRef = useRef(null);
 
   const path = location.pathname;
+  const isHome = path === '/' || path === '/index';
   const isActive = (target) => {
     if (target === '/') return path === '/' || path === '/index';
     return path === target;
   };
+
+  useEffect(() => {
+    const updateScroll = () => {
+      const y = window.scrollY || 0;
+      setScrolled(y > 24);
+      if (isHome) {
+        const heroEl = document.getElementById('hero');
+        const threshold = heroEl ? Math.max(heroEl.offsetHeight - 80, 200) : 520;
+        setOverHero(y < threshold);
+      } else {
+        setOverHero(false);
+      }
+    };
+    updateScroll();
+    window.addEventListener('scroll', updateScroll, { passive: true });
+    window.addEventListener('resize', updateScroll);
+    return () => {
+      window.removeEventListener('scroll', updateScroll);
+      window.removeEventListener('resize', updateScroll);
+    };
+  }, [isHome, path]);
 
   useEffect(() => {
     setOpenMenu(null);
@@ -157,22 +181,33 @@ export default function Header() {
     closeTimerRef.current = setTimeout(() => setOpenMenu(null), 160);
   };
 
-  const linkClass = (active) =>
-    active
+  const isHeroGlass = isHome && overHero && !openMenu && !mobileMenuOpen;
+
+  const linkClass = (active) => {
+    if (isHeroGlass) {
+      return `m9-prod-nav-link pb-1 border-b-2 transition-colors duration-200 whitespace-nowrap${active ? ' is-active' : ''}`;
+    }
+    return active
       ? 'text-primary font-semibold border-b-2 border-primary pb-1 hover:text-primary transition-colors duration-200 whitespace-nowrap'
       : 'text-on-surface-variant hover:text-primary transition-colors duration-200 whitespace-nowrap pb-1 border-b-2 border-transparent';
+  };
 
   const activeMega = openMenu ? MEGA_MENUS[openMenu] : null;
+  const headerStateClass = isHeroGlass
+    ? scrolled
+      ? 'is-hero is-hero-glass'
+      : 'is-hero is-hero-clear'
+    : 'is-light-glass';
 
   return (
     <header
       ref={headerRef}
-      className="bg-surface-container-low docked full-width top-0 sticky z-50 border-b border-[#E8DAC7]"
+      className={`m9-prod-header ${headerStateClass}`}
     >
       <div className="flex justify-between items-center w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-4">
         <div className="flex items-center gap-6 lg:gap-10">
           <Link
-            className="font-primaryFont text-[20px] sm:text-[22px] text-[#3F2512] font-extrabold uppercase tracking-[0.16em] whitespace-nowrap"
+            className="m9-prod-brand font-primaryFont text-[20px] sm:text-[22px] font-extrabold uppercase tracking-[0.16em] whitespace-nowrap transition-colors duration-200"
             to="/"
           >
             MEMORIES 9
@@ -219,7 +254,7 @@ export default function Header() {
                         e.preventDefault();
                         setOpenMenu(isOpen ? null : key);
                       }}
-                      className="p-0.5 -mt-0.5 rounded transition-colors duration-200 text-on-surface-variant hover:text-primary"
+                      className="m9-prod-chevron p-0.5 -mt-0.5 rounded transition-colors duration-200 text-on-surface-variant hover:text-primary"
                     >
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
@@ -256,11 +291,11 @@ export default function Header() {
         </div>
 
         <div className="flex items-center gap-3 sm:gap-5">
-          <div className="flex items-center gap-1.5 sm:gap-3 text-on-surface-variant">
+          <div className="m9-prod-icons flex items-center gap-1.5 sm:gap-3 text-on-surface-variant transition-colors duration-200">
             <button
               aria-label="Search"
               onClick={() => navigate('/search')}
-              className="p-1.5 rounded-full hover:text-primary hover:bg-surface-container transition-colors duration-200"
+              className="m9-prod-iconbtn p-1.5 rounded-full hover:text-primary hover:bg-surface-container transition-colors duration-200"
               type="button"
             >
               <svg
@@ -285,7 +320,7 @@ export default function Header() {
               onClick={() => {
                 window.location.assign('/?dashboard=overview');
               }}
-              className="p-1.5 rounded-full hover:text-primary hover:bg-surface-container transition-colors duration-200"
+              className="m9-prod-iconbtn p-1.5 rounded-full hover:text-primary hover:bg-surface-container transition-colors duration-200"
               type="button"
             >
               <svg
@@ -307,7 +342,7 @@ export default function Header() {
             <button
               aria-label="Wishlist"
               onClick={() => navigate('/wishlist')}
-              className="p-1.5 rounded-full hover:text-primary hover:bg-surface-container transition-colors duration-200 relative"
+              className="m9-prod-iconbtn p-1.5 rounded-full hover:text-primary hover:bg-surface-container transition-colors duration-200 relative"
               type="button"
             >
               <svg
@@ -331,7 +366,7 @@ export default function Header() {
             <button
               aria-label="Shopping Cart"
               onClick={() => navigate('/cart')}
-              className="p-1.5 rounded-full hover:text-primary hover:bg-surface-container transition-colors duration-200 relative"
+              className="m9-prod-iconbtn p-1.5 rounded-full hover:text-primary hover:bg-surface-container transition-colors duration-200 relative"
               type="button"
             >
               <svg
@@ -368,7 +403,7 @@ export default function Header() {
             aria-label="Toggle mobile menu"
             aria-expanded={mobileMenuOpen}
             onClick={() => setMobileMenuOpen((v) => !v)}
-            className="md:hidden p-2 rounded-lg border border-[#E8DAC7] bg-white text-[#3F2512]"
+            className="m9-prod-mobilebtn md:hidden p-2 rounded-lg border transition-colors duration-200"
             type="button"
           >
             <svg
@@ -447,7 +482,7 @@ export default function Header() {
 
       {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-t border-[#E8DAC7] bg-[#FBF8F3] px-4 py-4 flex flex-col gap-2">
+        <div className="md:hidden border-t border-[#E8DAC7] bg-[#FBF8F3] px-4 py-4 flex flex-col gap-2 max-h-[calc(100vh-68px)] overflow-y-auto">
           {[
             ['Home', '/', false],
             ['Shop All Products', '/shop', false],

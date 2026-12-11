@@ -55,7 +55,7 @@ export default function ExperienceSelectionCards({
             key={exp.id}
             type="button"
             onClick={() => onSelect(exp.id)}
-            className={`group relative h-[340px] sm:h-[380px] w-full text-left rounded-lg overflow-hidden border transition-all duration-state-change cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-antique-ochre-gold ${
+            className={`group relative h-[280px] sm:h-[380px] w-full text-left rounded-lg overflow-hidden border transition-all duration-state-change cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-antique-ochre-gold ${
               isHighlighted
                 ? 'border-antique-ochre-gold ring-2 ring-antique-ochre-gold/40 shadow-lg'
                 : 'border-soft-sand-beige hover:border-antique-ochre-gold/70'
@@ -83,17 +83,17 @@ export default function ExperienceSelectionCards({
               </span>
             )}
 
-            <div className="relative z-10 h-full p-6 sm:p-8 flex flex-col justify-end gap-2">
+            <div className="relative z-10 h-full p-5 sm:p-8 flex flex-col justify-end gap-2">
               {showSubtitles && (
                 <p className="font-body text-body-sm text-warm-champagne-beige/90">
                   {exp.subtitle}
                 </p>
               )}
-              <div className="flex items-center justify-between gap-4">
-                <h2 className="font-headline text-headline-md sm:text-headline-lg text-pure-white">
+              <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 sm:gap-4">
+                <h2 className="font-headline text-[22px] leading-tight sm:text-headline-lg text-pure-white">
                   {exp.title}
                 </h2>
-                <span className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full border border-antique-ochre-gold/75 bg-dark-roast-charcoal/40 backdrop-blur-xs font-body text-label-md text-pure-white group-hover:bg-antique-ochre-gold/25 transition-colors duration-state-change shrink-0">
+                <span className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 rounded-full border border-antique-ochre-gold/75 bg-dark-roast-charcoal/40 backdrop-blur-xs font-body text-label-md text-pure-white group-hover:bg-antique-ochre-gold/25 transition-colors duration-state-change shrink-0">
                   Click Here →
                 </span>
               </div>

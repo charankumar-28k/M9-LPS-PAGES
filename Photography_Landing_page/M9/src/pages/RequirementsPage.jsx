@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useBooking } from '../context/BookingContext';
-import { EVENTS_CONFIG, SERVICES_CONFIG, FEATURES_CONFIG, PACKAGES_CONFIG, BUDGETS_CONFIG } from '../config';
+import { EVENTS_CONFIG, PACKAGES_CONFIG, BUDGETS_CONFIG, getCombinedSelections } from '../config';
 
 const GOLD = '#B88846';
 
@@ -45,8 +45,7 @@ export default function RequirementsPage() {
   const evObj = EVENTS_CONFIG.find(e => e.id === event);
   const pkgObj = PACKAGES_CONFIG.find(p => p.id === pkg);
   const bdgObj = BUDGETS_CONFIG.find(b => b.id === budget);
-  const srvList = services.map(id => SERVICES_CONFIG.find(s => s.id === id)).filter(Boolean);
-  const featList = additionalFeatures.map(id => FEATURES_CONFIG.find(f => f.id === id)).filter(Boolean);
+  const combinedList = getCombinedSelections(services, additionalFeatures);
 
   function handleSubmit() {
     if (!confirmed) { setError('Please confirm that the information provided above is correct before submitting.'); return; }
@@ -63,8 +62,7 @@ export default function RequirementsPage() {
         rm: 'Rohan Kapoor',
         notes: [
           pkgObj ? `${pkgObj.name} Package` : null,
-          srvList.length ? `Services: ${srvList.map((s) => s.name).join(', ')}` : null,
-          featList.length ? `Features: ${featList.map((f) => f.name).join(', ')}` : null,
+          combinedList.length ? `Services & Features: ${combinedList.map((s) => s.name).join(', ')}` : null,
           c.additionalNotes || null,
         ]
           .filter(Boolean)
@@ -93,45 +91,34 @@ export default function RequirementsPage() {
         </Card>
 
         <Card>
-          <CardHeader title="2. Photography & Videography" onEdit={() => navigate('/services')} />
+          <CardHeader title="2. Services & Features" onEdit={() => navigate('/services')} />
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            {srvList.map(s => <Badge key={s.id} label={s.name} gold />)}
+            {combinedList.length > 0
+              ? combinedList.map(item => <Badge key={`${item.kind}-${item.id}`} label={item.name} gold={item.kind === 'service'} />)
+              : <span style={{ fontFamily: "'Inter', sans-serif", fontSize: 12, color: '#6B7280' }}>No services selected.</span>}
           </div>
         </Card>
 
         <Card>
-          <CardHeader title="3. Additional Features" onEdit={() => navigate('/features')} />
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            {featList.length > 0
-              ? featList.map(f => <Badge key={f.id} label={f.name} />)
-              : <span style={{ fontFamily: "'Inter', sans-serif", fontSize: 12, color: '#6B7280' }}>No additional features selected.</span>}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 12, marginBottom: 12, borderBottom: '1px solid #E5E7EB' }}>
+            <span style={{ fontFamily: "'Inter', sans-serif", fontSize: 16, fontWeight: 700, color: '#111827' }}>3. Package &amp; Budget</span>
+            <EditBtn onClick={() => navigate('/deliverables-and-packages')} />
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div>
+              <div style={{ fontFamily: "'Inter', sans-serif", fontSize: 11, color: '#6B7280', marginBottom: 2 }}>Selected Package</div>
+              <div style={{ fontFamily: "'Inter', sans-serif", fontSize: 14, fontWeight: 600, color: '#111827' }}>{pkgObj ? `${pkgObj.name} Package` : '—'}</div>
+            </div>
+            <div>
+              <div style={{ fontFamily: "'Inter', sans-serif", fontSize: 11, color: '#6B7280', marginBottom: 2 }}>Estimated Budget</div>
+              <div style={{ fontFamily: "'Inter', sans-serif", fontSize: 16, fontWeight: 600, color: GOLD }}>{bdgObj?.label || pkgObj?.budgetLabel || '—'}</div>
+            </div>
           </div>
         </Card>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <Card>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div>
-                <div style={{ fontFamily: "'Inter', sans-serif", fontSize: 16, fontWeight: 700, color: '#111827', marginBottom: 4 }}>4. Selected Package</div>
-                <div style={{ fontFamily: "'Inter', sans-serif", fontSize: 13, fontWeight: 600, color: '#111827' }}>{pkgObj ? `${pkgObj.name} Package` : '—'}</div>
-              </div>
-              <EditBtn onClick={() => navigate('/deliverables-and-packages')} />
-            </div>
-          </Card>
-          <Card>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div>
-                <div style={{ fontFamily: "'Inter', sans-serif", fontSize: 16, fontWeight: 700, color: '#111827', marginBottom: 4 }}>5. Budget Preference</div>
-                <div style={{ fontFamily: "'Inter', sans-serif", fontSize: 16, fontWeight: 600, color: GOLD }}>{bdgObj?.label || '—'}</div>
-              </div>
-              <EditBtn onClick={() => navigate('/estimation')} />
-            </div>
-          </Card>
-        </div>
       </div>
 
       <Card>
-        <CardHeader title="6. Customer Information" onEdit={() => navigate('/customer-details')} />
+        <CardHeader title="4. Customer Information" onEdit={() => navigate('/customer-details')} />
         <div className="m9-req-customer" style={{ fontFamily: "'Inter', sans-serif", fontSize: 12 }}>
           {[['Full Name', c.fullName], ['Mobile Number', c.mobile], ['Email Address', c.email]].map(([k, v]) => (
             <div key={k}><div style={{ color: '#6B7280', marginBottom: 2 }}>{k}</div><div style={{ fontWeight: 600, color: '#111827' }}>{v || '—'}</div></div>

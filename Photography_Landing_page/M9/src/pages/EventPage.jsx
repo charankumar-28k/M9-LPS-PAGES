@@ -28,7 +28,7 @@ export default function EventPage() {
                 <img src={ev.image} alt={ev.name} className="m9-event-img" />
                 <span className="m9-event-rim" aria-hidden="true" />
               </span>
-              <span className="m9-event-label">{ev.name}</span>
+              <span className="m9-event-label">{ev.name.replace(/\s+Memories$/i, '')}</span>
             </button>
           );
         })}

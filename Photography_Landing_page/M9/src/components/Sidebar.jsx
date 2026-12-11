@@ -2,13 +2,11 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 export const STEPS = [
-  { id: 1, label: 'Event',    path: '/#events' },
-  { id: 2, label: 'Services', path: '/services' },
-  { id: 3, label: 'Features', path: '/features' },
-  { id: 4, label: 'Package',  path: '/deliverables-and-packages' },
-  { id: 5, label: 'Estimate', path: '/estimation' },
-  { id: 6, label: 'Details',  path: '/customer-details' },
-  { id: 7, label: 'Summary',  path: '/requirements' },
+  { id: 1, label: 'Event',            path: '/#events' },
+  { id: 2, label: 'Services',         path: '/services' },
+  { id: 3, label: 'Package & Budget', path: '/deliverables-and-packages' },
+  { id: 4, label: 'Details',          path: '/customer-details' },
+  { id: 5, label: 'Summary',          path: '/requirements' },
 ];
 
 export default function Sidebar({ currentPath, sticky = false }) {

@@ -1,15 +1,14 @@
 import { useState } from 'react';
 import { useBooking } from '../context/BookingContext';
-import { EVENTS_CONFIG, SERVICES_CONFIG, FEATURES_CONFIG, PACKAGES_CONFIG, BUDGETS_CONFIG } from '../config';
+import { EVENTS_CONFIG, PACKAGES_CONFIG, BUDGETS_CONFIG, getCombinedSelections } from '../config';
 
 function Cart({ onClose }) {
   const { formData, update } = useBooking();
   const { event, services, additionalFeatures, package: pkg, budget } = formData;
-  const eventObj  = EVENTS_CONFIG.find(e => e.id === event);
-  const pkgObj    = PACKAGES_CONFIG.find(p => p.id === pkg);
-  const budgetObj = BUDGETS_CONFIG.find(b => b.id === budget);
-  const srvList   = services.map(id => SERVICES_CONFIG.find(s => s.id === id)).filter(Boolean);
-  const featList  = additionalFeatures.map(id => FEATURES_CONFIG.find(f => f.id === id)).filter(Boolean);
+  const eventObj     = EVENTS_CONFIG.find(e => e.id === event);
+  const pkgObj       = PACKAGES_CONFIG.find(p => p.id === pkg);
+  const budgetObj    = BUDGETS_CONFIG.find(b => b.id === budget);
+  const combinedList = getCombinedSelections(services, additionalFeatures);
 
   const GOLD = '#B88846';
   const dt = { fontFamily: "'Inter', sans-serif", fontSize: 10, fontWeight: 600, color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 8 };
@@ -51,27 +50,30 @@ function Cart({ onClose }) {
               : <span style={empty}>Not selected</span>}
           </div>
           <div>
-            <div style={dt}>Photography Services</div>
-            {srvList.length > 0
-              ? srvList.map(s => <ItemRow key={s.id} label={s.name} onRemove={() => update({ services: services.filter(x => x !== s.id) })} />)
+            <div style={dt}>Services &amp; Features</div>
+            {combinedList.length > 0
+              ? combinedList.map(item => (
+                <ItemRow
+                  key={`${item.kind}-${item.id}`}
+                  label={item.name}
+                  onRemove={() =>
+                    item.kind === 'service'
+                      ? update({ services: services.filter(x => x !== item.id) })
+                      : update({ additionalFeatures: additionalFeatures.filter(x => x !== item.id) })
+                  }
+                />
+              ))
               : <span style={empty}>None selected</span>}
           </div>
           <div>
-            <div style={dt}>Additional Features</div>
-            {featList.length > 0
-              ? featList.map(f => <ItemRow key={f.id} label={f.name} onRemove={() => update({ additionalFeatures: additionalFeatures.filter(x => x !== f.id) })} />)
-              : <span style={empty}>None selected</span>}
-          </div>
-          <div>
-            <div style={dt}>Package</div>
-            {pkgObj
-              ? <ItemRow label={`${pkgObj.name} Package`} onRemove={() => update({ package: null })} />
-              : <span style={empty}>Not selected</span>}
-          </div>
-          <div>
-            <div style={dt}>Budget</div>
-            {budgetObj
-              ? <ItemRow label={budgetObj.label} onRemove={() => update({ budget: null })} />
+            <div style={dt}>Package &amp; Budget</div>
+            {pkgObj || budgetObj
+              ? (
+                <ItemRow
+                  label={[pkgObj ? `${pkgObj.name} Package` : null, budgetObj?.label || pkgObj?.budgetLabel].filter(Boolean).join(' · ')}
+                  onRemove={() => update({ package: null, budget: null })}
+                />
+              )
               : <span style={empty}>Not selected</span>}
           </div>
         </div>
@@ -92,10 +94,8 @@ export default function FloatingCart() {
   const { formData } = useBooking();
   const totalSelected =
     (formData.event ? 1 : 0) +
-    formData.services.length +
-    formData.additionalFeatures.length +
-    (formData.package ? 1 : 0) +
-    (formData.budget ? 1 : 0);
+    getCombinedSelections(formData.services, formData.additionalFeatures).length +
+    (formData.package || formData.budget ? 1 : 0);
 
   return (
     <>

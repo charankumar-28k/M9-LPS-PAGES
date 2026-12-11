@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import ExperienceSelectionCards from '../components/ExperienceSelectionCards';
+import SiteFooter from '../components/SiteFooter';
 
 const HERO_IMAGES = [
   {
@@ -342,20 +343,7 @@ export default function LandingPage({ onNavigateLogin }) {
         </section>
       </main>
 
-      {/* Restrained Heritage Footer */}
-      <footer className="w-full bg-warm-champagne-beige border-t border-soft-sand-beige">
-        <div className="max-w-7xl mx-auto px-4 sm:px-8 py-5 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-            <span className="font-brand text-brand-watermark text-antique-ochre-gold">Memories 9</span>
-            <span className="font-body text-body-sm text-warm-chestnut-brown">
-              Preserving Life&apos;s Cherished Moments Since 2001
-            </span>
-          </div>
-          <p className="font-body text-label-md text-warm-chestnut-brown">
-            Established 2001 · Over 2 Lakh Customers Worldwide
-          </p>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

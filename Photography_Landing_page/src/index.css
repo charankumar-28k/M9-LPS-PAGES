@@ -157,6 +157,12 @@
   --transition-duration-carousel-fade: 500ms;
 }
 
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
 body {
   font-weight: 400;
   -webkit-font-smoothing: subpixel-antialiased;

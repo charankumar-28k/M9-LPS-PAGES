@@ -67,29 +67,75 @@ export const FEATURES_CONFIG = [
 export const PACKAGES_CONFIG = [
   {
     id: 'budget', name: 'Budget', icon: 'spa', featured: false,
+    budgetId: '25k-50k', budgetLabel: '₹25,000 – ₹50,000', tier: 'Essential Investment',
     description: 'Essential photography and videography coverage for your special occasion.',
     highlights: ['Core event photography coverage', 'Essential video documentation', 'Digital gallery delivery', 'Dedicated studio coordination'],
   },
   {
     id: 'premium', name: 'Premium', icon: 'workspace_premium', featured: false,
+    budgetId: '50k-100k', budgetLabel: '₹50,000 – ₹1,00,000', tier: 'Balanced Investment',
     description: 'Enhanced event coverage with a balanced collection of photography and video deliverables.',
     highlights: ['Traditional & candid photography', 'Balanced video & highlight edit', 'Curated online gallery', 'Heirloom album design option'],
   },
   {
     id: 'elite', name: 'Elite', icon: 'diamond', featured: false,
+    budgetId: '100k-200k', budgetLabel: '₹1,00,000 – ₹2,00,000', tier: 'Signature Investment',
     description: 'Advanced creative coverage with premium photography and cinematic deliverables.',
     highlights: ['Expanded multi-artist crew', 'Cinematic storytelling edit', 'Creative portrait sessions', 'Priority post-production'],
   },
   {
     id: 'luxury', name: 'Luxury', icon: 'crown', featured: true,
+    budgetId: '200k-300k', budgetLabel: '₹2,00,000+', tier: 'Bespoke Investment',
     description: 'An exclusive photography experience with comprehensive coverage and premium deliverables.',
     highlights: ['Signature lead creative team', 'Full Cinematic & documentary suite', 'Bespoke heirloom presentation', 'Dedicated Relationship Manager'],
   },
 ];
 
 export const BUDGETS_CONFIG = [
-  { id: '25k-50k',    label: '₹25,000 – ₹50,000',      tier: 'Essential Investment' },
-  { id: '50k-100k',   label: '₹50,000 – ₹1,00,000',    tier: 'Balanced Investment' },
-  { id: '100k-200k',  label: '₹1,00,000 – ₹2,00,000',  tier: 'Signature Investment' },
-  { id: '200k-300k',  label: '₹2,00,000 – ₹3,00,000',  tier: 'Bespoke Investment' },
+  { id: '25k-50k',    label: '₹25,000 – ₹50,000',     tier: 'Essential Investment' },
+  { id: '50k-100k',   label: '₹50,000 – ₹1,00,000',   tier: 'Balanced Investment' },
+  { id: '100k-200k',  label: '₹1,00,000 – ₹2,00,000', tier: 'Signature Investment' },
+  { id: '200k-300k',  label: '₹2,00,000+',            tier: 'Bespoke Investment' },
 ];
+
+const EXCLUDED_FEATURE_IDS = new Set([
+  'led-wall',
+  'drone-cinema',
+  'live-stream-feat',
+  'same-day-delivery',
+  'premium-album',
+  'custom-frames',
+  'full-film',
+  'instant-printing',
+  'custom-gifts',
+]);
+
+const SERVICE_NAMES_LOWER = new Set(SERVICES_CONFIG.map((s) => s.name.trim().toLowerCase()));
+
+export const UNIQUE_FEATURES_CONFIG = FEATURES_CONFIG.filter(
+  (feat) => !EXCLUDED_FEATURE_IDS.has(feat.id) && !SERVICE_NAMES_LOWER.has(feat.name.trim().toLowerCase())
+);
+
+export function getCombinedSelections(serviceIds = [], featureIds = []) {
+  const seen = new Set();
+  const items = [];
+  for (const id of serviceIds) {
+    const srv = SERVICES_CONFIG.find((s) => s.id === id);
+    if (!srv) continue;
+    const key = srv.name.trim().toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      items.push({ ...srv, kind: 'service' });
+    }
+  }
+  for (const id of featureIds) {
+    const feat = FEATURES_CONFIG.find((f) => f.id === id);
+    if (!feat) continue;
+    const key = feat.name.trim().toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      items.push({ ...feat, kind: 'feature' });
+    }
+  }
+  return items;
+}

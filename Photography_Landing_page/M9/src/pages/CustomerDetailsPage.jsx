@@ -105,7 +105,7 @@ export default function CustomerDetailsPage() {
 
       <div className="m9-footer">
         <button style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '10px 20px', borderRadius: 8, background: '#FFFFFF', color: '#111827', fontFamily: "'Inter', sans-serif", fontSize: 14, fontWeight: 500, border: '1px solid #E5E7EB', cursor: 'pointer' }}
-          onClick={() => navigate('/estimation')}>
+          onClick={() => navigate('/deliverables-and-packages')}>
           <span className="material-symbols-outlined" style={{ fontSize: 18 }}>arrow_back</span>
           Back
         </button>

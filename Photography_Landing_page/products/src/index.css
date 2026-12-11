@@ -66,7 +66,7 @@
 }
 
 /* ===== HERO: cinematic bottom-left carousel ===== */
-#hero .hero-scrim{background:linear-gradient(0deg,rgba(30,23,18,.9) 0%,rgba(30,23,18,.55) 30%,rgba(30,23,18,0) 64%),linear-gradient(90deg,rgba(30,23,18,.6) 0%,rgba(30,23,18,.12) 48%,rgba(30,23,18,0) 70%)}
+#hero .hero-scrim{background:linear-gradient(180deg,rgba(30,23,18,.58) 0%,rgba(30,23,18,.18) 18%,rgba(30,23,18,0) 36%),linear-gradient(0deg,rgba(30,23,18,.9) 0%,rgba(30,23,18,.55) 30%,rgba(30,23,18,0) 64%),linear-gradient(90deg,rgba(30,23,18,.6) 0%,rgba(30,23,18,.12) 48%,rgba(30,23,18,0) 70%)}
 #hero .hero-title{text-shadow:0 2px 24px rgba(0,0,0,.35)}
 #hero .hero-desc{text-shadow:0 1px 12px rgba(0,0,0,.35)}
 #hero .hero-pill-icon{font-size:16px;color:#F3C98B}
@@ -293,4 +293,145 @@ section#collections .m9-perfect-grid>a>p{align-self:start}
 }
 @media(max-width:640px){
 #collections-grid>a>div:first-child,section#collections .m9-perfect-grid>a>div:first-child{width:100%;height:auto!important}
+}
+
+/* Transparent fixed header across Home hero and scroll */
+.m9-prod-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  width: 100%;
+  border-bottom: 1px solid transparent;
+  transition: background-color 260ms ease, border-color 260ms ease, box-shadow 260ms ease, backdrop-filter 260ms ease;
+}
+.m9-prod-header.is-hero-clear {
+  background: transparent;
+}
+.m9-prod-header.is-hero-glass {
+  background: rgba(30, 23, 18, 0.32);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom-color: rgba(255, 255, 255, 0.16);
+}
+.m9-prod-header.is-light-glass {
+  background: rgba(251, 248, 243, 0.64);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom-color: rgba(232, 218, 199, 0.65);
+  box-shadow: 0 6px 24px -12px rgba(63, 37, 18, 0.14);
+}
+.m9-prod-header.is-hero .m9-prod-brand {
+  color: #FFFFFF;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.45);
+}
+.m9-prod-header.is-light-glass .m9-prod-brand {
+  color: #3F2512;
+}
+.m9-prod-header.is-hero .m9-prod-nav-link {
+  color: rgba(255, 255, 255, 0.92);
+  border-bottom-color: transparent;
+}
+.m9-prod-header.is-hero .m9-prod-nav-link:hover {
+  color: #F3C98B;
+}
+.m9-prod-header.is-hero .m9-prod-nav-link.is-active {
+  color: #F3C98B;
+  font-weight: 600;
+  border-bottom-color: #F3C98B;
+}
+.m9-prod-header.is-hero .m9-prod-chevron,
+.m9-prod-header.is-hero .m9-prod-icons {
+  color: rgba(255, 255, 255, 0.92);
+}
+.m9-prod-header.is-hero .m9-prod-chevron:hover,
+.m9-prod-header.is-hero .m9-prod-iconbtn:hover {
+  color: #F3C98B;
+  background-color: rgba(255, 255, 255, 0.14);
+}
+.m9-prod-header.is-hero .m9-prod-mobilebtn {
+  border-color: rgba(255, 255, 255, 0.32);
+  background: rgba(255, 255, 255, 0.15);
+  color: #FFFFFF;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.m9-prod-header.is-light-glass .m9-prod-mobilebtn {
+  border-color: #E8DAC7;
+  background: rgba(255, 255, 255, 0.85);
+  color: #3F2512;
+}
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+.m9-prod-main--offset {
+  padding-top: 76px;
+}
+
+@media (max-width: 640px) {
+  .m9-prod-main--offset {
+    padding-top: 68px;
+  }
+  #hero {
+    height: 100svh !important;
+    min-height: 520px !important;
+  }
+  #hero .hero-content {
+    padding-top: 84px !important;
+    padding-bottom: 68px !important;
+  }
+  #hero .hero-pill {
+    font-size: 10px !important;
+    padding: 5px 10px !important;
+    margin-bottom: 10px !important;
+  }
+  #hero .hero-title {
+    margin-bottom: 10px !important;
+  }
+  #hero .hero-desc {
+    margin-bottom: 18px !important;
+    font-size: 13.5px !important;
+    line-height: 1.5 !important;
+  }
+  #hero .hero-cta,
+  #hero .hero-ghost {
+    padding: 11px 16px !important;
+    font-size: 13px !important;
+  }
+  #hero-dots {
+    bottom: 18px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .m9-prod-header > div {
+    padding: 10px 12px !important;
+  }
+  .m9-prod-brand {
+    font-size: 16px !important;
+    letter-spacing: 0.1em !important;
+  }
+  .m9-prod-icons {
+    gap: 2px !important;
+  }
+  .m9-prod-iconbtn {
+    width: 34px !important;
+    height: 34px !important;
+  }
+  .m9-prod-iconbtn svg {
+    width: 20px !important;
+    height: 20px !important;
+  }
+  .m9-prod-mobilebtn {
+    padding: 6px !important;
+  }
+  #collections-grid h2,
+  section#collections .m9-perfect-grid h3 {
+    font-size: 13.5px !important;
+    line-height: 1.25 !important;
+  }
 }
