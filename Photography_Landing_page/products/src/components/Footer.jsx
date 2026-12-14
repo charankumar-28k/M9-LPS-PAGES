@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import Icon from './Icon';
+import { getUserDashboardUrl } from '../utils/dashboardUrl';
 
 export default function Footer() {
   return (
@@ -128,9 +129,9 @@ export default function Footer() {
               ['Our Story', '/about#story', false],
               ['Shop Products', '/shop', false],
               ['Shop by Occasions', '/collections', false],
-              ['My Orders', '/?dashboard=orders', true],
-              ['Track Your Order', '/?dashboard=orders', true],
-              ['Loyalty Rewards', '/?dashboard=loyalty', true],
+              ['My Orders', getUserDashboardUrl('orders'), true],
+              ['Track Your Order', getUserDashboardUrl('orders'), true],
+              ['Loyalty Rewards', getUserDashboardUrl('loyalty'), true],
               ['Contact Us', '/contact', false],
               ['FAQs', '/contact#faq', false],
               ['Privacy Policy', '/policies#privacy', false],

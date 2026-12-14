@@ -254,3 +254,118 @@ body {
 .testimonial-marquee:hover {
   animation-play-state: paused;
 }
+
+/* Dashboard Animations & Micro-interactions */
+@keyframes dashFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes dashDrawerIn {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes dashBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes dashPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes dashBadgePulse {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(184, 136, 70, 0.45);
+  }
+  50% {
+    transform: scale(1.06);
+    box-shadow: 0 0 0 5px rgba(184, 136, 70, 0);
+  }
+}
+
+.dash-page-enter {
+  animation: dashFadeUp 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.dash-stagger {
+  opacity: 0;
+  animation: dashFadeUp 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation-delay: calc(var(--dash-i, 0) * 65ms);
+}
+
+.dash-drawer-enter {
+  animation: dashDrawerIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.dash-backdrop-enter {
+  animation: dashBackdropIn 220ms ease-out both;
+}
+
+.dash-pop-enter {
+  transform-origin: top right;
+  animation: dashPopIn 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.dash-badge-pulse {
+  animation: dashBadgePulse 2.4s ease-in-out infinite;
+}
+
+.dash-card-interactive {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms ease,
+    border-color 200ms ease;
+}
+
+.dash-card-interactive:hover {
+  transform: translateY(-2px);
+  border-color: rgba(184, 136, 70, 0.45);
+  box-shadow: 0 10px 24px -10px rgba(63, 37, 18, 0.14);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash-page-enter,
+  .dash-stagger,
+  .dash-drawer-enter,
+  .dash-backdrop-enter,
+  .dash-pop-enter,
+  .dash-badge-pulse {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .dash-card-interactive {
+    transition: none !important;
+  }
+
+  .dash-card-interactive:hover {
+    transform: none !important;
+  }
+}

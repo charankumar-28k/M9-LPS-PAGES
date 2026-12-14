@@ -11,7 +11,10 @@ export default function OverviewPage({ onNavigate }) {
   return (
     <>
       {/* Welcome Banner */}
-      <section className="bg-surface border border-border-beige rounded-md p-5 sm:p-gutter-lg flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-gutter-lg">
+      <section
+        style={{ '--dash-i': 0 }}
+        className="dash-stagger bg-surface border border-border-beige rounded-md p-5 sm:p-gutter-lg flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-gutter-lg"
+      >
         <div className="flex items-center gap-4 sm:gap-gutter-md">
           <img
             src={USER_AVATAR}
@@ -28,13 +31,13 @@ export default function OverviewPage({ onNavigate }) {
         <div className="flex flex-wrap items-center gap-gutter-sm shrink-0">
           <a
             href="/m9/"
-            className="px-4 py-2.5 rounded bg-surface text-primary border border-border-beige text-label-md hover:bg-sidebar-bg transition-colors duration-state-change cursor-pointer"
+            className="px-4 py-2.5 rounded bg-surface text-primary border border-border-beige text-label-md hover:bg-sidebar-bg active:scale-[0.98] transition-all duration-state-change cursor-pointer"
           >
             Book Any Event
           </a>
           <a
             href="/products/"
-            className="px-4 py-2.5 rounded bg-accent text-on-accent border border-accent text-label-md hover:bg-warning-tint transition-colors duration-state-change cursor-pointer"
+            className="px-4 py-2.5 rounded bg-accent text-on-accent border border-accent text-label-md hover:bg-warning-tint active:scale-[0.98] transition-all duration-state-change cursor-pointer"
           >
             Order Products
           </a>
@@ -43,10 +46,13 @@ export default function OverviewPage({ onNavigate }) {
 
       {/* Account Overview Metrics (4 columns) */}
       <section aria-label="Account overview statistics" className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-gutter-lg items-stretch">
-        <article className="bg-surface border border-border-beige rounded-md p-4 sm:p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+        <article
+          style={{ '--dash-i': 1 }}
+          className="group dash-stagger dash-card-interactive bg-surface border border-border-beige rounded-md p-4 sm:p-gutter-lg flex flex-col justify-between gap-gutter-sm"
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="text-label-md text-secondary-text">Event Enquiries</span>
-            <span className="w-9 h-9 rounded bg-sidebar-bg border border-border-beige flex items-center justify-center text-primary shrink-0">
+            <span className="w-9 h-9 rounded bg-sidebar-bg border border-border-beige flex items-center justify-center text-primary shrink-0 transition-transform duration-200 group-hover:scale-110">
               <span className="material-symbols-outlined text-title-md" aria-hidden="true">mail</span>
             </span>
           </div>
@@ -58,10 +64,13 @@ export default function OverviewPage({ onNavigate }) {
           </div>
         </article>
 
-        <article className="bg-surface border border-border-beige rounded-md p-4 sm:p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+        <article
+          style={{ '--dash-i': 2 }}
+          className="group dash-stagger dash-card-interactive bg-surface border border-border-beige rounded-md p-4 sm:p-gutter-lg flex flex-col justify-between gap-gutter-sm"
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="text-label-md text-secondary-text">Confirmed Bookings</span>
-            <span className="w-9 h-9 rounded bg-sidebar-bg border border-border-beige flex items-center justify-center text-primary shrink-0">
+            <span className="w-9 h-9 rounded bg-sidebar-bg border border-border-beige flex items-center justify-center text-primary shrink-0 transition-transform duration-200 group-hover:scale-110">
               <span className="material-symbols-outlined text-title-md" aria-hidden="true">event_available</span>
             </span>
           </div>
@@ -71,10 +80,13 @@ export default function OverviewPage({ onNavigate }) {
           </div>
         </article>
 
-        <article className="bg-surface border border-border-beige rounded-md p-4 sm:p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+        <article
+          style={{ '--dash-i': 3 }}
+          className="group dash-stagger dash-card-interactive bg-surface border border-border-beige rounded-md p-4 sm:p-gutter-lg flex flex-col justify-between gap-gutter-sm"
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="text-label-md text-secondary-text">Photo-Product Orders</span>
-            <span className="w-9 h-9 rounded bg-sidebar-bg border border-border-beige flex items-center justify-center text-primary shrink-0">
+            <span className="w-9 h-9 rounded bg-sidebar-bg border border-border-beige flex items-center justify-center text-primary shrink-0 transition-transform duration-200 group-hover:scale-110">
               <span className="material-symbols-outlined text-title-md" aria-hidden="true">inventory_2</span>
             </span>
           </div>
@@ -86,10 +98,13 @@ export default function OverviewPage({ onNavigate }) {
           </div>
         </article>
 
-        <article className="bg-surface border border-border-beige rounded-md p-4 sm:p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+        <article
+          style={{ '--dash-i': 4 }}
+          className="group dash-stagger dash-card-interactive bg-surface border border-border-beige rounded-md p-4 sm:p-gutter-lg flex flex-col justify-between gap-gutter-sm"
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="text-label-md text-secondary-text">Available Loyalty</span>
-            <span className="w-9 h-9 rounded bg-accent-tint border border-border-beige flex items-center justify-center text-on-accent-tint shrink-0">
+            <span className="w-9 h-9 rounded bg-accent-tint border border-border-beige flex items-center justify-center text-on-accent-tint shrink-0 transition-transform duration-200 group-hover:scale-110">
               <span className="material-symbols-outlined text-title-md" aria-hidden="true">stars</span>
             </span>
           </div>
@@ -125,7 +140,7 @@ export default function OverviewPage({ onNavigate }) {
             </div>
 
             <div className="flex flex-col gap-gutter-sm">
-              <article className="border border-border-beige rounded p-gutter-md flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+              <article className="dash-card-interactive border border-border-beige rounded p-gutter-md flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
                 <div className="flex flex-col gap-1">
                   <div className="flex items-center gap-2">
                     <span className="text-label-sm text-secondary-text tabular-nums">BK-2026-0189</span>
@@ -145,7 +160,7 @@ export default function OverviewPage({ onNavigate }) {
                 </button>
               </article>
 
-              <article className="border border-border-beige rounded p-gutter-md flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+              <article className="dash-card-interactive border border-border-beige rounded p-gutter-md flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
                 <div className="flex flex-col gap-1">
                   <div className="flex items-center gap-2">
                     <span className="text-label-sm text-secondary-text tabular-nums">BK-2025-0914</span>
@@ -186,7 +201,7 @@ export default function OverviewPage({ onNavigate }) {
             </div>
 
             <div className="flex flex-col gap-gutter-sm">
-              <article className="border border-border-beige rounded p-gutter-md flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+              <article className="dash-card-interactive border border-border-beige rounded p-gutter-md flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
                 <div className="flex items-center gap-gutter-md">
                   <img
                     src="https://lh3.googleusercontent.com/aida/ALJJyrBiEy4tHez75ISXtlwXz7EwwSR_kpuaE0KmcCFgOXW3Qf61oJjk1mmO1ZC7fjSeVBIgQamZ3B5Nex1yHlxeHpFDhSfPKFoaT13h6gkp9mXY-bLdX71AqLwe56hOPo5WwW19PWbAMRHxwYUym5nRG0fsiQD9Uuu_t8OLAgLV0m625TxkweGqYH7cz4iCs0oo30EKxEk72kSGVfRIhsPUeypROpuOrjeTdIY1CltKG3f5h1W1_lUFWPZiIThaZX0"
@@ -213,7 +228,7 @@ export default function OverviewPage({ onNavigate }) {
                 </button>
               </article>
 
-              <article className="border border-border-beige rounded p-gutter-md flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+              <article className="dash-card-interactive border border-border-beige rounded p-gutter-md flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
                 <div className="flex items-center gap-gutter-md">
                   <img
                     src="https://lh3.googleusercontent.com/aida/ALJJyrBozO6sfbbzIycp-626mJjP5lpxBhpxzS_5NaaZJ4uPX4ovgdawJiv3UHsnvFoNsxQWzuoZI74Y_BF5BsxLc1PLv1RIVYdozyqc8vG-PpTjErX9KKNLM0crlGA45ntX4mrxmgWlkp0tl-yldFXyRxm_wp0W3fuEtU91YM9RlK1e_SnOzS8eImvre_10qL8wOcF1PvltU0vjks9MyungqNPAuxi-Fu6_kZClN_sqzwks864SVO8gfLNz0CSwdGE"
@@ -274,14 +289,21 @@ export default function OverviewPage({ onNavigate }) {
                   count: '42 Photos',
                   img: 'https://lh3.googleusercontent.com/aida/ALJJyrDq2F2Yo7ki1iWR47UTkAWH7oNoJQAX20JUr7L9EPzMqHWMNl1eyL8e33PIwbepx6-k0vh99fXg1uREdZxSNIiK5bbX7DHz3DutOA02EAAQuXG_3b0VvD725gP1Mm3T4iaXsn_RCmBndd3XI2qYohodpb1R2n-nw-c-DhoC4ZgIpZG_58ddLE1DD0_Gm8UBLSX2drMrdviTzbpQwXT21gCt9GF5qvIp31Do66Q2Oye27KXEE3VdAWSqTkeGXEymV70iaQ',
                 },
-              ].map((gallery) => (
+              ].map((gallery, idx) => (
                 <button
                   key={gallery.title}
                   type="button"
                   onClick={() => onNavigate('memories')}
-                  className="group border border-border-beige rounded overflow-hidden hover:border-accent transition-colors text-left cursor-pointer"
+                  style={{ '--dash-i': idx + 2 }}
+                  className="group dash-stagger dash-card-interactive border border-border-beige rounded overflow-hidden hover:border-accent text-left cursor-pointer"
                 >
-                  <img src={gallery.img} alt={gallery.title} className="w-full h-32 object-cover" />
+                  <div className="overflow-hidden">
+                    <img
+                      src={gallery.img}
+                      alt={gallery.title}
+                      className="w-full h-32 object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
+                  </div>
                   <div className="p-3">
                     <p className="text-title-sm text-heading truncate">{gallery.title}</p>
                     <p className="text-body-sm text-secondary-text">{gallery.count}</p>
@@ -295,7 +317,10 @@ export default function OverviewPage({ onNavigate }) {
         {/* Right 4 Columns */}
         <div className="lg:col-span-4 flex flex-col gap-gutter-lg">
           {/* Loyalty Summary */}
-          <section className="bg-surface border border-border-beige rounded-md p-5 sm:p-gutter-lg flex flex-col gap-gutter-md">
+          <section
+            style={{ '--dash-i': 4 }}
+            className="dash-stagger dash-card-interactive bg-surface border border-border-beige rounded-md p-5 sm:p-gutter-lg flex flex-col gap-gutter-md"
+          >
             <div className="flex items-center justify-between">
               <h2 className="font-headline text-headline-sm text-heading">Loyalty &amp; Rewards</h2>
               <span className="px-2.5 py-0.5 rounded-full bg-accent-tint text-on-accent-tint text-label-sm">
@@ -321,7 +346,10 @@ export default function OverviewPage({ onNavigate }) {
           </section>
 
           {/* Recent Activity */}
-          <section className="bg-surface border border-border-beige rounded-md p-5 sm:p-gutter-lg flex flex-col gap-gutter-md">
+          <section
+            style={{ '--dash-i': 5 }}
+            className="dash-stagger dash-card-interactive bg-surface border border-border-beige rounded-md p-5 sm:p-gutter-lg flex flex-col gap-gutter-md"
+          >
             <div className="flex items-center justify-between">
               <h2 className="font-headline text-headline-sm text-heading">Recent Activity</h2>
               <button

@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { StoreProvider } from './context/StoreContext';
 import Layout from './components/Layout';
+import { getUserDashboardUrl } from './utils/dashboardUrl';
 
 import HomePage from './pages/HomePage';
 import ShopPage from './pages/ShopPage';
@@ -22,7 +23,7 @@ import PoliciesPage from './pages/PoliciesPage';
 
 function DashboardRedirect({ tab = 'overview' }) {
   useEffect(() => {
-    window.location.replace(`/?dashboard=${tab}`);
+    window.location.replace(getUserDashboardUrl(tab));
   }, [tab]);
 
   return (

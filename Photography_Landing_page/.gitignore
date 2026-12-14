@@ -35,3 +35,6 @@ coverage/
 # Local deployment folders
 .vercel/
 .netlify/
+
+# Local cross-server sync dev store
+.m9-portal-sync-db.json

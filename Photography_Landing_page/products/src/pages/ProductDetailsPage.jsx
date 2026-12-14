@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { PRODUCTS, formatPrice } from '../data/products';
+import { getUserDashboardUrl } from '../utils/dashboardUrl';
 import { useStore } from '../context/StoreContext';
 import ProductCard from '../components/ProductCard';
 import Icon from '../components/Icon';
@@ -302,7 +303,7 @@ export default function ProductDetailsPage() {
             <Icon name="stars" className="text-[#B88846] text-[20px] mt-0.5" />
             <p className="font-body-sm text-body-sm text-[#6B4B2E]">
               Eligible for Memories 9 Rewards under our proposed 1% of eligible order value earning rule.{' '}
-              <a className="text-primary font-medium underline" href="/?dashboard=loyalty">
+              <a className="text-primary font-medium underline" href={getUserDashboardUrl('loyalty')}>
                 Learn more
               </a>
             </p>

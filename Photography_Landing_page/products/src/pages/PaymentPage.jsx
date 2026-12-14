@@ -26,6 +26,51 @@ export default function PaymentPage() {
       syncedFrom: 'products',
     };
     localStorage.setItem('m9_synced_orders', JSON.stringify([newOrder, ...existing]));
+    const adminBooking = {
+      id: `ord-${orderId}`,
+      orderId,
+      customerName: 'Ananya Sharma',
+      email: 'ananya.sharma@memories9.com',
+      phone: '+91 98450 11223',
+      city: 'Bengaluru',
+      eventType: newOrder.title,
+      eventDate: newOrder.date,
+      budget: newOrder.amount,
+      guests: 1,
+      venue: 'Indiranagar, Bengaluru',
+      notes: newOrder.specs,
+      status: 'New',
+      assignedRm: null,
+      payment: {
+        totalAmount: newOrder.amount,
+        advancePaid: newOrder.amount,
+        balanceDue: '₹0',
+        balanceReceivedAmount: '₹0',
+        balanceReceived: true,
+        method: 'UPI',
+        transactionId: `TXN-${orderId}`,
+        paymentStatus: 'Paid',
+      },
+      enquiryDetails: {
+        source: 'Media to Products Store',
+        enquiryDate: newOrder.date,
+        packageType: 'Photo Keepsake Order',
+        selectedServices: [newOrder.specs],
+        specialRequests: 'Standard Free Delivery',
+      },
+      syncedFrom: 'products',
+    };
+    const endpoints = ['/api/admin/bookings'];
+    if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+      endpoints.push('http://localhost:4101/api/admin/bookings');
+    }
+    for (const ep of endpoints) {
+      fetch(ep, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ booking: adminBooking }),
+      }).catch(() => {});
+    }
   } catch {
     // Ignore storage errors
   }

@@ -1,0 +1,186 @@
+================================================================================
+MEMORIES 9 PHOTOGRAPHY STUDIO CRM — COMPLETE PROJECT & FEATURE REPORT
+================================================================================
+Generated Date : 2026-12-09
+Project Folder : d:\My Projects\mf task intern\memories 9
+Package Name   : memories-9-rm-dashboard (v1.0.0)
+
+--------------------------------------------------------------------------------
+1. OVERVIEW OF THE WEBPAGE / APPLICATION
+--------------------------------------------------------------------------------
+Memories 9 CRM is a single-page web application (SPA) built for a photography
+and cinematography studio to manage leads, enquiries, quotations, customer
+follow-ups, payment verification, booking fulfillment progress, reminders,
+communications, and business intelligence reporting.
+
+The interface uses a clean, white-background enterprise CRM design system
+(#FFFFFF surfaces, #EAE5DC / #E8E0D2 light beige borders, #C5A46D champagne
+gold accents, #292929 charcoal primary text, #6B7280 / #777777 secondary text,
+and Inter typography) with role-based access control for Admin and Relationship
+Manager (RM) users.
+
+--------------------------------------------------------------------------------
+2. TECHNOLOGIES & TOOLS USED
+--------------------------------------------------------------------------------
+Core Framework & Routing:
+- React 19.0.0 (react, react-dom) — Component-based UI with Hooks & Context API
+- React Router DOM 7.18.7 (BrowserRouter, Routes, Route, NavLink, Navigate)
+  for client-side multi-page navigation and protected role-based routes
+
+Styling & Icons:
+- Tailwind CSS 3.4.17 — Utility-first responsive layout & design tokens
+- @tailwindcss/forms 0.5.10 — Styled form inputs, selects, checkboxes, dates
+- PostCSS 8.4.49 & Autoprefixer 10.4.20 — CSS processing
+- Lucide React 0.475.0 — Crisp vector icon library across all pages
+
+Build & Tooling:
+- Vite 7.3.8 & @vitejs/plugin-react 4.3.4 — Fast dev server & production bundler
+- Custom SVG Data Visualization Components (src/components/reports/AnalyticsCharts.jsx)
+  — Zero-dependency interactive Donut, Horizontal Bar, Vertical Bar, and Line
+  Trend charts with hover tooltips and click-to-filter support
+
+State & Persistence:
+- React Context API (AuthContext & AppContext)
+- Browser localStorage persistence for customer verifications, booking progress
+  stages, additional/balance payments, audit logs, and CRM state
+- Seed dataset in src/data/dashboardData.js
+
+--------------------------------------------------------------------------------
+3. NAVIGATION & APPLICATION ROUTES
+--------------------------------------------------------------------------------
+Sidebar Navigation Order (src/components/layout/Sidebar.jsx):
+1. Dashboard Overview       (/admin-dashboard or /rm-dashboard)
+2. Assigned Enquiries       (/my-enquiries)
+3. Quotations               (/quotations)
+4. Customer Management      (/follow-ups)
+5. Booking Management       (/bookings)
+6. All Customers            (/customers)
+7. Communication History    (/communications)
+8. Tasks & Reminders        (/tasks)
+9. Notifications            (/notifications)
+10. Reports & Analytics     (/reports)
+11. My Profile & Settings   (/profile, /settings)
+
+--------------------------------------------------------------------------------
+4. MODULE-BY-MODULE FEATURES & ADDED ENHANCEMENTS
+--------------------------------------------------------------------------------
+
+A. Authentication & Role-Based Access (AuthContext.jsx, ProtectedRoute.jsx, Login.jsx)
+- Role-aware login and protected route guards for Admin and Relationship Manager.
+- Admin sees team-wide data and RM filters; RMs see scoped assigned records.
+
+B. Dashboard Overview (src/pages/DashboardOverview.jsx)
+- 6 KPI Summary Cards (New Enquiries, Confirmed Bookings, Pending Follow-ups,
+  Total Enquiries, Quotations Sent, Conversion Rate) with click-to-navigate.
+- Recent Enquiries table (removed the Add New Enquiry button for a cleaner view).
+- Upcoming Event Card.
+- Live Follow-up Reminder Card (FollowUpCard.jsx): Dynamically reads pending
+  scheduled follow-up reminders from AppContext sorted by date & time, showing
+  upcoming reminders and a direct link to Tasks & Reminders (/tasks).
+
+C. Assigned Enquiries (src/pages/EnquiryManagementPage.jsx)
+- Card-based view of assigned customer enquiries with status tabs, search,
+  category/priority/date filters, and sorting.
+- Displays Assigned Date (formatted) inside every customer enquiry box.
+- Removed "Request New Assignment" button & modal.
+- "Schedule Follow-up" opens FollowUpModal and sets a reminder in both the
+  Main Dashboard and Tasks & Reminders (/tasks).
+- Quick Call, Email, View Details drawer, and inline status update dropdown.
+
+D. Quotations & Proposals (src/pages/QuotationsPage.jsx, CreateQuotationModal.jsx)
+- Responsive individual box-card layout with 4 top KPI summary cards and
+  multi-field search/filtering/sorting.
+- Added Manual Quotation Creation ("Create Quotation" button ->
+  CreateQuotationModal.jsx) allowing RMs to create custom quotations for any
+  customer/enquiry with package details, services, base amount, discount, GST %,
+  advance %, and Save as Draft or Send Quotation actions.
+- Added 4-Stage Quotation Progress Tracker on every card:
+  1. Send Quotation  ->  2. User Viewed  ->  3. User Approved  ->  4. Proceed
+- Context-aware actions: Send Quotation, Mark Viewed, Approve, Preview PDF,
+  Download PDF, View Details modal, and "Approved · Proceed" button linking
+  directly to Customer Management.
+
+E. Customer Management (src/pages/FollowUpsPage.jsx, FollowUpSummaryCards.jsx,
+   FollowUpSectionCard.jsx, BookingChecklistDrawer.jsx, PaymentDetailsModal.jsx)
+- 5 Colour-Coded Summary Tabs in exact order:
+  1. Today's Follow-ups (Light Blue #E8F1FC)
+  2. Completed Follow-ups (Light Green #E5F5ED)
+  3. Overdue Follow-ups (Light Red #FCE8E8)
+  4. Total Follow-ups (Light Beige #FAF9F6)
+  5. Upcoming Follow-ups (Light Purple #F0EBFC)
+- Section auto-reordering: Today first, and searched/filtered sections move to front.
+- Streamlined card front view: removed the inline payment/checklist strip and
+  extra WhatsApp/Email/Reschedule clutter; displays Verified Date and Confirmed
+  Date badges once completed.
+- Card actions: Checklist (x/4), View Payment Details, Confirm Booking, and
+  Mark as Completed (last button).
+- Verification Checklist (4 items in src/utils/verificationUtils.js):
+  1. Event details and booking information verified
+  2. Advance payment received
+  3. Booking terms and conditions confirmed
+  4. Final booking approval
+- Payment Details Modal: Removed "Upload Payment Screenshot" upload form;
+  retains customer info, payment summary, and manual verification/rejection.
+
+F. Booking Management & Booking Progress Tracking
+   (src/pages/BookingsPage.jsx, src/pages/BookingTrackPage.jsx,
+    src/utils/bookingProgressUtils.js)
+- Divided Booking Management page into two sections (All / Confirmed / Completed
+  filter pills):
+  - Confirmed Bookings (shows Booking Confirmed Date on card front, View Details
+    modal with full event details & checklist, and "Checklist" button).
+  - Completed Bookings (green #E5F5ED badge and border; bookings automatically
+    move here once marked completed).
+- Dedicated Booking Progress Tracking Page (/bookings/:bookingId/track):
+  - Connected Circles Stepper with green ticks (✓) for completed stages, blue
+    for current stage, grey for upcoming, and red for delayed stages.
+  - Exact 8-stage progress percentage (12.5% increments: 25%, 37.5%, ..., 100%).
+  - Stages 1 & 2 (Booking Confirmed, Advance Payment Received) are auto-synced
+    from Customer Management, marked "Synced from Customer Management", and
+    read-only.
+  - Stages 3–8 (Location Check, Team Arrived, Photo Editing, Album Work, Ready
+    to Deliver, Successfully Delivered) require manual manager confirmation with
+    remarks, timestamp, and audit history.
+  - Bottom "Mark as Completed" button to finalize and move the booking to
+    Completed Bookings.
+  - Payment Summary with status badge, remaining balance tracking, "+ Record
+    Additional Payment", and "Verify & Confirm Balance" form to verify balance
+    payments received with method, date, transaction reference, and remarks.
+
+G. All Customers (src/pages/CustomersPage.jsx)
+- Individual Box Card View with 4 top KPI cards, segment tabs, multi-filters,
+  and View Profile / Call / Email actions.
+- Dynamic status badge on each customer card: displays "Completed" (green) if
+  the customer's event delivery is completed, "Confirmed" (blue) if confirmed,
+  or the customer lead segment otherwise.
+
+H. Tasks & Reminders, Communications & Notifications
+   (TasksPage.jsx, CommunicationsPage.jsx, NotificationsPage.jsx)
+- Tasks & Reminders displays both manual tasks and auto-created Follow-up
+  Reminders (with "Follow-up Reminder" badge, due date/time, and note).
+- Completing a follow-up automatically completes its linked reminder task.
+
+I. Reports & Analytics (src/pages/ReportsPage.jsx, AnalyticsCharts.jsx,
+   src/utils/analyticsUtils.js)
+- Divided internally into two tabs (not in sidebar):
+  1. Reports (default): Team Performance comparison table, Top Performing
+     Categories (#1 highlighted in gold), and Detailed Analytics Tables
+     (Recent Enquiries, Recent Confirmed Bookings, Pending Payments) with
+     sorting and View Details / Verify Balance links.
+  2. Analytics: 6 clickable Business Overview KPI cards, Enquiry Performance
+     (Category bar, Status donut, Monthly trend line, Source bar), Revenue
+     Performance (verified revenue metrics, Monthly revenue line, Category bar,
+     Payment Status donut, Outstanding Balance list), Booking Performance &
+     Conversion Funnel, Customer Insights, and Follow-up Performance.
+- Shared Date Range Filters (All Time, Today, This Week, This Month, Last 3
+  Months, This Year, Custom Date Range), Category/RM/Booking/Payment filters,
+  and functional exports: Download PDF (branded Memories 9 print view),
+  Export Excel (.xls), and Export CSV (.csv).
+
+J. Configuration & Repository Hygiene
+- Added .gitignore in the project root excluding node_modules/, dist/, build/,
+  .env*, logs, caches, IDE folders, and OS files.
+
+================================================================================
+END OF REPORT
+================================================================================

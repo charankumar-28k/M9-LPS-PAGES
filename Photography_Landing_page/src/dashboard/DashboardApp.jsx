@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import DashboardLayout from './DashboardLayout';
 import OverviewPage from './pages/OverviewPage';
 import ProfilePage from './pages/ProfilePage';
@@ -84,6 +84,12 @@ const INITIAL_NOTIFICATIONS = [
 export default function DashboardApp({ journey, initialTab, onChangeExperience, onSignOut }) {
   const defaultTab = initialTab || (journey === 'products' ? 'orders' : 'bookings');
   const [activeTab, setActiveTab] = useState(defaultTab);
+
+  useEffect(() => {
+    if (initialTab) {
+      setActiveTab(initialTab);
+    }
+  }, [initialTab]);
   const [searchQuery, setSearchQuery] = useState('');
   const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS);
 

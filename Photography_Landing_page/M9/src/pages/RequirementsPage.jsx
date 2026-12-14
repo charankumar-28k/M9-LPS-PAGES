@@ -41,39 +41,145 @@ export default function RequirementsPage() {
   const [confirmed, setConfirmed] = useState(formData.confirmed);
   const [error, setError] = useState('');
 
-  const { event, services, additionalFeatures, package: pkg, budget, customer: c } = formData;
+  const { event, services, additionalFeatures, specialRequirements, package: pkg, budget, customer: c } = formData;
   const evObj = EVENTS_CONFIG.find(e => e.id === event);
   const pkgObj = PACKAGES_CONFIG.find(p => p.id === pkg);
   const bdgObj = BUDGETS_CONFIG.find(b => b.id === budget);
   const combinedList = getCombinedSelections(services, additionalFeatures);
+  const selectedServiceNames = combinedList.filter(i => i.kind === 'service').map(i => i.name);
+  const selectedFeatureNames = combinedList.filter(i => i.kind === 'feature').map(i => i.name);
+
+  async function sendBookingToAdminServer(orderPayload) {
+    const body = JSON.stringify({ booking: orderPayload });
+    const endpoints = ['/api/admin/bookings'];
+    if (
+      typeof window !== 'undefined' &&
+      (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+    ) {
+      endpoints.push('http://localhost:4101/api/admin/bookings');
+    }
+
+    for (const endpoint of endpoints) {
+      try {
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body,
+        });
+        if (res.ok) return;
+      } catch {
+        // Try fallback endpoint
+      }
+    }
+  }
 
   function handleSubmit() {
     if (!confirmed) { setError('Please confirm that the information provided above is correct before submitting.'); return; }
+    const refId = `ENQ-2026-${Math.floor(1000 + Math.random() * 9000)}`;
+    const todayStr = new Date().toLocaleDateString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+    const serviceNames = combinedList.map((s) => s.name);
+    const budgetLabel = bdgObj?.label || pkgObj?.budgetLabel || 'Pending Quotation';
+
     try {
       const existing = JSON.parse(localStorage.getItem('m9_synced_enquiries') || '[]');
-      const refId = `ENQ-2026-${Math.floor(1000 + Math.random() * 9000)}`;
       const entry = {
         id: refId,
         title: evObj?.name || 'Custom Event Photography',
         date: c.eventDate || 'Upcoming Date',
         location: [c.venue, c.eventLocation].filter(Boolean).join(', ') || 'Location TBD',
-        status: 'Submitted (Synced)',
+        status: 'Submitted to Admin',
         badgeClass: 'bg-accent-tint text-on-accent-tint',
-        rm: 'Rohan Kapoor',
+        rm: 'Pending Assignment',
         notes: [
           pkgObj ? `${pkgObj.name} Package` : null,
-          combinedList.length ? `Services & Features: ${combinedList.map((s) => s.name).join(', ')}` : null,
+          serviceNames.length ? `Services & Features: ${serviceNames.join(', ')}` : null,
           c.additionalNotes || null,
         ]
           .filter(Boolean)
           .join(' · ') || 'Submitted from Book Any Event flow.',
-        quoteAmount: bdgObj?.label || 'Pending Quotation',
+        quoteAmount: budgetLabel,
         syncedFrom: 'service',
       };
       localStorage.setItem('m9_synced_enquiries', JSON.stringify([entry, ...existing]));
     } catch {
       // Ignore storage errors
     }
+
+    const adminOrderPayload = {
+      id: `ord-${refId}`,
+      orderId: refId,
+      linkedEnquiryId: refId,
+      customerName: c.fullName || 'New Customer',
+      email: c.email || 'client@memories9.com',
+      phone: c.mobile || '+91 98000 00000',
+      city: c.eventLocation || 'TBD',
+      eventType: evObj?.name || 'Custom Event Photography',
+      eventDate: c.eventDate || 'Upcoming Date',
+      budget: budgetLabel,
+      guests: 150,
+      venue: c.venue || 'Location TBD',
+      notes:
+        [
+          pkgObj ? `${pkgObj.name} Package` : null,
+          serviceNames.length ? `Services: ${serviceNames.join(', ')}` : null,
+          c.additionalNotes || null,
+        ]
+          .filter(Boolean)
+          .join(' · ') || 'Submitted via Book Any Event flow.',
+      status: 'New',
+      assignedRm: null,
+      checklist: [
+        { id: 'chk-1', label: 'Initial customer call & requirement confirmation', done: false },
+        { id: 'chk-2', label: 'Venue & theme moodboard finalized', done: false },
+        { id: 'chk-3', label: 'Vendor quote & budget approved', done: false },
+        { id: 'chk-4', label: 'Advance payment verified', done: false },
+        { id: 'chk-5', label: 'Final event execution & handover', done: false },
+      ],
+      payment: {
+        totalAmount: budgetLabel,
+        advancePaid: '₹0',
+        balanceDue: budgetLabel,
+        balanceReceivedAmount: '₹0',
+        balanceReceived: false,
+        method: 'Pending',
+        transactionId: `TXN-${refId}`,
+        paymentStatus: 'Pending',
+      },
+      enquiryDetails: {
+        source: 'Book Any Event Website',
+        enquiryDate: todayStr,
+        packageType: pkgObj ? `${pkgObj.name} Package` : 'Custom Plan',
+        budgetTier: bdgObj?.tier || pkgObj?.tier || '',
+        selectedServices: serviceNames,
+        services: selectedServiceNames,
+        features: selectedFeatureNames,
+        preferredContactTime: c.preferredContactTime || '',
+        specialInstructions: c.specialInstructions || '',
+        specialRequests: c.additionalNotes || specialRequirements || 'None',
+      },
+      screenshots: [],
+      syncedFrom: 'm9-booking',
+    };
+
+    try {
+      const existingOrders = JSON.parse(localStorage.getItem('m9_user_orders') || '[]');
+      if (Array.isArray(existingOrders)) {
+        localStorage.setItem('m9_user_orders', JSON.stringify([adminOrderPayload, ...existingOrders]));
+      }
+      if (typeof BroadcastChannel !== 'undefined') {
+        const ch = new BroadcastChannel('m9_portal_sync_v1');
+        ch.postMessage({ origin: 'm9_booking', keys: ['m9_user_orders'], revision: Date.now() });
+        ch.close();
+      }
+    } catch {
+      // Ignore storage/broadcast errors
+    }
+
+    sendBookingToAdminServer(adminOrderPayload);
     update({ confirmed: true });
     navigate('/thank-you');
   }

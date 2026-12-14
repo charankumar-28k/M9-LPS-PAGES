@@ -1,0 +1,15 @@
+{
+  "name": "memories-9-rm-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch index.js",
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.0",
+    "@upstash/redis": "^1.34.3",
+    "express": "^4.21.2"
+  }
+}

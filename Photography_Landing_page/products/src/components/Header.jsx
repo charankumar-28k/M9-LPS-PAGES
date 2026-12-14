@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useStore } from '../context/StoreContext';
+import { getUserDashboardUrl } from '../utils/dashboardUrl';
 
 const MEGA_MENUS = {
   Shop: {
@@ -31,8 +32,8 @@ const MEGA_MENUS = {
         items: [
           ['My Wishlist', '/wishlist'],
           ['My Cart', '/cart'],
-          ['My Orders', '/?dashboard=orders', false, true],
-          ['Order Tracking', '/?dashboard=orders', false, true],
+          ['My Orders', 'orders', false, true],
+          ['Order Tracking', 'orders', false, true],
         ],
       },
     ],
@@ -318,7 +319,7 @@ export default function Header() {
               aria-label="Account"
               title="Open User Dashboard"
               onClick={() => {
-                window.location.assign('/?dashboard=overview');
+                window.location.assign(getUserDashboardUrl('overview'));
               }}
               className="m9-prod-iconbtn p-1.5 rounded-full hover:text-primary hover:bg-surface-container transition-colors duration-200"
               type="button"
@@ -444,7 +445,7 @@ export default function Header() {
                     <a
                       key={label}
                       className={`l ${isAll ? 'all' : ''}`}
-                      href={to}
+                      href={getUserDashboardUrl(to)}
                       onClick={() => setOpenMenu(null)}
                     >
                       {label}
@@ -489,8 +490,8 @@ export default function Header() {
             ['Collections', '/collections', false],
             ['About Us', '/about', false],
             ['Contact Us', '/contact', false],
-            ['User Dashboard', '/?dashboard=overview', true],
-            ['My Orders', '/?dashboard=orders', true],
+            ['User Dashboard', getUserDashboardUrl('overview'), true],
+            ['My Orders', getUserDashboardUrl('orders'), true],
             ['Search', '/search', false],
           ].map(([label, to, isExternal]) =>
             isExternal ? (

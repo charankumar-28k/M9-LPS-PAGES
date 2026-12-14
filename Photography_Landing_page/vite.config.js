@@ -9,6 +9,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SUB_APPS = [
   { prefix: '/m9', srcDir: path.resolve(__dirname, 'M9/dist'), outSubDir: 'm9' },
   { prefix: '/products', srcDir: path.resolve(__dirname, 'products/dist'), outSubDir: 'products' },
+  { prefix: '/admin', srcDir: path.resolve(__dirname, 'admin/dist'), outSubDir: 'admin' },
+  { prefix: '/rm', srcDir: path.resolve(__dirname, 'rm/dist'), outSubDir: 'rm' },
 ];
 
 const MIME_TYPES = {
@@ -106,4 +108,16 @@ function mountSubAppsPlugin() {
 
 export default defineConfig({
   plugins: [react(), mountSubAppsPlugin()],
+  server: {
+    proxy: {
+      '/api/admin': {
+        target: 'http://localhost:4101',
+        changeOrigin: true,
+      },
+      '/api/rm': {
+        target: 'http://localhost:4102',
+        changeOrigin: true,
+      },
+    },
+  },
 });

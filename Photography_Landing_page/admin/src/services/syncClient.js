@@ -1,0 +1,164 @@
+const SYNC_EVENT = 'm9-admin-storage-sync';
+const BROADCAST_CHANNEL_NAME = 'm9_portal_sync_v1';
+
+let lastRevision = 0;
+let pendingPatch = {};
+let flushTimer = null;
+let started = false;
+let channel = null;
+
+function getChannel() {
+  if (!channel && typeof BroadcastChannel !== 'undefined') {
+    channel = new BroadcastChannel(BROADCAST_CHANNEL_NAME);
+  }
+  return channel;
+}
+
+export function dispatchLocalSyncEvent(key, value) {
+  window.dispatchEvent(new CustomEvent(SYNC_EVENT, { detail: { key, value } }));
+}
+
+function applyRemoteSnapshot(snapshot) {
+  if (!snapshot || typeof snapshot !== 'object') return;
+  if (typeof snapshot.revision === 'number') {
+    lastRevision = Math.max(lastRevision, snapshot.revision);
+  }
+
+  const adminSlice = snapshot.admin && typeof snapshot.admin === 'object' ? snapshot.admin : {};
+  const isBookingsOnly = adminSlice._bookingsOnly === true;
+
+  for (const [key, val] of Object.entries(adminSlice)) {
+    if (!key.startsWith('m9_')) continue;
+    try {
+      let resolvedVal = val;
+      if (key === 'm9_user_orders' && isBookingsOnly && Array.isArray(val)) {
+        const existingRaw = localStorage.getItem(key);
+        const existingArr = existingRaw ? JSON.parse(existingRaw) : [];
+        if (Array.isArray(existingArr) && existingArr.length > 0) {
+          const incomingIds = new Set(val.map((o) => o.orderId || o.id));
+          resolvedVal = [
+            ...val,
+            ...existingArr.filter((o) => !incomingIds.has(o.orderId || o.id)),
+          ];
+        }
+      }
+      const serialized = JSON.stringify(resolvedVal);
+      const prevRaw = localStorage.getItem(key);
+      if (prevRaw !== serialized) {
+        localStorage.setItem(key, serialized);
+        dispatchLocalSyncEvent(key, resolvedVal);
+      }
+    } catch {
+      // Ignore storage failures
+    }
+  }
+
+  const rmSlice = snapshot.rm && typeof snapshot.rm === 'object' ? snapshot.rm : {};
+  for (const [key, val] of Object.entries(rmSlice)) {
+    if (!key.startsWith('memories9_')) continue;
+    try {
+      const serialized = JSON.stringify(val);
+      if (localStorage.getItem(key) !== serialized) {
+        localStorage.setItem(key, serialized);
+      }
+    } catch {
+      // Ignore storage failures
+    }
+  }
+}
+
+export async function pullAdminSync(force = false) {
+  try {
+    const query = !force && lastRevision > 0 ? `?sinceRev=${lastRevision}` : '';
+    const res = await fetch(`/api/admin/sync${query}`, { cache: 'no-store' });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (!data?.unchanged) {
+      applyRemoteSnapshot(data);
+    }
+  } catch {
+    // Server offline in static preview; local BroadcastChannel remains active
+  }
+}
+
+async function flushAdminPatch() {
+  const patch = pendingPatch;
+  pendingPatch = {};
+  flushTimer = null;
+
+  if (Object.keys(patch).length === 0) return;
+
+  try {
+    const res = await fetch('/api/admin/sync', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ patch, updatedBy: 'admin_portal' }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      applyRemoteSnapshot(data);
+      getChannel()?.postMessage({
+        origin: 'admin_portal',
+        revision: data.revision || lastRevision,
+        keys: Object.keys(patch),
+      });
+      return;
+    }
+  } catch {
+    // Fall back to browser BroadcastChannel sync when server is not running
+  }
+
+  getChannel()?.postMessage({
+    origin: 'admin_portal',
+    revision: Date.now(),
+    keys: Object.keys(patch),
+  });
+}
+
+export function queueAdminSync(key, value) {
+  if (!key.startsWith('m9_') || key === 'm9_admin_auth') return;
+  pendingPatch[key] = value;
+  if (flushTimer) clearTimeout(flushTimer);
+  flushTimer = setTimeout(flushAdminPatch, 120);
+}
+
+export function ensureAdminSyncStarted() {
+  if (started || typeof window === 'undefined') return;
+  started = true;
+
+  pullAdminSync(true);
+
+  const ch = getChannel();
+  if (ch) {
+    ch.addEventListener('message', (event) => {
+      if (event.data?.origin === 'rm_portal') {
+        pullAdminSync(true);
+        for (const key of event.data?.keys || []) {
+          if (key.startsWith('m9_')) {
+            try {
+              const raw = localStorage.getItem(key);
+              if (raw) dispatchLocalSyncEvent(key, JSON.parse(raw));
+            } catch {
+              // Ignore parse error
+            }
+          }
+        }
+      }
+    });
+  }
+
+  window.addEventListener('storage', (e) => {
+    if (e.key && e.key.startsWith('m9_') && e.newValue) {
+      try {
+        dispatchLocalSyncEvent(e.key, JSON.parse(e.newValue));
+      } catch {
+        // Ignore parse error
+      }
+    }
+  });
+
+  window.addEventListener('focus', () => pullAdminSync(false));
+  setInterval(() => pullAdminSync(false), 4500);
+}
+
+export { SYNC_EVENT };

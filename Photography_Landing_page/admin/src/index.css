@@ -1,0 +1,18 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { color-scheme: light; font-family: 'Inter', sans-serif; }
+  body, input, button, select, textarea { font-family: 'Inter', sans-serif; }
+  body { @apply bg-white text-ink font-sans text-sm antialiased; font-variant-numeric: tabular-nums; }
+}
+@layer components {
+  .card { @apply bg-white border border-cardBorder rounded-card shadow-sm transition-shadow duration-300 hover:shadow-md; }
+  .btn { @apply inline-flex items-center gap-2 border border-cardBorder bg-white rounded-xl px-3.5 py-2 text-sm text-ink transition-colors hover:bg-beige disabled:opacity-40 disabled:cursor-not-allowed; }
+  .btn-primary { @apply bg-gold border-gold text-white hover:bg-gold hover:brightness-95; }
+  .btn-danger { @apply bg-danger border-danger text-white hover:bg-danger hover:brightness-95; }
+  .btn-sm { @apply px-2.5 py-1 text-xs rounded-lg; }
+  .input { @apply w-full border border-cardBorder rounded-xl px-3 py-2 text-sm bg-white outline-none focus:border-gold; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; transition-duration: .01ms !important; } }

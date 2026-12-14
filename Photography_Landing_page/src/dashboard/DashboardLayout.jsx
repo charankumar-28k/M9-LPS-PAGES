@@ -95,15 +95,15 @@ export default function DashboardLayout({
                   type="button"
                   onClick={() => handleNav(item.id)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded font-body text-label-lg transition-colors duration-state-change cursor-pointer text-left ${
+                  className={`group w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded font-body text-label-lg transition-all duration-state-change cursor-pointer text-left ${
                     isActive
-                      ? 'bg-accent text-on-accent font-semibold'
-                      : 'text-primary hover:bg-surface/60'
+                      ? 'bg-accent text-on-accent font-semibold shadow-sm'
+                      : 'text-primary hover:bg-surface/60 hover:translate-x-0.5'
                   }`}
                 >
                   <span className="flex items-center gap-3">
                     <span
-                      className={`material-symbols-outlined text-title-lg ${
+                      className={`material-symbols-outlined text-title-lg transition-transform duration-150 group-hover:scale-110 ${
                         isActive ? 'text-on-accent' : 'text-secondary-text'
                       }`}
                       aria-hidden="true"
@@ -113,7 +113,7 @@ export default function DashboardLayout({
                     <span>{item.label}</span>
                   </span>
                   {item.id === 'notifications' && unreadCount > 0 && (
-                    <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-label-sm tabular-nums">
+                    <span className="dash-badge-pulse inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-label-sm tabular-nums">
                       {unreadCount}
                     </span>
                   )}
@@ -183,7 +183,7 @@ export default function DashboardLayout({
               notifications
             </span>
             {unreadCount > 0 && (
-              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-label-sm flex items-center justify-center tabular-nums">
+              <span className="dash-badge-pulse absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-label-sm flex items-center justify-center tabular-nums">
                 {unreadCount}
               </span>
             )}
@@ -192,7 +192,7 @@ export default function DashboardLayout({
             type="button"
             aria-label="My Profile"
             onClick={() => handleNav('profile')}
-            className="w-10 h-10 rounded-full overflow-hidden border border-border-beige cursor-pointer"
+            className="w-10 h-10 rounded-full overflow-hidden border border-border-beige cursor-pointer transition-transform active:scale-95"
           >
             <img src={USER_AVATAR} alt="Ananya Sharma" className="w-full h-full object-cover" />
           </button>
@@ -203,11 +203,11 @@ export default function DashboardLayout({
       {drawerOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-heading/40"
+            className="dash-backdrop-enter fixed inset-0 bg-heading/40"
             onClick={() => setDrawerOpen(false)}
             aria-hidden="true"
           />
-          <aside className="relative w-72 max-w-[85vw] bg-sidebar-bg border-r border-border-beige min-h-full flex flex-col justify-between p-5 z-10 overflow-y-auto">
+          <aside className="dash-drawer-enter relative w-72 max-w-[85vw] bg-sidebar-bg border-r border-border-beige min-h-full flex flex-col justify-between p-5 z-10 overflow-y-auto">
             <div className="flex flex-col gap-5">
               <div className="flex items-center justify-between pb-4 border-b border-border-beige">
                 <div>
@@ -345,7 +345,7 @@ export default function DashboardLayout({
                 notifications
               </span>
               {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-label-sm flex items-center justify-center tabular-nums">
+                <span className="dash-badge-pulse absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-label-sm flex items-center justify-center tabular-nums">
                   {unreadCount}
                 </span>
               )}
@@ -365,13 +365,18 @@ export default function DashboardLayout({
                   className="w-7 h-7 rounded-full object-cover"
                 />
                 <span className="text-label-md text-primary">Ananya</span>
-                <span className="material-symbols-outlined text-title-sm text-secondary-text" aria-hidden="true">
+                <span
+                  className={`material-symbols-outlined text-title-sm text-secondary-text transition-transform duration-200 ${
+                    profileMenuOpen ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                >
                   expand_more
                 </span>
               </button>
 
               {profileMenuOpen && (
-                <div className="absolute right-0 mt-2 w-48 bg-surface border border-border-beige rounded-md shadow-lg py-1.5 z-40">
+                <div className="dash-pop-enter absolute right-0 mt-2 w-48 bg-surface border border-border-beige rounded-md shadow-lg py-1.5 z-40">
                   <button
                     type="button"
                     onClick={() => handleNav('profile')}
@@ -430,7 +435,9 @@ export default function DashboardLayout({
 
         {/* Main Content */}
         <main className="p-4 sm:p-6 lg:p-gutter-xl flex flex-col gap-gutter-lg max-w-7xl w-full mx-auto">
-          {children}
+          <div key={activeTab} className="dash-page-enter flex flex-col gap-gutter-lg">
+            {children}
+          </div>
         </main>
       </div>
 
@@ -447,11 +454,16 @@ export default function DashboardLayout({
               key={tabId}
               type="button"
               onClick={() => handleNav(tabId)}
-              className={`flex flex-col items-center justify-center py-1 px-0.5 min-w-0 rounded text-[11px] leading-tight cursor-pointer ${
+              className={`flex flex-col items-center justify-center py-1 px-0.5 min-w-0 rounded text-[11px] leading-tight cursor-pointer transition-all duration-150 ${
                 isActive ? 'text-primary font-semibold bg-accent-tint/60' : 'text-secondary-text'
               }`}
             >
-              <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+              <span
+                className={`material-symbols-outlined text-title-lg transition-transform duration-150 ${
+                  isActive ? 'scale-110' : ''
+                }`}
+                aria-hidden="true"
+              >
                 {item.icon}
               </span>
               <span className="truncate max-w-full">{item.shortLabel}</span>

@@ -1,0 +1,42 @@
+/* Scoped styles for Memories 9 Follow-up Management page — Pure White Theme */
+
+.followups-page .followup-card-overdue {
+  border-color: #f5c2c2;
+  border-left: 4px solid #c45151;
+}
+
+.followups-page .followup-card-today {
+  border-color: #e5e7eb;
+  border-left: 4px solid #3b6fc4;
+}
+
+.followups-page .followup-card-upcoming {
+  border-color: #e5e7eb;
+  border-left: 4px solid #64748b;
+}
+
+.followups-page .followup-card-completed {
+  border-color: #b7e4c7;
+  border-left: 4px solid #218653;
+}
+
+.followups-page .followup-badge-overdue {
+  background-color: #fce4e4;
+  color: #c45151;
+}
+
+.followups-page .followup-badge-today {
+  background-color: #e8f0fe;
+  color: #3b6fc4;
+}
+
+.followups-page .followup-badge-upcoming {
+  background-color: #f8f9fa;
+  color: #64748b;
+  border: 1px solid #e5e7eb;
+}
+
+.followups-page .followup-badge-completed {
+  background-color: #ddf3e5;
+  color: #218653;
+}

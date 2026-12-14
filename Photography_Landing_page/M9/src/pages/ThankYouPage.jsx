@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { useBooking } from '../context/BookingContext';
 import { EVENTS_CONFIG, PACKAGES_CONFIG, BUDGETS_CONFIG } from '../config';
+import { getUserDashboardUrl } from '../utils/dashboardUrl';
 
 const GOLD = '#B88846';
 
@@ -69,7 +70,7 @@ export default function ThankYouPage() {
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'center' }}>
         <a
-          href="/?dashboard=enquiries"
+          href={getUserDashboardUrl('enquiries')}
           style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '12px 24px', borderRadius: 8, background: '#111827', color: '#FFFFFF', fontFamily: "'Inter', sans-serif", fontSize: 14, fontWeight: 600, textDecoration: 'none' }}
         >
           <span className="material-symbols-outlined" style={{ fontSize: 18 }}>space_dashboard</span>

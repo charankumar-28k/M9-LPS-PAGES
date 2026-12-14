@@ -4,6 +4,7 @@ import PageHeader from '../components/PageHeader';
 import FloatingCart from '../components/FloatingCart';
 import Sidebar from '../components/Sidebar';
 import EventPage from './EventPage';
+import { getUserDashboardUrl } from '../utils/dashboardUrl';
 
 const pub = (path) => `${import.meta.env.BASE_URL}${path.replace(/^\//, '')}`;
 
@@ -257,7 +258,7 @@ export default function LandingPage() {
         </a>
         <nav aria-label="Main" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <a href="#events" onClick={scrollToEvents}>Book a date</a>
-          <a href="/?dashboard=overview">User Dashboard</a>
+          <a href={getUserDashboardUrl('overview')}>User Dashboard</a>
         </nav>
       </header>
 

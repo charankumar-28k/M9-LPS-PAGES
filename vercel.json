@@ -20,15 +20,53 @@
         { "source": "/products/", "destination": "/index.html" },
         { "source": "/products/:path(.*)", "destination": "/:path" }
       ]
+    },
+    "admin": {
+      "root": "Photography_Landing_page/admin",
+      "framework": "vite",
+      "rewrites": [
+        { "source": "/admin/", "destination": "/index.html" },
+        { "source": "/admin/:path(.*)", "destination": "/:path" }
+      ]
+    },
+    "rm": {
+      "root": "Photography_Landing_page/rm",
+      "framework": "vite",
+      "rewrites": [
+        { "source": "/rm/", "destination": "/index.html" },
+        { "source": "/rm/:path(.*)", "destination": "/:path" }
+      ]
+    },
+    "admin_server": {
+      "root": "Photography_Landing_page/admin-server",
+      "framework": "express",
+      "entrypoint": "index.js",
+      "bindings": [
+        { "type": "service", "service": "rm_server", "format": "url", "env": "RM_SERVER_URL" }
+      ]
+    },
+    "rm_server": {
+      "root": "Photography_Landing_page/rm-server",
+      "framework": "express",
+      "entrypoint": "index.js",
+      "bindings": [
+        { "type": "service", "service": "admin_server", "format": "url", "env": "ADMIN_SERVER_URL" }
+      ]
     }
   },
   "redirects": [
     { "source": "/m9", "destination": "/m9/", "permanent": false },
-    { "source": "/products", "destination": "/products/", "permanent": false }
+    { "source": "/products", "destination": "/products/", "permanent": false },
+    { "source": "/admin", "destination": "/admin/", "permanent": false },
+    { "source": "/rm", "destination": "/rm/", "permanent": false }
   ],
   "rewrites": [
+    { "source": "/api/admin/(.*)", "destination": { "service": "admin_server" } },
+    { "source": "/api/rm/(.*)", "destination": { "service": "rm_server" } },
     { "source": "/m9/(.*)", "destination": { "service": "m9" } },
     { "source": "/products/(.*)", "destination": { "service": "products" } },
+    { "source": "/admin/(.*)", "destination": { "service": "admin" } },
+    { "source": "/rm/(.*)", "destination": { "service": "rm" } },
     { "source": "/(.*)", "destination": { "service": "photography_landing_page" } }
   ]
 }
