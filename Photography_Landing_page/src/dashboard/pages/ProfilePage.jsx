@@ -1,126 +1,355 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { USER_AVATAR } from '../DashboardLayout';
+import CustomerAvatar from '../components/CustomerAvatar';
+import { useSharedCustomerProfile } from '../../shared/customerProfileStore';
+
+function readSyncedList(key) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
 
 export default function ProfilePage({ onNavigate }) {
-  const [fullName, setFullName] = useState('Ananya Sharma');
-  const [phone, setPhone] = useState('+91 98114 23890');
-  const [city, setCity] = useState('New Delhi');
+  const { profile, updateProfile } = useSharedCustomerProfile();
+  const enquiries = useMemo(() => readSyncedList('m9_synced_enquiries'), []);
+  const orders = useMemo(() => readSyncedList('m9_synced_orders'), []);
+
+  const [fullName, setFullName] = useState(profile.fullName);
+  const [phone, setPhone] = useState(profile.phone);
+  const [city, setCity] = useState(profile.city);
+  const [errors, setErrors] = useState({});
+  const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState('');
+  const [copiedId, setCopiedId] = useState(false);
+
+  useEffect(() => {
+    setFullName(profile.fullName);
+    setPhone(profile.phone);
+    setCity(profile.city);
+  }, [profile.fullName, profile.phone, profile.city]);
+
+  const isDirty =
+    fullName !== profile.fullName ||
+    phone !== profile.phone ||
+    city !== profile.city;
+
+  const recentActivity = useMemo(() => {
+    const items = [];
+    for (const ord of (orders || []).slice(0, 2)) {
+      items.push({
+        id: `ord-${ord.id}`,
+        icon: 'inventory_2',
+        title: ord.title || 'Product Order',
+        meta: `${ord.id} · ${ord.status || 'Order placed'}`,
+        time: ord.date || 'Recent',
+        actionTab: 'orders',
+      });
+    }
+    for (const enq of (enquiries || []).slice(0, 2)) {
+      items.push({
+        id: `enq-${enq.id}`,
+        icon: 'event_available',
+        title: enq.title || 'Event Enquiry',
+        meta: `${enq.id} · ${enq.status || 'Submitted'}`,
+        time: enq.date || 'Recent',
+        actionTab: 'enquiries',
+      });
+    }
+    return items.slice(0, 4);
+  }, [orders, enquiries]);
+
+  const handleCopyId = async () => {
+    try {
+      await navigator.clipboard.writeText(profile.customerId);
+      setCopiedId(true);
+      setTimeout(() => setCopiedId(false), 2000);
+    } catch {
+      // Ignore clipboard errors in restricted browsers
+    }
+  };
+
+  const validate = () => {
+    const nextErrors = {};
+    if (!fullName.trim() || fullName.trim().length < 2) {
+      nextErrors.fullName = 'Please enter your full name (at least 2 characters).';
+    }
+    if (!phone.trim() || phone.trim().length < 7) {
+      nextErrors.phone = 'Please enter a valid phone number.';
+    }
+    if (!city.trim() || city.trim().length < 2) {
+      nextErrors.city = 'Please enter your city.';
+    }
+    return nextErrors;
+  };
 
   const handleSave = (e) => {
     e.preventDefault();
-    setSavedMsg('Profile changes saved successfully.');
-    setTimeout(() => setSavedMsg(''), 3000);
+    const nextErrors = validate();
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      return;
+    }
+    setErrors({});
+    setSaving(true);
+    setTimeout(() => {
+      updateProfile({
+        fullName: fullName.trim(),
+        phone: phone.trim(),
+        city: city.trim(),
+      });
+      setSaving(false);
+      setSavedMsg('Profile changes saved successfully.');
+      setTimeout(() => setSavedMsg(''), 3000);
+    }, 200);
+  };
+
+  const handleCancel = () => {
+    setFullName(profile.fullName);
+    setPhone(profile.phone);
+    setCity(profile.city);
+    setErrors({});
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
-      {/* Left: Profile Summary Card */}
-      <aside className="lg:col-span-4 bg-surface border border-border-beige rounded-md p-6 flex flex-col items-center text-center gap-4">
-        <img
-          src={USER_AVATAR}
-          alt={fullName}
-          className="w-24 h-24 rounded-full object-cover border border-border-beige"
-        />
-        <div>
-          <h2 className="font-headline text-headline-md text-heading">{fullName}</h2>
-          <p className="text-body-sm text-secondary-text">ananya.sharma@example.com</p>
-          <span className="inline-block mt-2 px-3 py-1 rounded-full bg-accent-tint text-on-accent-tint text-label-sm">
-            Customer ID: M9-20481
-          </span>
+    <div className="bg-[#FFFFF0] p-4 sm:p-6 rounded-xl grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+      {/* Left Column: Profile Summary Card + Compact Loyalty Card */}
+      <aside className="lg:col-span-4 flex flex-col gap-5">
+        <div className="bg-surface border border-border-beige rounded-xl p-6 shadow-xs flex flex-col items-center text-center gap-4 transition-shadow duration-200 hover:shadow-sm">
+          <CustomerAvatar
+            src={USER_AVATAR}
+            name={fullName}
+            sizeClass="w-28 h-28"
+            textSizeClass="text-headline-md"
+            className="border-2 border-accent/30 shadow-xs"
+          />
+          <div className="w-full">
+            <h2 className="font-headline text-headline-md text-heading truncate">{fullName}</h2>
+            <p className="text-body-sm text-secondary-text truncate mt-0.5">{profile.email}</p>
+            <div className="mt-3 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent-tint text-on-accent-tint text-label-sm border border-accent/20">
+              <span className="tabular-nums font-medium">ID: {profile.customerId}</span>
+              <button
+                type="button"
+                onClick={handleCopyId}
+                aria-label="Copy Customer ID"
+                title="Copy Customer ID"
+                className="inline-flex items-center gap-1 text-gold-deep hover:text-primary transition-colors duration-150 cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                  {copiedId ? 'check' : 'content_copy'}
+                </span>
+                {copiedId && <span className="text-[11px] font-semibold">Copied</span>}
+              </button>
+            </div>
+          </div>
+
+          <div className="w-full pt-4 border-t border-border-beige flex flex-col gap-2.5 text-left">
+            <div className="flex items-center justify-between text-body-sm">
+              <span className="text-secondary-text">Member Since</span>
+              <span className="text-heading font-medium">{profile.memberSince}</span>
+            </div>
+            <div className="flex items-center justify-between text-body-sm">
+              <span className="text-secondary-text">Relationship Manager</span>
+              <span className="text-heading font-medium">{profile.relationshipManager}</span>
+            </div>
+            <div className="flex items-center justify-between text-body-sm">
+              <span className="text-secondary-text">Saved Addresses</span>
+              <button
+                type="button"
+                onClick={() => onNavigate('addresses')}
+                className="text-primary hover:text-gold-deep underline cursor-pointer transition-colors duration-150"
+              >
+                Manage Addresses
+              </button>
+            </div>
+          </div>
         </div>
-        <div className="w-full pt-4 border-t border-border-beige flex flex-col gap-2 text-left">
-          <div className="flex items-center justify-between text-body-sm">
-            <span className="text-secondary-text">Member Since</span>
-            <span className="text-heading font-medium">Oct 2022</span>
-          </div>
-          <div className="flex items-center justify-between text-body-sm">
-            <span className="text-secondary-text">Relationship Manager</span>
-            <span className="text-heading font-medium">Rohan Kapoor</span>
-          </div>
-          <div className="flex items-center justify-between text-body-sm">
-            <span className="text-secondary-text">Saved Addresses</span>
+
+        {/* Compact Loyalty Points Card */}
+        <div className="bg-surface border border-border-beige rounded-xl p-5 shadow-xs flex flex-col gap-3 transition-shadow duration-200 hover:shadow-sm">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="material-symbols-outlined text-title-lg text-gold-deep" aria-hidden="true">
+                stars
+              </span>
+              <h3 className="font-headline text-title-md text-heading">Gold Atelier Loyalty</h3>
+            </div>
             <button
               type="button"
-              onClick={() => onNavigate('addresses')}
-              className="text-primary underline cursor-pointer"
+              onClick={() => onNavigate('loyalty')}
+              className="text-label-sm text-gold-deep hover:underline cursor-pointer"
             >
-              2 Addresses
+              View Perks
             </button>
           </div>
+          <p className="text-body-sm text-secondary-text">
+            Earn 1% of eligible order value on keepsakes and photography packages.
+          </p>
         </div>
       </aside>
 
-      {/* Right: Edit Profile Form */}
-      <section className="lg:col-span-8 bg-surface border border-border-beige rounded-md p-6 flex flex-col gap-5">
-        <div>
-          <h2 className="font-headline text-headline-sm text-heading">Personal Information</h2>
-          <p className="text-body-sm text-secondary-text">
-            Keep your contact details up to date for booking coordination and order deliveries.
-          </p>
-        </div>
+      {/* Right Column: Personal Information + Recent Activity */}
+      <div className="lg:col-span-8 flex flex-col gap-6">
+        <section className="bg-surface border border-border-beige rounded-xl p-6 shadow-xs flex flex-col gap-5">
+          <div>
+            <h2 className="font-headline text-headline-sm text-heading">Personal Information</h2>
+            <p className="text-body-sm text-secondary-text mt-0.5">
+              Keep your contact details up to date for booking coordination and order deliveries.
+            </p>
+          </div>
 
-        {savedMsg && (
-          <div
-            role="status"
-            className="px-4 py-3 rounded bg-success-tint border border-success/30 text-on-success-tint text-body-sm flex items-center gap-2"
-          >
-            <span className="material-symbols-outlined text-title-md" aria-hidden="true">check_circle</span>
-            <span>{savedMsg}</span>
-          </div>
-        )}
-
-        <form onSubmit={handleSave} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="prof-name" className="text-label-md text-heading">Full Name</label>
-            <input
-              id="prof-name"
-              type="text"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              className="min-h-[44px] px-3.5 py-2 rounded bg-surface border border-border-beige text-body-md text-heading focus:border-accent focus:outline-none"
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="prof-email" className="text-label-md text-heading">Email Address</label>
-            <input
-              id="prof-email"
-              type="email"
-              value="ananya.sharma@example.com"
-              disabled
-              className="min-h-[44px] px-3.5 py-2 rounded bg-sidebar-bg/50 border border-border-beige text-body-md text-secondary-text cursor-not-allowed"
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="prof-phone" className="text-label-md text-heading">Phone Number</label>
-            <input
-              id="prof-phone"
-              type="tel"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              className="min-h-[44px] px-3.5 py-2 rounded bg-surface border border-border-beige text-body-md text-heading focus:border-accent focus:outline-none"
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="prof-city" className="text-label-md text-heading">City</label>
-            <input
-              id="prof-city"
-              type="text"
-              value={city}
-              onChange={(e) => setCity(e.target.value)}
-              className="min-h-[44px] px-3.5 py-2 rounded bg-surface border border-border-beige text-body-md text-heading focus:border-accent focus:outline-none"
-            />
-          </div>
-          <div className="sm:col-span-2 flex justify-end pt-2">
-            <button
-              type="submit"
-              className="px-6 py-2.5 rounded bg-accent text-on-accent font-semibold text-label-lg hover:bg-warning-tint transition-colors cursor-pointer"
+          {savedMsg && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="px-4 py-3 rounded-lg bg-success-tint border border-success/30 text-on-success-tint text-body-sm flex items-center gap-2 transition-all duration-200"
             >
-              Save Changes
-            </button>
+              <span className="material-symbols-outlined text-title-md" aria-hidden="true">check_circle</span>
+              <span>{savedMsg}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleSave} noValidate className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="prof-name" className="text-label-md text-heading">Full Name</label>
+              <input
+                id="prof-name"
+                type="text"
+                value={fullName}
+                onChange={(e) => {
+                  setFullName(e.target.value);
+                  if (errors.fullName) setErrors((prev) => ({ ...prev, fullName: '' }));
+                }}
+                aria-invalid={Boolean(errors.fullName)}
+                className={`min-h-[44px] px-3.5 py-2 rounded-lg bg-surface border text-body-md text-heading transition-all duration-200 focus:outline-none focus:ring-2 ${
+                  errors.fullName
+                    ? 'border-error focus:border-error focus:ring-error/20'
+                    : 'border-border-beige focus:border-accent focus:ring-accent/20'
+                }`}
+              />
+              {errors.fullName && <span className="text-label-sm text-error">{errors.fullName}</span>}
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="prof-email" className="text-label-md text-heading">Email Address</label>
+              <input
+                id="prof-email"
+                type="email"
+                value={profile.email}
+                disabled
+                className="min-h-[44px] px-3.5 py-2 rounded-lg bg-sidebar-bg/50 border border-border-beige text-body-md text-secondary-text cursor-not-allowed"
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="prof-phone" className="text-label-md text-heading">Phone Number</label>
+              <input
+                id="prof-phone"
+                type="tel"
+                value={phone}
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  if (errors.phone) setErrors((prev) => ({ ...prev, phone: '' }));
+                }}
+                aria-invalid={Boolean(errors.phone)}
+                className={`min-h-[44px] px-3.5 py-2 rounded-lg bg-surface border text-body-md text-heading transition-all duration-200 focus:outline-none focus:ring-2 ${
+                  errors.phone
+                    ? 'border-error focus:border-error focus:ring-error/20'
+                    : 'border-border-beige focus:border-accent focus:ring-accent/20'
+                }`}
+              />
+              {errors.phone && <span className="text-label-sm text-error">{errors.phone}</span>}
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="prof-city" className="text-label-md text-heading">City</label>
+              <input
+                id="prof-city"
+                type="text"
+                value={city}
+                onChange={(e) => {
+                  setCity(e.target.value);
+                  if (errors.city) setErrors((prev) => ({ ...prev, city: '' }));
+                }}
+                aria-invalid={Boolean(errors.city)}
+                className={`min-h-[44px] px-3.5 py-2 rounded-lg bg-surface border text-body-md text-heading transition-all duration-200 focus:outline-none focus:ring-2 ${
+                  errors.city
+                    ? 'border-error focus:border-error focus:ring-error/20'
+                    : 'border-border-beige focus:border-accent focus:ring-accent/20'
+                }`}
+              />
+              {errors.city && <span className="text-label-sm text-error">{errors.city}</span>}
+            </div>
+
+            <div className="sm:col-span-2 flex flex-wrap items-center justify-end gap-3 pt-2">
+              {isDirty && (
+                <button
+                  type="button"
+                  onClick={handleCancel}
+                  disabled={saving}
+                  className="min-h-[44px] px-5 py-2.5 rounded-lg border border-border-beige bg-surface text-primary text-label-lg hover:bg-sidebar-bg transition-colors duration-200 cursor-pointer disabled:opacity-60"
+                >
+                  Cancel
+                </button>
+              )}
+              <button
+                type="submit"
+                disabled={saving}
+                className="min-h-[44px] px-6 py-2.5 rounded-lg bg-primary text-on-primary text-label-lg hover:bg-heading transition-colors duration-200 cursor-pointer disabled:opacity-60 inline-flex items-center gap-2"
+              >
+                {saving && (
+                  <span className="w-4 h-4 rounded-full border-2 border-on-primary/30 border-t-on-primary animate-spin" aria-hidden="true" />
+                )}
+                <span>{saving ? 'Saving...' : 'Save Changes'}</span>
+              </button>
+            </div>
+          </form>
+        </section>
+
+        {/* Recent Activity Section */}
+        <section className="bg-surface border border-border-beige rounded-xl p-6 shadow-xs flex flex-col gap-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="font-headline text-headline-sm text-heading">Recent Activity</h2>
+              <p className="text-body-sm text-secondary-text mt-0.5">
+                Your latest bookings, product orders, and enquiries.
+              </p>
+            </div>
           </div>
-        </form>
-      </section>
+
+          {recentActivity.length === 0 ? (
+            <p className="text-body-sm text-secondary-text py-4 text-center border border-dashed border-border-beige rounded-lg">
+              No recent bookings or orders yet. Your activity will appear here as you explore Memories 9.
+            </p>
+          ) : (
+            <div className="divide-y divide-border-beige">
+              {recentActivity.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onNavigate(item.actionTab)}
+                  className="w-full py-3 flex items-center justify-between gap-4 text-left hover:bg-accent-tint/15 px-2 rounded-lg transition-colors duration-150 cursor-pointer"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="w-9 h-9 rounded-lg bg-accent-tint/40 text-gold-deep flex items-center justify-center shrink-0">
+                      <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                        {item.icon}
+                      </span>
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-body-md text-heading font-medium truncate">{item.title}</p>
+                      <p className="text-label-sm text-secondary-text truncate">{item.meta}</p>
+                    </div>
+                  </div>
+                  <span className="text-label-sm text-secondary-text shrink-0">{item.time}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
     </div>
   );
 }
