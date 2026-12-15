@@ -1,6 +1,11 @@
 import { useNavigate } from 'react-router-dom';
 import { useBooking } from '../context/BookingContext';
-import { SERVICES_CONFIG, UNIQUE_FEATURES_CONFIG, EVENT_RECOMMENDED, getCombinedSelections } from '../config';
+import {
+  EVENTS_CONFIG,
+  UNIQUE_FEATURES_CONFIG,
+  getServicesForEvent,
+  getCombinedSelections,
+} from '../config';
 
 const GOLD = '#B88846';
 
@@ -17,16 +22,14 @@ export default function ServicesPage() {
   const { formData, update } = useBooking();
   const navigate = useNavigate();
   const { services, additionalFeatures, specialRequirements, event } = formData;
-  const recIds = EVENT_RECOMMENDED[event] || [];
+  const activeEvent = EVENTS_CONFIG.find((ev) => ev.id === event);
 
-  const combinedItems = [
-    ...recIds
-      .map((id) => SERVICES_CONFIG.find((s) => s.id === id))
-      .filter(Boolean)
-      .map((item) => ({ ...item, kind: 'service' })),
-    ...SERVICES_CONFIG.filter((s) => !recIds.includes(s.id)).map((item) => ({ ...item, kind: 'service' })),
-    ...UNIQUE_FEATURES_CONFIG.map((item) => ({ ...item, kind: 'feature' })),
-  ];
+  const combinedItems = event
+    ? getServicesForEvent(event).map((item) => ({ ...item, kind: 'service' }))
+    : [
+        ...getServicesForEvent(null).map((item) => ({ ...item, kind: 'service' })),
+        ...UNIQUE_FEATURES_CONFIG.map((item) => ({ ...item, kind: 'feature' })),
+      ];
 
   const totalSelected = getCombinedSelections(services, additionalFeatures).length;
 
@@ -47,7 +50,11 @@ export default function ServicesPage() {
   return (
     <div className="m9-page">
       <div className="m9-topbar">
-        <h2 style={S.heading}>Services &amp; Special Features</h2>
+        <h2 style={S.heading}>
+          {activeEvent
+            ? `${activeEvent.name.replace(/\s+Memories$/i, '')} Services`
+            : 'Services & Special Features'}
+        </h2>
         <span style={S.badge}>{totalSelected} selected</span>
       </div>
 

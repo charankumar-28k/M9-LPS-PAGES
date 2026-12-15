@@ -38,16 +38,26 @@ export const SERVICES_CONFIG = [
 ];
 
 export const EVENT_RECOMMENDED = {
-  wedding:     ['traditional-photo', 'traditional-video', 'candid-photo', 'candid-video', 'cinematic-film', 'drone-shots', 'led-board'],
-  puberty:     ['traditional-photo', 'traditional-video', 'candid-photo', 'album-design', 'highlight-videos', 'led-board'],
-  maternity:   ['maternity-portrait', 'couple-portrait', 'candid-photo', 'photo-frames', 'album-design'],
-  newborn:     ['newborn-portrait', 'traditional-photo', 'album-design', 'photo-frames'],
-  family:      ['family-portrait', 'candid-photo', 'traditional-photo', 'album-design', 'photo-frames'],
-  celebration: ['candid-photo', 'traditional-photo', 'highlight-videos', 'instant-prints', 'led-board'],
-  academic:    ['traditional-photo', 'candid-photo', 'photo-frames', 'highlight-videos'],
-  corporate:   ['corporate-photo', 'corporate-video', 'live-streaming', 'led-board', 'highlight-videos'],
-  festival:    ['traditional-photo', 'candid-photo', 'traditional-video', 'drone-shots', 'highlight-videos'],
+  wedding:     ['traditional-photo', 'traditional-video', 'candid-photo', 'candid-video', 'cinematic-film', 'drone-shots', 'led-board', 'pre-wedding', 'live-streaming', 'instant-prints'],
+  puberty:     ['traditional-photo', 'traditional-video', 'candid-photo', 'candid-video', 'drone-shots', 'led-board', 'live-streaming', 'instant-prints'],
+  maternity:   ['traditional-photo', 'candid-photo', 'maternity-portrait', 'family-portrait'],
+  newborn:     ['traditional-photo', 'candid-photo', 'newborn-portrait', 'family-portrait', 'instant-prints'],
+  family:      ['traditional-photo', 'candid-photo', 'family-portrait', 'instant-prints'],
+  celebration: ['traditional-photo', 'traditional-video', 'candid-photo', 'candid-video', 'drone-shots', 'led-board', 'live-streaming', 'instant-prints'],
+  academic:    ['traditional-photo', 'traditional-video', 'candid-photo', 'candid-video', 'live-streaming', 'instant-prints'],
+  corporate:   ['traditional-photo', 'traditional-video', 'candid-photo', 'candid-video', 'drone-shots', 'led-board', 'live-streaming'],
+  festival:    ['traditional-photo', 'traditional-video', 'candid-photo', 'candid-video', 'drone-shots', 'led-board', 'live-streaming', 'instant-prints'],
 };
+
+export function getServicesForEvent(eventId) {
+  const ids = EVENT_RECOMMENDED[eventId];
+  if (!Array.isArray(ids) || ids.length === 0) {
+    return SERVICES_CONFIG;
+  }
+  return ids
+    .map((id) => SERVICES_CONFIG.find((s) => s.id === id))
+    .filter(Boolean);
+}
 
 export const FEATURES_CONFIG = [
   { id: 'led-wall',          name: 'LED Wall / Display Setup',      icon: 'monitor',          description: 'Large-format venue LED walls for seamless live feeds and photo montages.',      images: [asset('LED Board Services.png'), pub('/LED Board Services-1.jpg')] },

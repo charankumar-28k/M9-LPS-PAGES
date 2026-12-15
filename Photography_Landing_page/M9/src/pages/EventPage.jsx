@@ -1,13 +1,22 @@
 import { useNavigate } from 'react-router-dom';
 import { useBooking } from '../context/BookingContext';
-import { EVENTS_CONFIG } from '../config';
+import { EVENTS_CONFIG, EVENT_RECOMMENDED } from '../config';
 
 export default function EventPage() {
   const { formData, update } = useBooking();
   const navigate = useNavigate();
 
   const handleSelect = (id) => {
-    update({ event: id });
+    const allowedIds = new Set(EVENT_RECOMMENDED[id] || []);
+    const filteredServices =
+      allowedIds.size > 0
+        ? (formData.services || []).filter((serviceId) => allowedIds.has(serviceId))
+        : formData.services || [];
+    update({
+      event: id,
+      services: filteredServices,
+      additionalFeatures: [],
+    });
     navigate('/services');
   };
 

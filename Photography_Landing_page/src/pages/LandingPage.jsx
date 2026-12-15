@@ -4,6 +4,14 @@ import SiteFooter from '../components/SiteFooter';
 
 const HERO_SLIDES = [
   {
+    eyebrow: 'MORE THAN PHOTOGRAPHY',
+    headlineLines: ['One Vision.', 'Countless Memories.'],
+    description:
+      'Discover our world of photography and event experiences, where every occasion gets its own story.',
+    primaryCta: 'Discover Memories 9',
+    secondaryCta: 'Book Your Event',
+  },
+  {
     eyebrow: 'THE ART OF PRESERVING MEMORIES',
     headlineLines: ['Every Moment', 'Deserves to Be Remembered.'],
     description:
@@ -35,36 +43,28 @@ const HERO_SLIDES = [
     primaryCta: 'Explore Our Work',
     secondaryCta: 'Book Your Event',
   },
-  {
-    eyebrow: 'MORE THAN PHOTOGRAPHY',
-    headlineLines: ['One Vision.', 'Countless Memories.'],
-    description:
-      'Discover our world of photography and event experiences, where every occasion gets its own story.',
-    primaryCta: 'Discover Memories 9',
-    secondaryCta: 'Book Your Event',
-  },
 ];
 
 const HERO_IMAGES = [
   {
-    src: './images/hero/hero-1.webp',
+    src: './images/hero/hero-5.jpg',
+    alt: 'Diamond collage of Memories 9 wedding, live concert, graduation, photography, and birthday celebrations',
+  },
+  {
+    src: './images/hero/hero-1.jpg',
     alt: 'Bride and groom smiling together under a floral wedding mandap illuminated by warm fairy lights',
   },
   {
-    src: './images/hero/hero-2.webp',
+    src: './images/hero/hero-2.jpg',
     alt: 'Couple holding hands in a romantic pre-wedding portrait overlooking a lake at sunset',
   },
   {
-    src: './images/hero/hero-3.webp',
+    src: './images/hero/hero-3.jpg',
     alt: 'Expecting mother in a flowing maroon dress during a golden-hour outdoor maternity portrait',
   },
   {
-    src: './images/hero/hero-4.webp',
+    src: './images/hero/hero-4.jpg',
     alt: 'Multi-generational family laughing and celebrating together at a festive courtyard dinner',
-  },
-  {
-    src: './images/hero/hero-5.webp',
-    alt: 'Curated collage of Memories 9 wedding, maternity, pre-wedding, family, and event photography',
   },
 ];
 
@@ -179,8 +179,46 @@ export default function LandingPage({ onNavigateLogin }) {
                 <span className="font-body text-label-md text-warm-champagne-beige/90">Since 2001</span>
               </a>
 
-              <div className="flex items-center gap-4 shrink-0">
-                {/* Top-right Sign In button removed */}
+              <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+                <a
+                  href="mailto:care@memories9.com"
+                  aria-label="Email Memories 9"
+                  title="Email: care@memories9.com"
+                  className="w-10 h-10 rounded-full bg-dark-roast-charcoal/55 backdrop-blur-md border border-warm-champagne-beige/30 text-warm-champagne-beige hover:border-antique-ochre-gold hover:text-antique-ochre-gold hover:bg-dark-roast-charcoal/80 flex items-center justify-center transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-antique-ochre-gold"
+                >
+                  <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+                    mail
+                  </span>
+                </a>
+
+                <a
+                  href="https://wa.me/919876543210"
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="Chat on WhatsApp"
+                  title="WhatsApp: +91 98765 43210"
+                  className="w-10 h-10 rounded-full bg-dark-roast-charcoal/55 backdrop-blur-md border border-warm-champagne-beige/30 text-warm-champagne-beige hover:border-antique-ochre-gold hover:text-[#25D366] hover:bg-dark-roast-charcoal/80 flex items-center justify-center transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-antique-ochre-gold"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="w-[19px] h-[19px] fill-current"
+                    aria-hidden="true"
+                  >
+                    <path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.46 0 .1 5.36.1 11.96c0 2.11.55 4.17 1.6 5.98L0 24l6.23-1.63a11.94 11.94 0 0 0 5.83 1.49h.01c6.6 0 11.96-5.36 11.96-11.96 0-3.2-1.24-6.2-3.51-8.42ZM12.07 21.84h-.01a9.9 9.9 0 0 1-5.05-1.38l-.36-.22-3.7.97.99-3.61-.24-.37a9.89 9.89 0 0 1-1.52-5.27c0-5.46 4.44-9.9 9.91-9.9 2.64 0 5.13 1.03 7 2.9a9.84 9.84 0 0 1 2.9 7c0 5.46-4.44 9.9-9.92 9.9Zm5.43-7.42c-.3-.15-1.76-.87-2.04-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.05 1.02-1.05 2.49 0 1.47 1.07 2.89 1.22 3.09.15.2 2.11 3.22 5.11 4.51.71.31 1.27.49 1.7.63.72.23 1.37.2 1.88.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.3.17-1.42-.07-.12-.27-.2-.57-.35Z" />
+                  </svg>
+                </a>
+
+                <button
+                  type="button"
+                  onClick={() => onNavigateLogin && onNavigateLogin(null)}
+                  aria-label="Sign In"
+                  title="Sign In"
+                  className="w-10 h-10 rounded-full bg-dark-roast-charcoal/65 backdrop-blur-md border border-antique-ochre-gold/65 text-pure-white hover:bg-antique-ochre-gold hover:text-dark-roast-charcoal hover:border-antique-ochre-gold flex items-center justify-center transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-antique-ochre-gold"
+                >
+                  <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+                    person
+                  </span>
+                </button>
               </div>
             </div>
           </header>
@@ -247,19 +285,21 @@ export default function LandingPage({ onNavigateLogin }) {
               </div>
             </div>
 
-            <div className="mt-4 sm:mt-0 pt-3 sm:pt-5 border-t border-pure-white/20 grid grid-cols-3 sm:flex sm:flex-wrap items-start sm:items-center gap-3 sm:gap-12">
+            <div className="mt-4 sm:mt-0 pt-3 sm:pt-5 flex flex-wrap items-center gap-3.5 sm:gap-8">
               <div className="min-w-0">
                 <p className="font-headline text-[18px] leading-[24px] sm:text-headline-md text-pure-white tabular-nums">2001</p>
                 <p className="font-body text-[9px] leading-[12px] sm:text-label-sm text-warm-champagne-beige uppercase tracking-wider">
                   Established
                 </p>
               </div>
+              <span aria-hidden="true" className="w-px h-8 sm:h-11 bg-antique-ochre-gold/80 shrink-0" />
               <div className="min-w-0">
                 <p className="font-headline text-[18px] leading-[24px] sm:text-headline-md text-pure-white tabular-nums">2 Lakh+</p>
                 <p className="font-body text-[9px] leading-[12px] sm:text-label-sm text-warm-champagne-beige uppercase tracking-wider">
                   Customers Worldwide
                 </p>
               </div>
+              <span aria-hidden="true" className="w-px h-8 sm:h-11 bg-antique-ochre-gold/80 shrink-0" />
               <div className="min-w-0">
                 <p className="font-headline text-[18px] leading-[24px] sm:text-headline-md text-pure-white tabular-nums">25+ Years</p>
                 <p className="font-body text-[9px] leading-[12px] sm:text-label-sm text-warm-champagne-beige uppercase tracking-wider">
@@ -290,8 +330,8 @@ export default function LandingPage({ onNavigateLogin }) {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
               <div className="lg:col-span-6 rounded-lg overflow-hidden border border-soft-sand-beige">
                 <img
-                  src="https://lh3.googleusercontent.com/aida/ALJJyrBpvSiRcj1msGetwgxJ06YjLN1gQRHI47gPZpGKst40RLDmBS6oPvfXjzbhE_fzBscTCy0nXDEwgwxerxu8bN-bpcJl1DF5Bc4VCpkFF09720xMK2MtMrdFgoIhIGjYpvz4bV4oa52wUGzlhOKp7dPTPcacq703ewWJrFf0RGTJtcZqjdjSJKIod0ewu3CCRLuKWNz5e5XZDykagnJe_h8Kuhxo0PnWkYulXKgjiOb-cGNTiN7-az_cOlZUOXrE"
-                  alt="Hands holding archival printed photographs beside a linen-bound photo album"
+                  src="./images/experience-journey.jpg"
+                  alt="Hands holding archival printed photographs beside a linen-bound Memories photo album"
                   className="w-full h-[300px] sm:h-[380px] object-cover"
                 />
               </div>
