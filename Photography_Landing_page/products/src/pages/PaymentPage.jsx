@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useStore } from '../context/StoreContext';
 import { createOrderZipBundle } from '../utils/zipBuilder';
 import Icon from '../components/Icon';
+import { useSharedCustomerProfile } from '../../../src/shared/customerProfileStore';
 
 const PAYMENT_METHODS = [
   {
@@ -28,6 +29,7 @@ const PAYMENT_METHODS = [
 
 export default function PaymentPage() {
   const navigate = useNavigate();
+  const { profile } = useSharedCustomerProfile();
   const {
     cartItems,
     selectedProduct,
@@ -72,7 +74,6 @@ export default function PaymentPage() {
   async function handleCompletePayment() {
     if (submitting) return;
     setSubmitting(true);
-
     const orderId = `ORD-2026-${Math.floor(1000 + Math.random() * 9000)}`;
     const primaryImg = uploadedPhotos[0]?.dataUrl || selectedProduct?.img || './images/thumb-album.jpg';
 
@@ -80,10 +81,10 @@ export default function PaymentPage() {
       orderId,
       title: productTitle,
       category: selectedProduct?.cat || 'Photo Keepsakes',
-      customerName: selectedAddress?.name || customerInfo?.name || 'Ananya Sharma',
-      email: customerInfo?.email || 'ananya.sharma@memories9.com',
-      phone: selectedAddress?.phone || customerInfo?.phone || '+91 98450 11223',
-      city: selectedAddress?.city || 'Bengaluru',
+      customerName: selectedAddress?.name || profile?.fullName || customerInfo?.name || 'Ananya Sharma',
+      email: profile?.email || customerInfo?.email || 'ananya.sharma@memories9.com',
+      phone: selectedAddress?.phone || profile?.phone || customerInfo?.phone || '+91 98450 11223',
+      city: selectedAddress?.city || profile?.city || 'Bengaluru',
       address: formattedAddress,
       amount: productPrice,
       specs: productSpecs || '12×12 in · Oatmeal Belgian Linen · Gold Foil Monogram',
@@ -370,7 +371,7 @@ export default function PaymentPage() {
                 <Link className="font-label-sm text-label-sm text-primary hover:underline" to="/checkout">Change</Link>
               </div>
               <p className="font-title-md text-title-md text-on-surface">
-                {selectedAddress?.name || customerInfo?.name || 'Ananya Sharma'}
+                {selectedAddress?.name || profile?.fullName || customerInfo?.name || 'Ananya Sharma'}
               </p>
               <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
                 {formattedAddress}

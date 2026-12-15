@@ -4,6 +4,7 @@ import { useStore } from '../context/StoreContext';
 import { formatPrice } from '../data/products';
 import Icon from '../components/Icon';
 import { getUserDashboardUrl } from '../utils/dashboardUrl';
+import { useSharedCustomerProfile } from '../../../src/shared/customerProfileStore';
 
 const EMPTY_ADDRESS_FORM = {
   label: 'HOME',
@@ -19,6 +20,7 @@ const EMPTY_ADDRESS_FORM = {
 
 export default function CheckoutPage() {
   const navigate = useNavigate();
+  const { profile, updateProfile } = useSharedCustomerProfile();
   const {
     cartItems,
     cartCount,
@@ -36,8 +38,14 @@ export default function CheckoutPage() {
     checkoutTotals,
   } = useStore();
 
+  const resolvedCustomer = {
+    name: profile?.fullName || customerInfo?.name || 'Ananya Sharma',
+    email: profile?.email || customerInfo?.email || 'ananya.sharma@memories9.com',
+    phone: profile?.phone || customerInfo?.phone || '+91 98114 23890',
+  };
+
   const [editingCustomer, setEditingCustomer] = useState(false);
-  const [customerDraft, setCustomerDraft] = useState(customerInfo);
+  const [customerDraft, setCustomerDraft] = useState(resolvedCustomer);
 
   const [addressModalOpen, setAddressModalOpen] = useState(false);
   const [manageAllOpen, setManageAllOpen] = useState(false);
@@ -52,8 +60,12 @@ export default function CheckoutPage() {
   const [checkoutError, setCheckoutError] = useState('');
 
   useEffect(() => {
-    setCustomerDraft(customerInfo);
-  }, [customerInfo]);
+    setCustomerDraft({
+      name: profile?.fullName || customerInfo?.name || 'Ananya Sharma',
+      email: profile?.email || customerInfo?.email || 'ananya.sharma@memories9.com',
+      phone: profile?.phone || customerInfo?.phone || '+91 98114 23890',
+    });
+  }, [customerInfo, profile]);
 
   useEffect(() => {
     if (selectedAddress) setCheckoutError('');
@@ -63,8 +75,8 @@ export default function CheckoutPage() {
     setEditingAddressId(null);
     setAddressDraft({
       ...EMPTY_ADDRESS_FORM,
-      name: customerInfo?.name || '',
-      phone: customerInfo?.phone || '',
+      name: resolvedCustomer.name,
+      phone: resolvedCustomer.phone,
     });
     setAddressError('');
     setAddressModalOpen(true);
@@ -124,10 +136,16 @@ export default function CheckoutPage() {
 
   const handleSaveCustomer = (e) => {
     e.preventDefault();
-    updateCustomerInfo({
-      name: customerDraft.name.trim() || customerInfo.name,
-      email: customerDraft.email.trim() || customerInfo.email,
-      phone: customerDraft.phone.trim() || customerInfo.phone,
+    const next = {
+      name: customerDraft.name.trim() || resolvedCustomer.name,
+      email: customerDraft.email.trim() || resolvedCustomer.email,
+      phone: customerDraft.phone.trim() || resolvedCustomer.phone,
+    };
+    updateCustomerInfo(next);
+    updateProfile({
+      fullName: next.name,
+      email: next.email,
+      phone: next.phone,
     });
     setEditingCustomer(false);
   };
@@ -305,7 +323,7 @@ export default function CheckoutPage() {
                     Full Name
                   </p>
                   <p className="font-body-md text-body-md text-on-surface font-medium mt-1">
-                    {customerInfo.name}
+                    {resolvedCustomer.name}
                   </p>
                 </div>
                 <div>
@@ -313,7 +331,7 @@ export default function CheckoutPage() {
                     Email Address
                   </p>
                   <p className="font-body-md text-body-md text-on-surface font-medium mt-1 break-all">
-                    {customerInfo.email}
+                    {resolvedCustomer.email}
                   </p>
                 </div>
                 <div>
@@ -321,7 +339,7 @@ export default function CheckoutPage() {
                     Mobile Number
                   </p>
                   <p className="font-body-md text-body-md text-on-surface font-medium mt-1">
-                    {customerInfo.phone}
+                    {resolvedCustomer.phone}
                   </p>
                 </div>
               </div>

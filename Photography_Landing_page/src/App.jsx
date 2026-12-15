@@ -8,6 +8,7 @@ import CreateNewPasswordPage from './pages/CreateNewPasswordPage';
 import PasswordResetSuccessPage from './pages/PasswordResetSuccessPage';
 import SelectExperiencePage from './pages/SelectExperiencePage';
 import DashboardApp from './dashboard/DashboardApp';
+import { customerProfileRepository } from './shared/customerProfileStore';
 
 const AUTH_STORAGE_KEY = 'm9_customer_session';
 
@@ -106,6 +107,7 @@ export default function App() {
   const handleAuthSuccess = (email = '') => {
     const activeEmail = email || signedInEmail || 'customer@memories9.com';
     setSignedInEmail(activeEmail);
+    customerProfileRepository.syncSessionEmail(activeEmail);
 
     try {
       const payload = JSON.stringify({ email: activeEmail, journey });

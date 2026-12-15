@@ -111,6 +111,9 @@ export default function DashboardApp({ journey, initialTab, onChangeExperience, 
       activeTab={activeTab}
       onSelectTab={setActiveTab}
       unreadCount={unreadCount}
+      notifications={notifications}
+      onMarkAllRead={handleMarkAllRead}
+      onMarkRead={handleMarkRead}
       pageTitle={meta.title}
       pageSubtitle={meta.subtitle}
       searchQuery={searchQuery}

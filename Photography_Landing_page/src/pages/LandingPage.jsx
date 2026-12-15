@@ -2,22 +2,69 @@ import React, { useEffect, useState } from 'react';
 import ExperienceSelectionCards from '../components/ExperienceSelectionCards';
 import SiteFooter from '../components/SiteFooter';
 
+const HERO_SLIDES = [
+  {
+    eyebrow: 'THE ART OF PRESERVING MEMORIES',
+    headlineLines: ['Every Moment', 'Deserves to Be Remembered.'],
+    description:
+      'From timeless wedding traditions to unforgettable celebrations, we capture the emotions that make every moment last forever.',
+    primaryCta: 'Explore Our Work',
+    secondaryCta: 'Book Your Event',
+  },
+  {
+    eyebrow: 'LOVE • CONNECTION • STORYTELLING',
+    headlineLines: ['Your Story.', 'Our Perspective.'],
+    description:
+      'Every love story has its own magic. We turn your beautiful moments into timeless visual experiences.',
+    primaryCta: 'Explore Our Work',
+    secondaryCta: 'Book Your Event',
+  },
+  {
+    eyebrow: 'CELEBRATING NEW BEGINNINGS',
+    headlineLines: ["Life's Most", 'Beautiful Chapters.'],
+    description:
+      'From the anticipation of a new beginning to the joy of family, preserve the milestones that mean everything.',
+    primaryCta: 'Explore Our Work',
+    secondaryCta: 'Book Your Event',
+  },
+  {
+    eyebrow: 'FAMILY • TRADITION • CELEBRATION',
+    headlineLines: ['Together Is Where', 'Memories Begin.'],
+    description:
+      'From intimate family gatherings to grand celebrations, we capture the happiness that brings everyone together.',
+    primaryCta: 'Explore Our Work',
+    secondaryCta: 'Book Your Event',
+  },
+  {
+    eyebrow: 'MORE THAN PHOTOGRAPHY',
+    headlineLines: ['One Vision.', 'Countless Memories.'],
+    description:
+      'Discover our world of photography and event experiences, where every occasion gets its own story.',
+    primaryCta: 'Discover Memories 9',
+    secondaryCta: 'Book Your Event',
+  },
+];
+
 const HERO_IMAGES = [
   {
-    src: 'https://lh3.googleusercontent.com/aida/ALJJyrCfZbiQcAS6-The90Bdek9IiI2MHBDN1pVgeQbXHuTehnCSsvGC3kHNOuGSlASkekwVFxZeTqlJbchYrklqM76laVTqmp76wUKmUbvrDcXsKB4nB-lRl3teIRzcQ_Xo3saCNjMw9tFCfCH3WYp2TUIujlYzf91_gGUlHZKfe-7W3ng3NjqIgglUpwwOw5JknCrVE-lUlHEvQRioK3ppe36foimY0IF8Fh7lUpGwBk4Yy3aPg-GCryqn8VNzsxzK',
-    alt: 'Multi-generational family sharing a warm candid moment in golden hour sunlight',
+    src: './images/hero/hero-1.webp',
+    alt: 'Bride and groom smiling together under a floral wedding mandap illuminated by warm fairy lights',
   },
   {
-    src: 'https://lh3.googleusercontent.com/aida/ALJJyrBB7GXRwQInB5L97oE1FkDvAMixo7G8HGPHoV2bCCipqeJXQs_LNKona6Wu8I9noAtRMeiBQK5CEiQ0q_InDbG7oAudVZi5QQNkX_67vYQlWMEp4tWN5oQ5SK1cxBg1Wtt-5DpxU8WAh-COpHBtNmI3Et4Ui5sGpzTFP9RsYYX4bDnOHVpWwMXwJ28zUSPwaVjxxfMicGq3Gl-dY001UWnjTKjflUDBPDl-63m3GfxQ_2W897MHERPJJikvpxg8CQ',
-    alt: 'Editorial wedding photography of a couple walking through a sunlit courtyard',
+    src: './images/hero/hero-2.webp',
+    alt: 'Couple holding hands in a romantic pre-wedding portrait overlooking a lake at sunset',
   },
   {
-    src: 'https://lh3.googleusercontent.com/aida/ALJJyrDEJnqJCmxg-YHDFM-NVDoYlEMEsl5236BNgf3m86X8BwYCVDhQqGHS_FPcLGcQJ32-rFIOoEqEoX7_2bzm3B5TiLz3rSCQ4PsIuGPGCCTKb3zHjqoe82p0Kp6iycsVytqOGTdQOO6_Y1LHwM_mdLWOlE-AF6_IITUhlrNCZ55Zbm_UFMW8Y1QZIOXOW9jgcnLSbNO6ae45gEsjZplMmmovTHJ-Mg4ydqcNW41zPUDBvWZAlJWuvaKBGjI-kjv-sm0d',
-    alt: 'Handcrafted linen photo album, wooden photo frames, and custom desk photo calendar',
+    src: './images/hero/hero-3.webp',
+    alt: 'Expecting mother in a flowing maroon dress during a golden-hour outdoor maternity portrait',
   },
   {
-    src: 'https://lh3.googleusercontent.com/aida/ALJJyrAXIm2rqCnI3JRLLh8sP9VzVeK11YkW-_eavsRPnxM8BBSYKEwY0t-7GOLBOQlVYQSneM6e8wrLQA6kdYpKVWgRVTW0dFwfYJjgQo5g-PaRVFgoeZBEfRAE4Plr8XSa_EU7HAzpa-VJxbtJj0_go2LggqNhK3yY6VgTcS0eAN6CX4r_68Xbv2eSj_B2OrkljMRNEOSL9IrX3RnW3OJqmeKkaxXqPv78rwkon_AylFFiHhTB2Ef3NYbrpyzTeCYQfzHW',
-    alt: 'Master photography studio artisan inspecting an archival photo print and hand-bound album',
+    src: './images/hero/hero-4.webp',
+    alt: 'Multi-generational family laughing and celebrating together at a festive courtyard dinner',
+  },
+  {
+    src: './images/hero/hero-5.webp',
+    alt: 'Curated collage of Memories 9 wedding, maternity, pre-wedding, family, and event photography',
   },
 ];
 
@@ -68,6 +115,7 @@ const PLACEHOLDER_TESTIMONIALS = [
 
 export default function LandingPage({ onNavigateLogin }) {
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [firstImageLoaded, setFirstImageLoaded] = useState(false);
   const [testimonialIndex, setTestimonialIndex] = useState(0);
   const [testimonialPaused, setTestimonialPaused] = useState(false);
   const testimonialTouchX = React.useRef(null);
@@ -75,7 +123,7 @@ export default function LandingPage({ onNavigateLogin }) {
   useEffect(() => {
     const timer = setInterval(() => {
       setCurrentIndex((prev) => (prev + 1) % HERO_IMAGES.length);
-    }, 5000);
+    }, 6000);
     return () => clearInterval(timer);
   }, []);
 
@@ -99,7 +147,7 @@ export default function LandingPage({ onNavigateLogin }) {
         {/* 1. Full-Bleed Immersive Hero Section (with blended Header) */}
         <section
           aria-label="Memories 9 Showcase"
-          className="relative w-full min-h-[540px] sm:min-h-[600px] lg:min-h-[640px] flex flex-col overflow-hidden bg-deep-espresso-brown"
+          className="relative w-full min-h-[540px] sm:min-h-[600px] lg:min-h-screen flex flex-col overflow-hidden bg-deep-espresso-brown"
         >
           {/* Crossfading Background Images */}
           {HERO_IMAGES.map((img, idx) => (
@@ -107,23 +155,23 @@ export default function LandingPage({ onNavigateLogin }) {
               key={img.src}
               src={img.src}
               alt={img.alt}
-              className={`absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-1000 ease-in-out ${
-                idx === currentIndex ? 'opacity-100' : 'opacity-0'
-              }`}
+              onLoad={idx === 0 ? () => setFirstImageLoaded(true) : undefined}
+              className={`absolute inset-0 w-full h-full object-cover object-[75%_center] sm:object-center contrast-[1.04] saturate-[1.06] brightness-[1.03] [backface-visibility:hidden] transition-opacity duration-[1200ms] ease-[cubic-bezier(0.4,0,0.2,1)] ${idx === currentIndex ? 'opacity-100 hero-ken-burns' : 'opacity-0'
+                }`}
             />
           ))}
 
-          {/* Subtle Dark Translucent Overlay */}
-          <div className="absolute inset-0 bg-gradient-to-r from-dark-roast-charcoal/90 via-dark-roast-charcoal/70 to-dark-roast-charcoal/40" />
+          {/* Subtle Dark Translucent Overlay (left text scrim only; clear on right) */}
+          <div className="absolute inset-0 bg-gradient-to-r from-dark-roast-charcoal/85 via-dark-roast-charcoal/40 via-45% to-transparent" />
           <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-dark-roast-charcoal/75 to-transparent" />
 
           {/* Blended Top Navigation */}
           <header className="relative z-10 w-full">
-            <div className="max-w-7xl mx-auto px-4 sm:px-8 pt-5 sm:pt-6 pb-2 flex items-center justify-between gap-4 sm:gap-6">
+            <div className="max-w-7xl lg:max-w-none mx-auto lg:mx-0 px-4 sm:px-8 lg:px-12 pt-5 sm:pt-6 pb-2 flex items-center justify-between gap-4 sm:gap-6">
               <a
                 href="#top"
                 onClick={(e) => e.preventDefault()}
-                className="inline-flex items-baseline gap-2.5 sm:gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-antique-ochre-gold rounded"
+                className="inline-flex items-baseline gap-2.5 sm:gap-3 outline-none"
               >
                 <span className="font-brand text-brand-script-mobile sm:text-[42px] sm:leading-[48px] text-antique-ochre-gold drop-shadow-sm">
                   Memories 9
@@ -138,32 +186,83 @@ export default function LandingPage({ onNavigateLogin }) {
           </header>
 
           {/* Stationary Foreground Content & Business Stats */}
-          <div className="relative z-10 flex-1 max-w-7xl w-full mx-auto px-4 sm:px-8 py-10 sm:py-14 flex flex-col justify-between">
-            <div className="max-w-2xl my-auto flex flex-col gap-4">
-              <h1 className="font-display text-display-lg-mobile sm:text-display-lg text-pure-white text-balance">
-                Every Moment Deserves to Be Remembered.
-              </h1>
-              <p className="font-body text-body-md sm:text-body-lg text-warm-champagne-beige text-pretty max-w-xl">
-                From life&apos;s most meaningful celebrations to everyday memories, we help you preserve the moments that matter.
+          <div className="relative z-10 flex-1 max-w-7xl lg:max-w-none w-full mx-auto lg:mx-0 px-4 sm:px-8 lg:px-12 py-10 sm:py-14 flex flex-col justify-between">
+            <div
+              key={firstImageLoaded ? currentIndex : 'loading'}
+              className={`max-w-[700px] my-auto py-4 flex flex-col gap-4 sm:gap-5 transition-opacity duration-200 ${firstImageLoaded ? 'opacity-100' : 'opacity-0'
+                }`}
+            >
+              <p className="hero-text-eyebrow font-body text-[11px] sm:text-[12px] lg:text-[13px] font-medium uppercase tracking-[2px] text-antique-ochre-gold">
+                {HERO_SLIDES[currentIndex].eyebrow}
               </p>
+
+              <h1
+                aria-label={HERO_SLIDES[currentIndex].headlineLines.join(' ')}
+                className="font-display text-[34px] sm:text-[46px] lg:text-[58px] leading-[1.08] font-semibold text-pure-white text-balance"
+              >
+                {(() => {
+                  const accentWords = new Set(['Remembered.', 'Perspective.', 'Beautiful', 'Memories', 'Countless']);
+                  let wordCounter = 0;
+                  return HERO_SLIDES[currentIndex].headlineLines.map((line) => (
+                    <span key={line} className="block" aria-hidden="true">
+                      {line.split(' ').map((word, wIdx, arr) => {
+                        const delay = wordCounter * 70;
+                        wordCounter += 1;
+                        const isAccent = accentWords.has(word);
+                        return (
+                          <span
+                            key={`${word}-${wIdx}`}
+                            className={`inline-block hero-focus-word ${isAccent ? 'text-antique-ochre-gold' : ''}`}
+                            style={{ '--word-delay': `${delay}ms` }}
+                          >
+                            {word}
+                            {wIdx < arr.length - 1 ? '\u00A0' : ''}
+                          </span>
+                        );
+                      })}
+                    </span>
+                  ));
+                })()}
+              </h1>
+
+              <p
+                className="hero-focus-sub font-body text-body-md sm:text-body-lg lg:text-[18px] leading-[1.6] text-warm-champagne-beige/90 max-w-[540px] text-pretty"
+                style={{
+                  '--sub-delay': `${HERO_SLIDES[currentIndex].headlineLines.join(' ').split(' ').length * 70 + 250}ms`,
+                }}
+              >
+                {HERO_SLIDES[currentIndex].description}
+              </p>
+
+              <div className="pt-2">
+                <a
+                  href="#choose-experience"
+                  className="hero-focus-cta inline-flex items-center gap-1.5 text-label-md text-pure-white/90 hover:text-pure-white transition-colors duration-200"
+                >
+                  <span>Scroll down</span>
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                    keyboard_double_arrow_down
+                  </span>
+                </a>
+              </div>
             </div>
 
-            <div className="pt-5 border-t border-pure-white/20 flex flex-wrap items-center gap-8 sm:gap-12">
-              <div>
-                <p className="font-headline text-headline-md text-pure-white tabular-nums">2001</p>
-                <p className="font-body text-label-sm text-warm-champagne-beige uppercase tracking-wider">
+            <div className="mt-4 sm:mt-0 pt-3 sm:pt-5 border-t border-pure-white/20 grid grid-cols-3 sm:flex sm:flex-wrap items-start sm:items-center gap-3 sm:gap-12">
+              <div className="min-w-0">
+                <p className="font-headline text-[18px] leading-[24px] sm:text-headline-md text-pure-white tabular-nums">2001</p>
+                <p className="font-body text-[9px] leading-[12px] sm:text-label-sm text-warm-champagne-beige uppercase tracking-wider">
                   Established
                 </p>
               </div>
-              <div>
-                <p className="font-headline text-headline-md text-pure-white tabular-nums">2 Lakh+</p>
-                <p className="font-body text-label-sm text-warm-champagne-beige uppercase tracking-wider">
+              <div className="min-w-0">
+                <p className="font-headline text-[18px] leading-[24px] sm:text-headline-md text-pure-white tabular-nums">2 Lakh+</p>
+                <p className="font-body text-[9px] leading-[12px] sm:text-label-sm text-warm-champagne-beige uppercase tracking-wider">
                   Customers Worldwide
                 </p>
               </div>
-              <div>
-                <p className="font-headline text-headline-md text-pure-white tabular-nums">25+ Years</p>
-                <p className="font-body text-label-sm text-warm-champagne-beige uppercase tracking-wider">
+              <div className="min-w-0">
+                <p className="font-headline text-[18px] leading-[24px] sm:text-headline-md text-pure-white tabular-nums">25+ Years</p>
+                <p className="font-body text-[9px] leading-[12px] sm:text-label-sm text-warm-champagne-beige uppercase tracking-wider">
                   Photography &amp; Print Craft
                 </p>
               </div>
@@ -172,13 +271,13 @@ export default function LandingPage({ onNavigateLogin }) {
         </section>
 
         {/* 2. Main Service Sections (Full-Background Rectangular Image Cards) */}
-        <section aria-label="Choose Your Experience" className="max-w-7xl mx-auto px-4 sm:px-8 py-12 sm:py-16">
+        <section id="choose-experience" aria-label="Choose Your Experience" className="max-w-7xl lg:max-w-none mx-auto lg:mx-0 px-4 sm:px-8 lg:px-12 py-12 sm:py-16">
           <ExperienceSelectionCards onSelect={onNavigateLogin} />
         </section>
 
         {/* 3. Storytelling Section (Experience The Journey) */}
-        <section aria-label="Experience The Journey" className="w-full bg-pure-white border-y border-soft-sand-beige py-12 sm:py-16">
-          <div className="max-w-7xl mx-auto px-4 sm:px-8 flex flex-col gap-8">
+        <section aria-label="Experience The Journey" className="w-full bg-pure-white py-12 sm:py-16">
+          <div className="max-w-7xl lg:max-w-none mx-auto lg:mx-0 px-4 sm:px-8 lg:px-12 flex flex-col gap-8">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <h2 className="font-headline text-headline-lg-mobile sm:text-headline-lg text-dark-roast-charcoal">
                 Experience The Journey
@@ -246,7 +345,7 @@ export default function LandingPage({ onNavigateLogin }) {
           onMouseLeave={() => setTestimonialPaused(false)}
           onFocus={() => setTestimonialPaused(true)}
           onBlur={() => setTestimonialPaused(false)}
-          className="max-w-7xl mx-auto px-4 sm:px-8 py-12 sm:py-16 flex flex-col gap-8"
+          className="max-w-7xl lg:max-w-none mx-auto lg:mx-0 px-4 sm:px-8 lg:px-12 py-12 sm:py-16 flex flex-col gap-8"
         >
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>

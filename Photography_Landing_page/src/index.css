@@ -369,3 +369,157 @@ body {
     transform: none !important;
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@keyframes heroKenBurns {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  100% {
+    transform: scale(1.08) translate3d(-1.5%, -1%, 0);
+  }
+}
+
+.hero-ken-burns {
+  animation: heroKenBurns 6s ease-out forwards;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-ken-burns {
+    animation: none !important;
+    transform: none !important;
+  }
+}
+
+@keyframes heroFadeUp {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, var(--hero-y, 14px), 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes heroLineReveal {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 105%, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.hero-text-eyebrow {
+  opacity: 0;
+  --hero-y: 12px;
+  animation: heroFadeUp 450ms cubic-bezier(0.22, 1, 0.36, 1) 0ms forwards;
+}
+
+.hero-text-line {
+  opacity: 0;
+  animation: heroLineReveal 700ms cubic-bezier(0.22, 1, 0.36, 1) var(--line-delay, 120ms) forwards;
+}
+
+.hero-text-desc {
+  opacity: 0;
+  --hero-y: 18px;
+  animation: heroFadeUp 550ms cubic-bezier(0.22, 1, 0.36, 1) 340ms forwards;
+}
+
+.hero-text-cta-1 {
+  opacity: 0;
+  --hero-y: 12px;
+  animation: heroFadeUp 450ms cubic-bezier(0.22, 1, 0.36, 1) 480ms forwards;
+}
+
+.hero-text-cta-2 {
+  opacity: 0;
+  --hero-y: 12px;
+  animation: heroFadeUp 450ms cubic-bezier(0.22, 1, 0.36, 1) 560ms forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-text-eyebrow,
+  .hero-text-line,
+  .hero-text-desc,
+  .hero-text-cta-1,
+  .hero-text-cta-2 {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+:root {
+  --focus-duration: 900ms;
+  --focus-stagger: 70ms;
+  --focus-blur: 12px;
+  --focus-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --sub-duration: 700ms;
+  --cta-duration: 400ms;
+  --cta-delay: 800ms;
+}
+
+@media (max-width: 639px) {
+  :root {
+    --focus-stagger: 50ms;
+    --focus-blur: 8px;
+  }
+}
+
+@keyframes cameraFocusPull {
+  0% {
+    opacity: 0;
+    filter: blur(var(--focus-blur));
+    transform: translate3d(0, 14px, 0);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0);
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.hero-focus-word {
+  opacity: 0;
+  will-change: opacity, transform, filter;
+  animation: cameraFocusPull var(--focus-duration) var(--focus-ease) var(--word-delay, 0ms) forwards;
+}
+
+.hero-focus-sub {
+  opacity: 0;
+  --hero-y: 16px;
+  will-change: opacity, transform;
+  animation: heroFadeUp var(--sub-duration) var(--focus-ease) var(--sub-delay, 600ms) forwards;
+}
+
+.hero-focus-cta {
+  opacity: 0;
+  --hero-y: 10px;
+  will-change: opacity, transform;
+  animation: heroFadeUp var(--cta-duration) var(--focus-ease) var(--cta-delay) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-focus-word,
+  .hero-focus-sub,
+  .hero-focus-cta {
+    animation: none !important;
+    opacity: 1 !important;
+    filter: none !important;
+    transform: none !important;
+  }
+}

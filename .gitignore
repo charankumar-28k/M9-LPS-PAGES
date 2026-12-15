@@ -1,0 +1,50 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build outputs
+dist/
+build/
+.vite/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE and editors
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Testing and coverage
+coverage/
+
+# Temporary files and caches
+.cache/
+tmp/
+*.tmp
+*.temp
+*.tsbuildinfo
+
+# Deployment
+.vercel/
+.netlify/
+
+# Local development data
+.m9-portal-sync-db.json

@@ -1,11 +1,10 @@
 import React, { useEffect, useState } from 'react';
 
 const EVENT_SLIDESHOW_IMAGES = [
-  { src: '/images/events/event-1.png', alt: 'Indian wedding couple showered with flower petals' },
-  { src: '/images/events/event-2.jpg', alt: 'Couple portrait by the water with pink lotus flowers' },
-  { src: '/images/events/event-3.jpg', alt: 'Traditional celebration portrait with marigold garlands and lamps' },
-  { src: '/images/events/event-4.jpg', alt: 'First birthday baby portrait with woodland backdrop' },
-  { src: '/images/events/event-5.jpg', alt: 'Maternity couple portrait in traditional attire' },
+  { src: '/images/events/event-1.webp', alt: 'Indian wedding couple smiling under a floral mandap' },
+  { src: '/images/events/event-2.webp', alt: 'Couple walking together in a sunlit heritage courtyard' },
+  { src: '/images/events/event-3.webp', alt: 'Multi-generational family celebrating with a cake in a garden' },
+  { src: '/images/events/event-4.webp', alt: 'Corporate gala and awards celebration in a banquet hall' },
 ];
 
 const PRODUCT_SLIDESHOW_IMAGES = [
@@ -45,7 +44,7 @@ export default function ExperienceSelectionCards({
   }, []);
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8">
+    <div className="grid grid-cols-2 gap-3 sm:gap-8">
       {EXPERIENCES.map((exp) => {
         const activeIdx = slideIndex % exp.images.length;
         const isHighlighted = highlightedJourney === exp.id;
@@ -55,7 +54,7 @@ export default function ExperienceSelectionCards({
             key={exp.id}
             type="button"
             onClick={() => onSelect(exp.id)}
-            className={`group relative h-[280px] sm:h-[380px] w-full text-left rounded-lg overflow-hidden border transition-all duration-state-change cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-antique-ochre-gold ${
+            className={`group relative h-[200px] sm:h-[380px] w-full text-left rounded-lg overflow-hidden border transition-all duration-state-change cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-antique-ochre-gold ${
               isHighlighted
                 ? 'border-antique-ochre-gold ring-2 ring-antique-ochre-gold/40 shadow-lg'
                 : 'border-soft-sand-beige hover:border-antique-ochre-gold/70'

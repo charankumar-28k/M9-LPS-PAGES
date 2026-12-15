@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
+import { useSharedCustomerProfile } from '../shared/customerProfileStore';
+import CustomerAvatar from './components/CustomerAvatar';
 
 export const USER_AVATAR =
   'https://lh3.googleusercontent.com/aida/ALJJyrCV254cYw-YOcoIoh9aeGnWZepiDkLTCSH4SAlPhbeNXsh5danlFkBGq4shdfoXrFZYdWi_807YRjySFU3J4dXkLPzUb6BxTG2MapuFT6_IyecArusx3blUrt3sSruDRFgGJSEs8RtCkSG502cSiQrvompFsSHatckEmwO06s7hRk1EOLe6pgf4r1E7s195Z4tUqVG_9oPJdQ2qasFwOUG0HvGm5I8TtlWWwjLCSxztpFE26ef8tw';
 
 export const NAV_ITEMS = [
-  { id: 'overview', label: 'Dashboard', shortLabel: 'Home', icon: 'space_dashboard' },
   { id: 'profile', label: 'My Profile', shortLabel: 'Profile', icon: 'person' },
   { id: 'enquiries', label: 'My Enquiries', shortLabel: 'Enquiries', icon: 'mail' },
   { id: 'bookings', label: 'My Bookings', shortLabel: 'Bookings', icon: 'event_available' },
@@ -16,12 +17,15 @@ export const NAV_ITEMS = [
   { id: 'support', label: 'Support', shortLabel: 'Support', icon: 'support_agent' },
 ];
 
-const MOBILE_BOTTOM_TABS = ['overview', 'bookings', 'orders', 'profile'];
+const MOBILE_BOTTOM_TABS = ['bookings', 'orders', 'profile'];
 
 export default function DashboardLayout({
   activeTab,
   onSelectTab,
   unreadCount,
+  notifications = [],
+  onMarkAllRead,
+  onMarkRead,
   pageTitle,
   pageSubtitle,
   searchQuery,
@@ -33,6 +37,10 @@ export default function DashboardLayout({
 }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const { profile } = useSharedCustomerProfile();
+  const firstName = (profile.fullName || 'Customer').trim().split(/\s+/)[0];
 
   const handleNav = (id) => {
     onSelectTab(id);
@@ -43,16 +51,35 @@ export default function DashboardLayout({
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-canvas-bg text-on-surface font-body overflow-x-clip">
       {/* Desktop Persistent Left Sidebar */}
-      <aside className="hidden lg:flex lg:w-64 shrink-0 bg-sidebar-bg border-r border-border-beige min-h-screen flex-col justify-between p-gutter-lg sticky top-0 h-screen overflow-y-auto">
+      <aside
+        className={`hidden lg:flex shrink-0 bg-sidebar-bg border-r border-border-beige min-h-screen flex-col justify-between sticky top-0 h-screen overflow-y-auto transition-all duration-200 ${
+          sidebarCollapsed ? 'lg:w-20 p-3' : 'lg:w-64 p-gutter-lg'
+        }`}
+      >
         <div className="flex flex-col gap-gutter-lg">
-          <div className="px-gutter-sm pt-gutter-xs pb-gutter-md border-b border-border-beige">
-            <span className="font-brand text-brand-wordmark text-antique-ochre-gold block">Memories 9</span>
-            <span className="text-label-sm text-secondary-text uppercase tracking-wider">
-              Customer Atelier
-            </span>
+          <div className="px-gutter-xs pt-gutter-xs pb-gutter-md border-b border-border-beige flex items-center justify-between gap-2">
+            {!sidebarCollapsed && (
+              <div className="min-w-0">
+                <span className="font-brand text-brand-wordmark text-antique-ochre-gold block truncate">Memories 9</span>
+                <span className="text-label-sm text-secondary-text uppercase tracking-wider">
+                  Customer Atelier
+                </span>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed((v) => !v)}
+              aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              className="w-8 h-8 rounded-lg border border-border-beige bg-surface hover:bg-accent-tint/40 text-secondary-text hover:text-primary flex items-center justify-center transition-colors duration-200 shrink-0 cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                {sidebarCollapsed ? 'chevron_right' : 'chevron_left'}
+              </span>
+            </button>
           </div>
 
-          {onChangeExperience && (
+          {onChangeExperience && !sidebarCollapsed && (
             <div className="flex flex-col gap-2">
               <button
                 type="button"
@@ -92,24 +119,25 @@ export default function DashboardLayout({
                   type="button"
                   onClick={() => handleNav(item.id)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`group w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded font-body text-label-lg transition-all duration-state-change cursor-pointer text-left ${
+                  title={sidebarCollapsed ? item.label : undefined}
+                  className={`group w-full flex items-center ${sidebarCollapsed ? 'justify-center px-2' : 'justify-between px-3'} gap-3 py-2.5 rounded-lg font-body text-label-lg transition-all duration-200 cursor-pointer text-left ${
                     isActive
-                      ? 'bg-accent text-on-accent font-semibold shadow-sm'
-                      : 'text-primary hover:bg-surface/60 hover:translate-x-0.5'
+                      ? 'bg-accent-tint text-on-accent-tint font-semibold border-l-2 border-accent shadow-xs'
+                      : 'text-primary hover:bg-accent-tint/30 hover:translate-x-0.5'
                   }`}
                 >
                   <span className="flex items-center gap-3">
                     <span
-                      className={`material-symbols-outlined text-title-lg transition-transform duration-150 group-hover:scale-110 ${
-                        isActive ? 'text-on-accent' : 'text-secondary-text'
+                      className={`material-symbols-outlined text-title-lg transition-transform duration-150 group-hover:scale-105 ${
+                        isActive ? 'text-gold-deep' : 'text-secondary-text'
                       }`}
                       aria-hidden="true"
                     >
                       {item.icon}
                     </span>
-                    <span>{item.label}</span>
+                    {!sidebarCollapsed && <span>{item.label}</span>}
                   </span>
-                  {item.id === 'notifications' && unreadCount > 0 && (
+                  {!sidebarCollapsed && item.id === 'notifications' && unreadCount > 0 && (
                     <span className="dash-badge-pulse inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-label-sm tabular-nums">
                       {unreadCount}
                     </span>
@@ -125,27 +153,27 @@ export default function DashboardLayout({
           <button
             type="button"
             onClick={() => handleNav('profile')}
-            className="flex items-center gap-3 px-2 py-1.5 rounded hover:bg-surface/60 text-left transition-colors cursor-pointer"
+            title={sidebarCollapsed ? profile.fullName : undefined}
+            className={`flex items-center ${sidebarCollapsed ? 'justify-center px-1' : 'gap-3 px-2'} py-1.5 rounded-lg hover:bg-accent-tint/30 text-left transition-colors duration-200 cursor-pointer`}
           >
-            <img
-              src={USER_AVATAR}
-              alt="Ananya Sharma"
-              className="w-10 h-10 rounded-full object-cover border border-border-beige shrink-0"
-            />
-            <div className="min-w-0">
-              <p className="text-title-sm text-primary truncate">Ananya Sharma</p>
-              <p className="text-body-sm text-secondary-text tabular-nums">ID: M9-20481</p>
-            </div>
+            <CustomerAvatar src={USER_AVATAR} name={profile.fullName} sizeClass="w-10 h-10" />
+            {!sidebarCollapsed && (
+              <div className="min-w-0">
+                <p className="text-title-sm text-primary truncate">{profile.fullName}</p>
+                <p className="text-body-sm text-secondary-text tabular-nums">ID: {profile.customerId}</p>
+              </div>
+            )}
           </button>
           <button
             type="button"
             onClick={onSignOut}
-            className="flex items-center gap-3 px-3 py-2 rounded text-secondary-text hover:text-primary hover:bg-surface/60 font-body text-label-md transition-colors duration-state-change cursor-pointer"
+            title={sidebarCollapsed ? 'Log Out' : undefined}
+            className={`flex items-center ${sidebarCollapsed ? 'justify-center px-2' : 'gap-3 px-3'} py-2 rounded-lg text-secondary-text hover:text-primary hover:bg-accent-tint/30 font-body text-label-md transition-colors duration-200 cursor-pointer`}
           >
             <span className="material-symbols-outlined text-title-md" aria-hidden="true">
               logout
             </span>
-            <span>Log Out</span>
+            {!sidebarCollapsed && <span>Log Out</span>}
           </button>
         </div>
       </aside>
@@ -257,7 +285,7 @@ export default function DashboardLayout({
             </div>
 
             <div className="pt-4 border-t border-border-beige flex flex-col gap-1">
-              {onChangeExperience && (
+              {onChangeExperience && !sidebarCollapsed && (
                 <>
                   <button
                     type="button"
@@ -329,21 +357,101 @@ export default function DashboardLayout({
               />
             </label>
 
-            <button
-              type="button"
-              onClick={() => handleNav('notifications')}
-              aria-label={`Notifications (${unreadCount} unread)`}
-              className="relative inline-flex items-center justify-center w-10 h-10 rounded bg-surface text-primary border border-border-beige hover:bg-sidebar-bg transition-colors duration-state-change cursor-pointer"
-            >
-              <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
-                notifications
-              </span>
-              {unreadCount > 0 && (
-                <span className="dash-badge-pulse absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-label-sm flex items-center justify-center tabular-nums">
-                  {unreadCount}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setNotifOpen((v) => !v);
+                  setProfileMenuOpen(false);
+                }}
+                aria-label={`Notifications (${unreadCount} unread)`}
+                aria-expanded={notifOpen}
+                className="relative inline-flex items-center justify-center w-10 h-10 rounded-lg bg-surface text-primary border border-border-beige hover:bg-accent-tint/30 transition-colors duration-200 cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+                  notifications
                 </span>
+                {unreadCount > 0 && (
+                  <span className="dash-badge-pulse absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-label-sm flex items-center justify-center tabular-nums">
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
+
+              {notifOpen && (
+                <div
+                  role="region"
+                  aria-label="Recent notifications"
+                  className="absolute right-0 mt-2 w-80 sm:w-96 rounded-xl bg-surface border border-border-beige shadow-lg z-50 overflow-hidden"
+                >
+                  <div className="px-4 py-3 border-b border-border-beige flex items-center justify-between">
+                    <span className="text-title-sm text-heading">Notifications</span>
+                    {unreadCount > 0 && onMarkAllRead && (
+                      <button
+                        type="button"
+                        onClick={onMarkAllRead}
+                        className="text-label-sm text-gold-deep hover:underline cursor-pointer"
+                      >
+                        Mark all read
+                      </button>
+                    )}
+                  </div>
+                  <div className="max-h-80 overflow-y-auto divide-y divide-border-beige">
+                    {notifications.length === 0 ? (
+                      <p className="p-4 text-body-sm text-secondary-text text-center">
+                        No notifications yet.
+                      </p>
+                    ) : (
+                      notifications.slice(0, 5).map((n) => (
+                        <button
+                          key={n.id}
+                          type="button"
+                          onClick={() => {
+                            if (n.unread && onMarkRead) onMarkRead(n.id);
+                          }}
+                          className={`w-full text-left px-4 py-3 flex items-start gap-3 transition-colors duration-150 hover:bg-accent-tint/20 cursor-pointer ${
+                            n.unread ? 'bg-accent-tint/15' : 'bg-surface'
+                          }`}
+                        >
+                          <span
+                            className="material-symbols-outlined text-title-md text-gold-deep mt-0.5 shrink-0"
+                            aria-hidden="true"
+                          >
+                            {n.icon || 'notifications'}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className={`text-body-sm text-heading truncate ${n.unread ? 'font-semibold' : ''}`}>
+                                {n.title}
+                              </p>
+                              {n.unread && (
+                                <span className="w-2 h-2 rounded-full bg-accent shrink-0" aria-label="Unread" />
+                              )}
+                            </div>
+                            <p className="text-label-sm text-secondary-text line-clamp-2 mt-0.5">
+                              {n.detail}
+                            </p>
+                            <p className="text-[11px] text-secondary-text/80 mt-1">{n.time}</p>
+                          </div>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                  <div className="px-4 py-2.5 border-t border-border-beige bg-sidebar-bg text-center">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNotifOpen(false);
+                        handleNav('notifications');
+                      }}
+                      className="text-label-md text-primary hover:text-gold-deep font-medium cursor-pointer"
+                    >
+                      View all notifications
+                    </button>
+                  </div>
+                </div>
               )}
-            </button>
+            </div>
 
             <div className="relative">
               <button
@@ -355,10 +463,10 @@ export default function DashboardLayout({
               >
                 <img
                   src={USER_AVATAR}
-                  alt="Ananya Sharma"
+                  alt={profile.fullName}
                   className="w-7 h-7 rounded-full object-cover"
                 />
-                <span className="text-label-md text-primary">Ananya</span>
+                <span className="text-label-md text-primary">{firstName}</span>
                 <span
                   className={`material-symbols-outlined text-title-sm text-secondary-text transition-transform duration-200 ${
                     profileMenuOpen ? 'rotate-180' : ''
