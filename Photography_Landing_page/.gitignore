@@ -38,3 +38,5 @@ coverage/
 
 # Local cross-server sync dev store
 .m9-portal-sync-db.json
+.vercel
+.env*

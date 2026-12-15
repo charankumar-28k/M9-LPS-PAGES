@@ -53,26 +53,37 @@ function mapAdminOrdersToCustomerData(adminOrders) {
 
     if (isProductOrder) {
       const id = ord.orderId || ord.id;
+      const pmName = ord.assignedPm?.name;
       const rmName = ord.assignedRm?.name;
+      const stageLabel =
+        ord.stageLabel ||
+        (ord.status === 'New' ? 'Order placed' : ord.status || 'Order placed');
       serverOrders.push({
         id,
         title: ord.eventType || 'Photo Keepsake Order',
         date: ord.eventDate || 'Ordered Today',
         specs: ord.notes || ord.enquiryDetails?.selectedServices?.join(', ') || 'Handcrafted Photo Keepsake',
-        status: rmName
-          ? `${ord.status || 'Order placed'} · RM: ${rmName}`
-          : ord.status === 'New'
-          ? 'Order placed'
-          : ord.status || 'Order placed',
+        status: pmName
+          ? `${stageLabel} · PM: ${pmName}`
+          : rmName
+          ? `${stageLabel} · RM: ${rmName}`
+          : stageLabel,
         badgeClass:
-          ord.status === 'Completed'
+          ord.status === 'Completed' || ord.currentStageIndex >= 9
             ? 'bg-success-tint text-on-success-tint'
             : 'bg-accent-tint text-on-accent-tint',
         amount: ord.budget || ord.payment?.totalAmount || '₹2,668',
         estimatedDelivery: 'In 7–10 business days',
-        courier: 'BlueDart Express (Scheduled)',
-        trackingId: 'Pending Dispatch',
-        currentStageIndex: ord.status === 'Completed' ? 9 : ord.status === 'In Progress' ? 4 : 1,
+        courier: ord.courier || 'BlueDart Express (Scheduled)',
+        trackingId: ord.trackingId || 'Pending Dispatch',
+        currentStageIndex:
+          typeof ord.currentStageIndex === 'number'
+            ? ord.currentStageIndex
+            : ord.status === 'Completed'
+            ? 9
+            : ord.status === 'In Progress'
+            ? 4
+            : 1,
         img: './images/thumb-album.jpg',
         syncedFrom: 'products',
       });

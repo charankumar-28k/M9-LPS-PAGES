@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "vercel-build": "npm --prefix M9 install --no-audit --no-fund && npm --prefix M9 run build && npm --prefix products install --no-audit --no-fund && npm --prefix products run build && vite build",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -22,8 +22,10 @@ function getTodayIso() {
 export function bridgeAdminToRm(state) {
   const admin = state.admin || {};
   const rm = { ...(state.rm || {}) };
+  if (Array.isArray(admin.m9_services_tab)) rm.memories9_pm_services_v1 = admin.m9_services_tab;
+  if (Array.isArray(admin.m9_products_tab)) rm.memories9_pm_products_v1 = admin.m9_products_tab;
   const orders = Array.isArray(admin.m9_user_orders) ? admin.m9_user_orders : null;
-  if (!orders) return state;
+  if (!orders) return { ...state, rm };
 
   const currentEnquiries = Array.isArray(rm.memories9_enquiries_v1) ? [...rm.memories9_enquiries_v1] : [];
   const currentCustomers = Array.isArray(rm.memories9_customers_v1) ? [...rm.memories9_customers_v1] : [];
@@ -31,8 +33,98 @@ export function bridgeAdminToRm(state) {
   const currentNotifications = Array.isArray(rm.memories9_notifications_v1)
     ? [...rm.memories9_notifications_v1]
     : [];
+  const currentPmOrders = Array.isArray(rm.memories9_pm_orders_v1) ? [...rm.memories9_pm_orders_v1] : [];
+  const currentPmNotifications = Array.isArray(rm.memories9_pm_notifications_v1)
+    ? [...rm.memories9_pm_notifications_v1]
+    : [];
 
   for (const order of orders) {
+    const isProductOrder =
+      order?.syncedFrom === 'products' ||
+      order?.enquiryDetails?.source === 'Media to Products Store' ||
+      Boolean(order?.assignedPm?.name);
+
+    if (isProductOrder) {
+      const orderRef = order.orderId || order.id;
+      const pmIdx = currentPmOrders.findIndex(
+        (p) => p.id === orderRef || p.orderId === orderRef
+      );
+      const stageIdx =
+        typeof order.currentStageIndex === 'number'
+          ? order.currentStageIndex
+          : order.status === 'Completed'
+            ? 9
+            : order.status === 'In Progress'
+              ? 4
+              : 1;
+      const stageStatus =
+        order.stageLabel ||
+        (order.status === 'Completed'
+          ? 'Delivered'
+          : order.status === 'In Progress'
+            ? 'Production'
+            : 'Payment confirmed');
+
+      if (pmIdx >= 0) {
+        currentPmOrders[pmIdx] = {
+          ...currentPmOrders[pmIdx],
+          customerName: order.customerName || currentPmOrders[pmIdx].customerName,
+          email: order.email || currentPmOrders[pmIdx].email,
+          phone: order.phone || currentPmOrders[pmIdx].phone,
+          city: order.city || currentPmOrders[pmIdx].city,
+          address: order.venue || currentPmOrders[pmIdx].address,
+          title: order.eventType || currentPmOrders[pmIdx].title,
+          specs: order.notes || currentPmOrders[pmIdx].specs,
+          amount: order.budget || order.payment?.totalAmount || currentPmOrders[pmIdx].amount,
+          assignedPm: order.assignedPm?.name || currentPmOrders[pmIdx].assignedPm || 'Arjun Menon',
+          customization: order.customization || currentPmOrders[pmIdx].customization || null,
+          uploadedPhotos: Array.isArray(order.uploadedPhotos) && order.uploadedPhotos.length > 0
+            ? order.uploadedPhotos
+            : currentPmOrders[pmIdx].uploadedPhotos || [],
+          orderZip: order.orderZip || currentPmOrders[pmIdx].orderZip || null,
+        };
+      } else {
+        currentPmOrders.unshift({
+          id: orderRef,
+          orderId: orderRef,
+          customerName: order.customerName || 'Customer',
+          email: order.email || 'client@memories9.com',
+          phone: order.phone || '+91 98000 00000',
+          city: order.city || 'Bengaluru',
+          address: order.venue || order.city || 'Address TBD',
+          title: order.eventType || 'Handcrafted Photo Keepsake',
+          category: order.enquiryDetails?.packageType || 'Photo Keepsake Order',
+          specs: order.notes || 'Standard Studio Finish',
+          amount: order.budget || order.payment?.totalAmount || '₹2,668',
+          orderDate: order.eventDate || getTodayIso(),
+          estimatedDelivery: '7–10 business days',
+          courier: order.courier || 'BlueDart Express (Scheduled)',
+          trackingId: order.trackingId || 'Pending Dispatch',
+          currentStageIndex: stageIdx,
+          status: stageStatus,
+          assignedPm: order.assignedPm?.name || 'Arjun Menon',
+          source: order.enquiryDetails?.source || 'Media to Products Store',
+          customization: order.customization || null,
+          uploadedPhotos: Array.isArray(order.uploadedPhotos) ? order.uploadedPhotos : [],
+          orderZip: order.orderZip || null,
+          qcChecklist: [
+            { id: 'qc-1', label: 'Customer photos & resolution verified', done: true },
+            { id: 'qc-2', label: 'Personalisation & layout proof approved', done: stageIdx >= 4 },
+            { id: 'qc-3', label: 'Printing / framing colour calibration passed', done: stageIdx >= 5 },
+            { id: 'qc-4', label: 'Protective archival packaging sealed', done: stageIdx >= 6 },
+          ],
+        });
+        currentPmNotifications.unshift({
+          id: `NOTIF-PM-${orderRef}`,
+          title: `New Product Order (${orderRef})`,
+          message: `${order.customerName || 'Customer'} placed ${order.eventType || 'Photo Keepsake'} (${order.budget || 'Paid'}).`,
+          time: 'Just now',
+          read: false,
+          route: '/pm-orders',
+        });
+      }
+    }
+
     if (!order?.assignedRm?.name) continue;
 
     const orderRef = order.orderId || order.id;
@@ -47,10 +139,10 @@ export function bridgeAdminToRm(state) {
       order.status === 'Completed'
         ? 'Confirmed'
         : order.status === 'In Progress'
-        ? 'Negotiation'
-        : matchedIdx >= 0
-        ? currentEnquiries[matchedIdx].status
-        : 'New';
+          ? 'Negotiation'
+          : matchedIdx >= 0
+            ? currentEnquiries[matchedIdx].status
+            : 'New';
 
     const mappedEventFields = {
       assignedTo: order.assignedRm.name,
@@ -190,6 +282,8 @@ export function bridgeAdminToRm(state) {
   rm.memories9_customers_v1 = currentCustomers;
   if (currentBookings.length > 0) rm.memories9_bookings_v1 = currentBookings;
   if (currentNotifications.length > 0) rm.memories9_notifications_v1 = currentNotifications;
+  if (currentPmOrders.length > 0) rm.memories9_pm_orders_v1 = currentPmOrders;
+  if (currentPmNotifications.length > 0) rm.memories9_pm_notifications_v1 = currentPmNotifications;
 
   return { ...state, rm };
 }
@@ -204,12 +298,35 @@ export function bridgeRmToAdmin(state) {
   const bookings = Array.isArray(rm.memories9_bookings_v1) ? rm.memories9_bookings_v1 : [];
   const progressMap = rm.memories9_booking_progress_v1 || {};
   const verifications = rm.memories9_verifications_v3 || {};
+  const pmOrders = Array.isArray(rm.memories9_pm_orders_v1) ? rm.memories9_pm_orders_v1 : [];
+
+  if (Array.isArray(rm.memories9_pm_services_v1)) admin.m9_services_tab = rm.memories9_pm_services_v1;
+  if (Array.isArray(rm.memories9_pm_products_v1)) admin.m9_products_tab = rm.memories9_pm_products_v1;
 
   const currentOrders = Array.isArray(admin.m9_user_orders) ? [...admin.m9_user_orders] : [];
-  if (currentOrders.length === 0 && enquiries.length === 0) return state;
+  if (currentOrders.length === 0 && enquiries.length === 0 && pmOrders.length === 0) return { ...state, admin };
 
   const updatedOrders = currentOrders.map((order) => {
     const orderRef = order.orderId || order.id;
+    const linkedPm = pmOrders.find((p) => p.id === orderRef || p.orderId === orderRef);
+    if (linkedPm && !order.assignedRm?.name) {
+      const pmStage = typeof linkedPm.currentStageIndex === 'number' ? linkedPm.currentStageIndex : 1;
+      return {
+        ...order,
+        status: pmStage >= 9 ? 'Completed' : pmStage >= 2 ? 'In Progress' : order.status,
+        currentStageIndex: pmStage,
+        stageLabel: linkedPm.status,
+        courier: linkedPm.courier || order.courier,
+        trackingId: linkedPm.trackingId || order.trackingId,
+        assignedPm: linkedPm.assignedPm
+          ? {
+            name: linkedPm.assignedPm,
+            updatedAt: getTodayIso(),
+          }
+          : order.assignedPm,
+      };
+    }
+
     const linkedEnq = enquiries.find(
       (e) =>
         e.id === orderRef ||
@@ -278,12 +395,12 @@ export function bridgeRmToAdmin(state) {
         order.assignedRm ||
         (linkedEnq?.assignedTo
           ? {
-              id: 'rm-synced',
-              name: linkedEnq.assignedTo,
-              region: linkedEnq.city || 'General',
-              assignedAt: linkedEnq.receivedDate || getTodayIso(),
-              note: linkedEnq.notes || '',
-            }
+            id: 'rm-synced',
+            name: linkedEnq.assignedTo,
+            region: linkedEnq.city || 'General',
+            assignedAt: linkedEnq.receivedDate || getTodayIso(),
+            note: linkedEnq.notes || '',
+          }
           : null),
     };
   });
@@ -315,12 +432,12 @@ export function bridgeRmToAdmin(state) {
         status: enq.status === 'Confirmed' ? 'In Progress' : enq.status === 'New' ? 'Assigned' : 'In Progress',
         assignedRm: enq.assignedTo
           ? {
-              id: 'rm-synced',
-              name: enq.assignedTo,
-              region: enq.city || 'General',
-              assignedAt: enq.receivedDate || getTodayIso(),
-              note: enq.notes || '',
-            }
+            id: 'rm-synced',
+            name: enq.assignedTo,
+            region: enq.city || 'General',
+            assignedAt: enq.receivedDate || getTodayIso(),
+            note: enq.notes || '',
+          }
           : null,
         checklist: [
           { id: 'chk-1', label: 'Initial customer call & requirement confirmation', done: enq.status !== 'New' },

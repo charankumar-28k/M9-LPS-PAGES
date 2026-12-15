@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { getDashboardPathForRole, useAuth } from '../../context/AuthContext';
+import { pullRmSync } from '../../services/syncClient';
 import ForgotPassword from './ForgotPassword';
 import loginBackgroundImg from '../../assets/login background.png';
 import logoImg from '../../assets/logo.png';
@@ -10,6 +11,7 @@ export default function Login() {
   const { isAuthenticated, user, login, getRememberedUser } = useAuth();
   const navigate = useNavigate();
 
+  const [portalTab, setPortalTab] = useState('RM'); // 'RM' | 'PM'
   const [view, setView] = useState('signin'); // 'signin' | 'forgot'
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -23,12 +25,18 @@ export default function Login() {
   const [supportOpen, setSupportOpen] = useState(false);
 
   useEffect(() => {
-    const saved = getRememberedUser();
-    if (saved) {
-      setEmail(saved);
-      setRememberDevice(true);
-    }
-  }, [getRememberedUser]);
+    pullRmSync(true);
+  }, []);
+
+  useEffect(() => {
+    const saved = getRememberedUser(portalTab);
+    setEmail(saved);
+    setPassword('');
+    setRememberDevice(Boolean(saved));
+    setEmailError('');
+    setPasswordError('');
+    setFormError('');
+  }, [portalTab, getRememberedUser]);
 
   if (isAuthenticated && user) {
     return <Navigate to={getDashboardPathForRole(user.role)} replace />;
@@ -64,8 +72,9 @@ export default function Login() {
     if (hasError) return;
 
     setIsLoading(true);
-    setTimeout(() => {
-      const result = login(identifier, password, rememberDevice);
+    setTimeout(async () => {
+      await pullRmSync(false);
+      const result = login(identifier, password, rememberDevice, portalTab);
       setIsLoading(false);
 
       if (!result.success) {
@@ -123,10 +132,13 @@ export default function Login() {
           <div className="login-fade-up-2 relative z-10 flex flex-col items-center text-center my-auto px-4">
             <h1 className="login-display-lg text-white text-balance">Welcome Back</h1>
             <p className="login-script-lg text-white/90 mt-1">to your creative workspace</p>
-            <p className="login-title-lg text-white mt-6">Memories 9 CRM Dashboard</p>
+            <p className="login-title-lg text-white mt-6">
+              {portalTab === 'PM' ? 'Memories 9 Product Dashboard' : 'Memories 9 RM Dashboard'}
+            </p>
             <p className="font-body text-[14px] leading-[22px] text-white/85 max-w-md mt-2 text-pretty">
-              The all-in-one studio management portal for managing clients, bookings, and
-              everlasting memories.
+              {portalTab === 'PM'
+                ? 'The studio fulfillment portal for managing photo keepsakes, production QC, and courier dispatches.'
+                : 'The all-in-one studio management portal for managing clients, bookings, and everlasting memories.'}
             </p>
           </div>
 
@@ -148,12 +160,36 @@ export default function Login() {
             <article className="w-full rounded-[16px] login-card-white border login-border-beige p-6 sm:p-8 login-card-shadow">
               {view === 'signin' ? (
                 <div>
-                  <header className="text-center mb-6">
+                  <header className="text-center mb-5">
+                    <div className="inline-flex w-full rounded-full border border-[#EAE5DC] bg-[#FAF8F4] p-1 mb-4">
+                      {[
+                        { key: 'RM', label: 'Relationship Manager' },
+                        { key: 'PM', label: 'Product Manager' },
+                      ].map((tab) => (
+                        <button
+                          key={tab.key}
+                          type="button"
+                          onClick={() => {
+                            setPortalTab(tab.key);
+                            setFormError('');
+                          }}
+                          className={`flex-1 rounded-full py-2 px-3 font-label text-[12px] font-semibold transition-all ${
+                            portalTab === tab.key
+                              ? 'bg-[#C5A46D] text-white shadow-sm'
+                              : 'text-[#6B7280] hover:text-[#252525]'
+                          }`}
+                        >
+                          {tab.label}
+                        </button>
+                      ))}
+                    </div>
                     <h2 className="login-headline-lg-mobile sm:login-headline-lg login-text-main">
-                      Sign In to CRM
+                      {portalTab === 'PM' ? 'Sign In as Product Manager' : 'Sign In as Relationship Manager'}
                     </h2>
                     <p className="font-body text-[13px] leading-[20px] login-text-muted mt-1">
-                      Please enter your credentials to access the admin portal
+                      {portalTab === 'PM'
+                        ? 'Enter your PM credentials to access the Product Fulfillment portal'
+                        : 'Enter your RM credentials to access the Client & Event CRM portal'}
                     </p>
                   </header>
 
@@ -196,7 +232,7 @@ export default function Login() {
                             setEmailError('');
                             setFormError('');
                           }}
-                          placeholder="e.g., adithya@memories9.com"
+                          placeholder={portalTab === 'PM' ? 'e.g., arjun.pm@memories9.com or PM-201' : 'e.g., rm@memories9.com or RM-101'}
                           aria-invalid={Boolean(emailError)}
                           aria-describedby="email-error"
                           className={`w-full rounded-full border login-card-white pl-12 pr-6 py-2 font-body text-[14px] leading-[22px] login-text-main placeholder:text-[#727272] focus:border-champagne-gold focus:ring-1 focus:ring-champagne-gold focus:outline-none transition-colors duration-150 ${
@@ -315,7 +351,11 @@ export default function Login() {
                         </span>
                       )}
                       <span>
-                        {isLoading ? 'Signing In...' : 'Log In to CRM Dashboard →'}
+                        {isLoading
+                          ? 'Signing In...'
+                          : portalTab === 'PM'
+                          ? 'Log In to PM Dashboard →'
+                          : 'Log In to RM Dashboard →'}
                       </span>
                     </button>
                   </form>

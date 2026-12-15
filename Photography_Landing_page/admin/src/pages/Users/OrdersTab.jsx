@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Calendar, CheckCircle2, Eye, IndianRupee, MapPin, Phone, UserCheck, UserPlus } from 'lucide-react';
 import { INITIAL_ORDERS } from '../../data/orders.js';
-import { RELATIONSHIP_MANAGERS } from '../../data/team.js';
+import { PRODUCT_MANAGERS, RELATIONSHIP_MANAGERS } from '../../data/team.js';
 import useLocalStorage from '../../hooks/useLocalStorage.js';
 import SearchBar from '../../components/common/SearchBar.jsx';
 import FilterDropdown from '../../components/common/FilterDropdown.jsx';
@@ -12,6 +12,7 @@ import Modal from '../../components/common/Modal.jsx';
 export default function OrdersTab() {
   const [orders, setOrders] = useLocalStorage('m9_user_orders', INITIAL_ORDERS);
   const [rmList] = useLocalStorage('m9_relationship_managers', RELATIONSHIP_MANAGERS);
+  const [pmList] = useLocalStorage('m9_product_managers', PRODUCT_MANAGERS);
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState('All');
   const [viewOrder, setViewOrder] = useState(null);
@@ -31,21 +32,34 @@ export default function OrdersTab() {
         o.city.toLowerCase().includes(query);
       const matchesFilter =
         filter === 'All' ||
-        (filter === 'Assigned' && Boolean(o.assignedRm)) ||
-        (filter === 'Unassigned' && !o.assignedRm);
+        (filter === 'Assigned' && Boolean(o.assignedRm || o.assignedPm)) ||
+        (filter === 'Unassigned' && !o.assignedRm && !o.assignedPm);
       return matchesQuery && matchesFilter;
     });
   }, [orders, q, filter]);
 
+  const isProductOrder = (order) =>
+    order?.syncedFrom === 'products' ||
+    order?.enquiryDetails?.source === 'Media to Products Store';
+
   const openAssign = (order) => {
     setAssignOrder(order);
-    setSelectedRmId(order.assignedRm?.id || rmList[0]?.id || '');
-    setAssignNote(order.assignedRm?.note || '');
+    if (isProductOrder(order)) {
+      setSelectedRmId(order.assignedPm?.id || pmList[0]?.id || '');
+      setAssignNote(order.assignedPm?.note || '');
+    } else {
+      setSelectedRmId(order.assignedRm?.id || rmList[0]?.id || '');
+      setAssignNote(order.assignedRm?.note || '');
+    }
   };
 
   const confirmAssign = () => {
-    const rm = rmList.find((r) => r.id === selectedRmId);
-    if (!rm || !assignOrder) return;
+    if (!assignOrder) return;
+    const productOrder = isProductOrder(assignOrder);
+    const assignee = productOrder
+      ? pmList.find((p) => p.id === selectedRmId)
+      : rmList.find((r) => r.id === selectedRmId);
+    if (!assignee) return;
 
     const assignedAt = new Date().toLocaleDateString('en-IN', {
       day: '2-digit',
@@ -54,24 +68,39 @@ export default function OrdersTab() {
     });
 
     setOrders((prev) =>
-      prev.map((o) =>
-        o.id === assignOrder.id
-          ? {
-              ...o,
-              status: 'Assigned',
-              assignedRm: {
-                id: rm.id,
-                name: rm.name,
-                region: rm.region || 'General',
-                assignedAt,
-                note: assignNote.trim(),
-              },
-            }
-          : o
-      )
+      prev.map((o) => {
+        if (o.id !== assignOrder.id) return o;
+        if (productOrder) {
+          return {
+            ...o,
+            status: 'Assigned',
+            assignedPm: {
+              id: assignee.id,
+              name: assignee.name,
+              assignedAt,
+              note: assignNote.trim(),
+            },
+          };
+        }
+        return {
+          ...o,
+          status: 'Assigned',
+          assignedRm: {
+            id: assignee.id,
+            name: assignee.name,
+            region: assignee.region || 'General',
+            assignedAt,
+            note: assignNote.trim(),
+          },
+        };
+      })
     );
 
-    setBanner(`Assigned ${assignOrder.customerName} (${assignOrder.orderId}) to ${rm.name}.`);
+    setBanner(
+      `Assigned ${assignOrder.customerName} (${assignOrder.orderId}) to ${assignee.name} (${
+        productOrder ? 'PM' : 'RM'
+      }).`
+    );
     setAssignOrder(null);
     setAssignNote('');
   };
@@ -125,7 +154,7 @@ export default function OrdersTab() {
                     <span className="text-xs font-medium text-muted">{order.orderId}</span>
                     <h3 className="text-base font-semibold text-ink">{order.customerName}</h3>
                   </div>
-                  <StatusBadge status={order.assignedRm ? 'Approved' : order.status} />
+                  <StatusBadge status={order.assignedRm || order.assignedPm ? 'Approved' : order.status} />
                 </div>
 
                 <div className="space-y-1.5 text-xs text-muted">
@@ -152,8 +181,14 @@ export default function OrdersTab() {
                     <span className="font-medium text-ink">
                       Assigned RM: <span className="text-gold">{order.assignedRm.name}</span>
                     </span>
+                  ) : order.assignedPm ? (
+                    <span className="font-medium text-ink">
+                      Assigned PM: <span className="text-gold">{order.assignedPm.name}</span>
+                    </span>
                   ) : (
-                    <span className="text-muted">Not assigned to an RM yet</span>
+                    <span className="text-muted">
+                      {isProductOrder(order) ? 'Not assigned to a PM yet' : 'Not assigned to an RM yet'}
+                    </span>
                   )}
                 </div>
               </div>
@@ -165,7 +200,7 @@ export default function OrdersTab() {
                 </button>
                 <button type="button" className="btn btn-primary btn-sm flex-1 justify-center" onClick={() => openAssign(order)}>
                   <UserPlus size={14} />
-                  {order.assignedRm ? 'Reassign RM' : 'Assign'}
+                  {order.assignedRm ? 'Reassign RM' : order.assignedPm ? 'Reassign PM' : 'Assign'}
                 </button>
               </div>
             </div>
@@ -190,7 +225,13 @@ export default function OrdersTab() {
                 }}
               >
                 <UserPlus size={15} />
-                {viewOrder.assignedRm ? 'Reassign RM' : 'Assign to RM'}
+                {viewOrder.assignedRm
+                  ? 'Reassign RM'
+                  : viewOrder.assignedPm
+                  ? 'Reassign PM'
+                  : isProductOrder(viewOrder)
+                  ? 'Assign to PM'
+                  : 'Assign to RM'}
               </button>
             </>
           )
@@ -214,7 +255,14 @@ export default function OrdersTab() {
               ...(viewOrder.enquiryDetails?.specialInstructions ? [['Special Instructions', viewOrder.enquiryDetails.specialInstructions]] : []),
               ['Booking Source', viewOrder.enquiryDetails?.source || 'Website'],
               ['Order Status', viewOrder.status],
-              ['Assigned RM', viewOrder.assignedRm ? `${viewOrder.assignedRm.name} (${viewOrder.assignedRm.region})` : 'Unassigned'],
+              [
+                isProductOrder(viewOrder) ? 'Assigned PM' : 'Assigned RM',
+                viewOrder.assignedRm
+                  ? `${viewOrder.assignedRm.name} (${viewOrder.assignedRm.region})`
+                  : viewOrder.assignedPm
+                  ? viewOrder.assignedPm.name
+                  : 'Unassigned',
+              ],
             ].map(([label, value]) => (
               <div key={label} className="flex justify-between gap-4 border-b border-cardBorder/60 py-2 last:border-0">
                 <span className="text-muted">{label}</span>
@@ -231,7 +279,11 @@ export default function OrdersTab() {
 
       <Modal
         open={Boolean(assignOrder)}
-        title={assignOrder ? `Assign ${assignOrder.customerName} to RM` : 'Assign to RM'}
+        title={
+          assignOrder
+            ? `Assign ${assignOrder.customerName} to ${isProductOrder(assignOrder) ? 'PM' : 'RM'}`
+            : 'Assign'
+        }
         onClose={() => setAssignOrder(null)}
         footer={
           <>
@@ -251,15 +303,17 @@ export default function OrdersTab() {
             </div>
 
             <label className="block text-xs font-medium text-muted">
-              Select Relationship Manager (RM)
+              {isProductOrder(assignOrder)
+                ? 'Select Product Manager (PM)'
+                : 'Select Relationship Manager (RM)'}
               <select
                 className="input mt-1.5"
                 value={selectedRmId}
                 onChange={(e) => setSelectedRmId(e.target.value)}
               >
-                {rmList.map((rm) => (
-                  <option key={rm.id} value={rm.id}>
-                    {rm.name} — {rm.region || 'General'}
+                {(isProductOrder(assignOrder) ? pmList : rmList).map((member) => (
+                  <option key={member.id} value={member.id}>
+                    {member.name} — {member.region || member.userId || 'General'}
                   </option>
                 ))}
               </select>

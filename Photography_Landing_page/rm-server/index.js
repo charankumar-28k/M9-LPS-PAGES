@@ -3,7 +3,7 @@ import { detectStorageMode, loadSyncState, saveSyncState, setMemoryState } from 
 import { applyRmPatch, createEmptySyncState } from './syncEngine.js';
 
 const app = express();
-app.use(express.json({ limit: '4mb' }));
+app.use(express.json({ limit: '25mb' }));
 
 app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -92,7 +92,7 @@ app.post('/api/rm/internal/sync', async (req, res) => {
 
   const { state: current } = await loadSyncState(createEmptySyncState);
   if (Number(incoming.revision || 0) >= Number(current.revision || 0)) {
-    setMemoryState(incoming);
+    await saveSyncState(incoming);
   }
   res.json({ ok: true, service: 'rm_server', revision: incoming.revision });
 });

@@ -51,7 +51,7 @@ export default function ServicesPage() {
         <span style={S.badge}>{totalSelected} selected</span>
       </div>
 
-      <div className="m9-grid-events">
+      <div className="m9-grid-services">
         {combinedItems.map((item) => {
           const isSelected =
             item.kind === 'service'

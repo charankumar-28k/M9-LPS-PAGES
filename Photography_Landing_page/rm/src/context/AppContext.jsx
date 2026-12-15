@@ -26,6 +26,13 @@ import {
   BOOKING_TRACK_STAGES,
   createDefaultBookingProgress,
 } from '../utils/bookingProgressUtils';
+import {
+  INITIAL_PM_NOTIFICATIONS,
+  INITIAL_PM_ORDERS,
+  INITIAL_PM_PRODUCTS,
+  INITIAL_PM_SERVICES,
+  PM_PRODUCT_STAGES,
+} from '../data/pmData';
 
 const ENQUIRIES_STORAGE_KEY = 'memories9_enquiries_v1';
 const CUSTOMERS_STORAGE_KEY = 'memories9_customers_v1';
@@ -94,6 +101,10 @@ const BOOKINGS_STORAGE_KEY = 'memories9_bookings_v1';
 const COMMUNICATIONS_STORAGE_KEY = 'memories9_communications_v1';
 const TASKS_STORAGE_KEY = 'memories9_tasks_v1';
 const NOTIFICATIONS_STORAGE_KEY = 'memories9_notifications_v1';
+const PM_ORDERS_STORAGE_KEY = 'memories9_pm_orders_v1';
+const PM_NOTIFICATIONS_STORAGE_KEY = 'memories9_pm_notifications_v1';
+const PM_SERVICES_STORAGE_KEY = 'memories9_pm_services_v1';
+const PM_PRODUCTS_STORAGE_KEY = 'memories9_pm_products_v1';
 
 const AppContext = createContext(null);
 
@@ -119,6 +130,18 @@ export function AppProvider({ children }) {
   );
   const [notifications, setNotifications] = useState(() =>
     readStoredJson(NOTIFICATIONS_STORAGE_KEY, INITIAL_NOTIFICATIONS)
+  );
+  const [pmOrders, setPmOrders] = useState(() =>
+    readStoredJson(PM_ORDERS_STORAGE_KEY, INITIAL_PM_ORDERS)
+  );
+  const [pmNotifications, setPmNotifications] = useState(() =>
+    readStoredJson(PM_NOTIFICATIONS_STORAGE_KEY, INITIAL_PM_NOTIFICATIONS)
+  );
+  const [pmServices, setPmServices] = useState(() =>
+    readStoredJson(PM_SERVICES_STORAGE_KEY, INITIAL_PM_SERVICES)
+  );
+  const [pmProducts, setPmProducts] = useState(() =>
+    readStoredJson(PM_PRODUCTS_STORAGE_KEY, INITIAL_PM_PRODUCTS)
   );
   const remoteHydratedKeysRef = useRef(new Set());
   const hasMountedRef = useRef(false);
@@ -158,6 +181,10 @@ export function AppProvider({ children }) {
         [COMMUNICATIONS_STORAGE_KEY]: setCommunications,
         [TASKS_STORAGE_KEY]: setTasks,
         [NOTIFICATIONS_STORAGE_KEY]: setNotifications,
+        [PM_ORDERS_STORAGE_KEY]: setPmOrders,
+        [PM_NOTIFICATIONS_STORAGE_KEY]: setPmNotifications,
+        [PM_SERVICES_STORAGE_KEY]: setPmServices,
+        [PM_PRODUCTS_STORAGE_KEY]: setPmProducts,
       };
       for (const [k, val] of Object.entries(changedSlice)) {
         if (setters[k] && val !== undefined) {
@@ -209,6 +236,22 @@ export function AppProvider({ children }) {
   useEffect(() => {
     syncSlice(NOTIFICATIONS_STORAGE_KEY, notifications);
   }, [notifications]);
+
+  useEffect(() => {
+    syncSlice(PM_ORDERS_STORAGE_KEY, pmOrders);
+  }, [pmOrders]);
+
+  useEffect(() => {
+    syncSlice(PM_NOTIFICATIONS_STORAGE_KEY, pmNotifications);
+  }, [pmNotifications]);
+
+  useEffect(() => {
+    syncSlice(PM_SERVICES_STORAGE_KEY, pmServices);
+  }, [pmServices]);
+
+  useEffect(() => {
+    syncSlice(PM_PRODUCTS_STORAGE_KEY, pmProducts);
+  }, [pmProducts]);
 
   const showToast = useCallback((message) => {
     const id = Date.now();
@@ -1041,6 +1084,74 @@ export function AppProvider({ children }) {
     [notifications]
   );
 
+  const markPmNotificationRead = useCallback((id) => {
+    setPmNotifications((prev) =>
+      prev.map((n) => (n.id === id ? { ...n, read: true } : n))
+    );
+  }, []);
+
+  const markAllPmNotificationsRead = useCallback(() => {
+    setPmNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    showToast('All product notifications marked as read');
+  }, [showToast]);
+
+  const pmUnreadCount = useMemo(
+    () => pmNotifications.filter((n) => !n.read).length,
+    [pmNotifications]
+  );
+
+  const updatePmOrderStage = useCallback(
+    (orderId, stageIndex) => {
+      const clamped = Math.max(0, Math.min(PM_PRODUCT_STAGES.length - 1, stageIndex));
+      const stageLabel = PM_PRODUCT_STAGES[clamped] || 'Processing';
+      setPmOrders((prev) =>
+        prev.map((ord) => {
+          if (ord.id !== orderId && ord.orderId !== orderId) return ord;
+          return {
+            ...ord,
+            currentStageIndex: clamped,
+            status: stageLabel,
+            qcChecklist: Array.isArray(ord.qcChecklist)
+              ? ord.qcChecklist.map((chk, idx) => ({
+                  ...chk,
+                  done: clamped >= 5 ? true : idx < Math.max(1, clamped - 2) ? true : chk.done,
+                }))
+              : ord.qcChecklist,
+          };
+        })
+      );
+      showToast(`Order ${orderId} updated to ${stageLabel}`);
+    },
+    [showToast]
+  );
+
+  const updatePmOrderTracking = useCallback(
+    (orderId, patch) => {
+      setPmOrders((prev) =>
+        prev.map((ord) =>
+          ord.id === orderId || ord.orderId === orderId ? { ...ord, ...patch } : ord
+        )
+      );
+      showToast(`Updated dispatch details for ${orderId}`);
+    },
+    [showToast]
+  );
+
+  const togglePmChecklistItem = useCallback(
+    (orderId, checkId) => {
+      setPmOrders((prev) =>
+        prev.map((ord) => {
+          if (ord.id !== orderId && ord.orderId !== orderId) return ord;
+          const nextQc = (ord.qcChecklist || []).map((c) =>
+            c.id === checkId ? { ...c, done: !c.done } : c
+          );
+          return { ...ord, qcChecklist: nextQc };
+        })
+      );
+    },
+    []
+  );
+
   const getBookingProgress = useCallback(
     (bookingId) => {
       const bkg = bookings.find((b) => b.id === bookingId);
@@ -1512,6 +1623,18 @@ export function AppProvider({ children }) {
     addTask,
     markNotificationRead,
     markAllNotificationsRead,
+    pmOrders,
+    pmNotifications,
+    pmUnreadCount,
+    updatePmOrderStage,
+    updatePmOrderTracking,
+    togglePmChecklistItem,
+    markPmNotificationRead,
+    markAllPmNotificationsRead,
+    pmServices,
+    setPmServices,
+    pmProducts,
+    setPmProducts,
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

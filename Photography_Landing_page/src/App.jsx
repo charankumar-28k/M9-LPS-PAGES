@@ -244,7 +244,14 @@ export default function App() {
         key={selectionKey}
         journey={journey}
         initialTab={dashboardTab}
-        onChangeExperience={() => setScreen('select-experience')}
+        onChangeExperience={() => {
+          try {
+            window.history.replaceState({}, '', '/');
+          } catch {
+            // Ignore history errors
+          }
+          setScreen('landing');
+        }}
         onSignOut={goHome}
       />
     );

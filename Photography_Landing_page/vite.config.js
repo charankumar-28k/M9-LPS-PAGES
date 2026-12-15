@@ -73,6 +73,9 @@ function createSubAppMiddleware(prefix, rootDir) {
     }
 
     const ext = path.extname(fileToServe).toLowerCase();
+    if (ext === '.html') {
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    }
     res.setHeader('Content-Type', MIME_TYPES[ext] || 'application/octet-stream');
     fs.createReadStream(fileToServe).pipe(res);
   };
@@ -94,8 +97,10 @@ function mountSubAppsPlugin() {
       }
     },
     closeBundle() {
-      if (process.env.VERCEL) return;
-      for (const app of SUB_APPS) {
+      const appsToBundle = process.env.VERCEL
+        ? SUB_APPS.filter((a) => a.outSubDir === 'm9' || a.outSubDir === 'products')
+        : SUB_APPS;
+      for (const app of appsToBundle) {
         if (fs.existsSync(app.srcDir)) {
           const outDir = path.resolve(__dirname, 'dist', app.outSubDir);
           fs.mkdirSync(outDir, { recursive: true });

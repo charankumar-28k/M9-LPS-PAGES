@@ -24,6 +24,35 @@ const PAGE_META = {
     breadcrumb: 'Dashboard Overview',
     title: 'Welcome back, Relationship Manager!',
   },
+  '/pm-dashboard': {
+    breadcrumb: 'PM Dashboard',
+    title: 'Welcome back, Product Manager!',
+  },
+  '/pm-orders': {
+    breadcrumb: 'Product Orders',
+    title: 'Product Order Fulfillment',
+    subtitle: 'Manage keepsake personalization, stage progress, and courier tracking.',
+  },
+  '/pm-production': {
+    breadcrumb: 'Production & QC',
+    title: 'Studio Production & Quality Check',
+    subtitle: 'Verify colour calibration, binding, and protective packaging.',
+  },
+  '/pm-deliveries': {
+    breadcrumb: 'Deliveries & Dispatch',
+    title: 'Deliveries & Dispatch Ledger',
+    subtitle: 'Track shipped photo keepsakes and completed deliveries.',
+  },
+  '/pm-catalog': {
+    breadcrumb: 'Add Services & Product',
+    title: 'Add Services & Product',
+    subtitle: 'Manage studio services and handcrafted photo products synced with Admin.',
+  },
+  '/pm-analytics': {
+    breadcrumb: 'Analytics & Reports',
+    title: 'Analytics & Reports',
+    subtitle: 'Product fulfillment metrics, revenue breakdown, and downloadable reports.',
+  },
   '/': {
     breadcrumb: 'Dashboard Overview',
     title: 'Welcome back, Relationship Manager!',
@@ -105,9 +134,20 @@ export default function Header({ onOpenSidebar }) {
     unreadCount,
     markNotificationRead,
     markAllNotificationsRead,
+    pmNotifications,
+    pmUnreadCount,
+    markPmNotificationRead,
+    markAllPmNotificationsRead,
     showToast,
   } = useApp();
   const { user, logout } = useAuth();
+  const isPm = user?.role === 'PM';
+  const activeNotifications = isPm ? pmNotifications : notifications;
+  const activeUnreadCount = isPm ? pmUnreadCount : unreadCount;
+  const handleMarkOneRead = isPm ? markPmNotificationRead : markNotificationRead;
+  const handleMarkAllRead = isPm ? markAllPmNotificationsRead : markAllNotificationsRead;
+  const displayName = isPm ? user?.name || 'Product Manager' : profile.name || user?.name;
+  const displayTitle = isPm ? user?.title || 'Product Manager' : profile.role || user?.title;
   const dashboardPath = getDashboardPathForRole(user?.role);
 
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -196,8 +236,8 @@ export default function Header({ onOpenSidebar }) {
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search enquiries, customers..."
-            aria-label="Search enquiries or customers"
+            placeholder={isPm ? 'Search product orders, customers...' : 'Search enquiries, customers...'}
+            aria-label={isPm ? 'Search product orders or customers' : 'Search enquiries or customers'}
             className="w-full pl-10 pr-4 py-gutter-sm rounded-full bg-light-surface-container border border-light-outline text-body-sm text-light-on-surface placeholder:text-light-on-surface-variant focus:outline-none focus:border-champagne-gold focus:ring-1 focus:ring-champagne-gold"
           />
         </div>
@@ -207,17 +247,17 @@ export default function Header({ onOpenSidebar }) {
           <button
             type="button"
             onClick={() => setNotifMenuOpen((prev) => !prev)}
-            aria-label={`Notifications (${unreadCount} unread)`}
+            aria-label={`Notifications (${activeUnreadCount} unread)`}
             aria-expanded={notifMenuOpen}
             className="relative inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container border border-light-outline text-light-on-surface hover:bg-champagne-gold-tint transition-colors duration-state-change"
           >
             <Bell className="w-5 h-5" />
-            {unreadCount > 0 && (
+            {activeUnreadCount > 0 && (
               <span
                 aria-hidden="true"
                 className="absolute -top-1 -right-1 inline-flex items-center justify-center min-w-5 h-5 px-gutter-xs rounded-full bg-danger text-light-surface-container font-label text-label-sm tabular-nums"
               >
-                {unreadCount}
+                {activeUnreadCount}
               </span>
             )}
           </button>
@@ -228,10 +268,10 @@ export default function Header({ onOpenSidebar }) {
                 <span className="font-title text-title-md text-light-on-surface">
                   Notifications
                 </span>
-                {unreadCount > 0 && (
+                {activeUnreadCount > 0 && (
                   <button
                     type="button"
-                    onClick={markAllNotificationsRead}
+                    onClick={handleMarkAllRead}
                     className="inline-flex items-center gap-gutter-xs text-body-sm text-champagne-gold-deep hover:underline"
                   >
                     <CheckCheck className="w-3.5 h-3.5" />
@@ -240,12 +280,12 @@ export default function Header({ onOpenSidebar }) {
                 )}
               </div>
               <div className="max-h-72 overflow-y-auto divide-y divide-light-outline">
-                {notifications.slice(0, 4).map((notif) => (
+                {activeNotifications.slice(0, 4).map((notif) => (
                   <button
                     key={notif.id}
                     type="button"
                     onClick={() => {
-                      markNotificationRead(notif.id);
+                      handleMarkOneRead(notif.id);
                       setNotifMenuOpen(false);
                       navigate(notif.route);
                     }}
@@ -291,16 +331,16 @@ export default function Header({ onOpenSidebar }) {
             aria-expanded={profileMenuOpen}
             className="flex items-center gap-gutter-sm pl-gutter-xs pr-gutter-sm py-gutter-xs rounded-full bg-light-surface-container border border-light-outline hover:border-light-outline-variant transition-colors duration-state-change"
           >
-            {profile.avatarUrl && !avatarError ? (
+            {!isPm && profile.avatarUrl && !avatarError ? (
               <img
                 src={profile.avatarUrl}
-                alt={profile.name || user?.name}
+                alt={displayName}
                 onError={() => setAvatarError(true)}
                 className="w-8 h-8 rounded-full object-cover shrink-0"
               />
             ) : (
               <span className="w-8 h-8 rounded-full bg-[#F3E5D0] text-[#292929] text-[12px] font-semibold inline-flex items-center justify-center shrink-0">
-                {(profile.name || user?.name || 'RM')
+                {(displayName || (isPm ? 'PM' : 'RM'))
                   .split(' ')
                   .map((p) => p[0])
                   .slice(0, 2)
@@ -310,10 +350,10 @@ export default function Header({ onOpenSidebar }) {
             )}
             <div className="hidden sm:block text-left">
               <span className="font-label text-label-md text-light-on-surface block leading-tight">
-                {profile.name || user?.name}
+                {displayName}
               </span>
               <span className="font-body text-body-sm text-light-on-surface-variant block leading-tight">
-                {profile.role || user?.title}
+                {displayTitle}
               </span>
             </div>
             <ChevronDown className="w-4 h-4 text-light-on-surface-variant" />

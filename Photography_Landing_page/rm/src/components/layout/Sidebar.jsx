@@ -4,13 +4,17 @@ import {
   Bell,
   CalendarCheck,
   CheckSquare,
+  ClipboardCheck,
   FileText,
   Inbox,
   LayoutDashboard,
   LogOut,
   MessageSquare,
+  Package,
+  PackagePlus,
   PhoneForwarded,
   Settings,
+  Truck,
   User,
   Users,
   X,
@@ -26,10 +30,12 @@ const navLinkClass = ({ isActive }) =>
   }`;
 
 export default function Sidebar({ isOpen, onClose }) {
-  const { unreadCount, showToast } = useApp();
+  const { unreadCount, pmUnreadCount, showToast } = useApp();
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const isPm = user?.role === 'PM';
   const dashboardPath = getDashboardPathForRole(user?.role);
+  const badgeCount = isPm ? pmUnreadCount : unreadCount;
 
   const handleLogout = () => {
     onClose();
@@ -79,47 +85,80 @@ export default function Sidebar({ isOpen, onClose }) {
             </button>
           </div>
 
-          {/* Navigation Menu */}
+          {/* Role-Isolated Navigation Menu (RM hides PM completely; PM hides RM completely) */}
           <nav aria-label="Primary Navigation" className="flex flex-col gap-gutter-xs">
             <NavLink to={dashboardPath} end onClick={onClose} className={navLinkClass}>
               <LayoutDashboard className="w-4 h-4 shrink-0" />
-              <span className="font-label text-label-md">Dashboard Overview</span>
+              <span className="font-label text-label-md">
+                {isPm ? 'PM Dashboard' : 'Dashboard Overview'}
+              </span>
             </NavLink>
 
-            <NavLink to="/my-enquiries" onClick={onClose} className={navLinkClass}>
-              <Inbox className="w-4 h-4 shrink-0" />
-              <span className="font-label text-label-md">Assigned Enquiries</span>
-            </NavLink>
+            {isPm ? (
+              <>
+                <NavLink to="/pm-orders" onClick={onClose} className={navLinkClass}>
+                  <Package className="w-4 h-4 shrink-0" />
+                  <span className="font-label text-label-md">Product Orders</span>
+                </NavLink>
 
-            <NavLink to="/quotations" onClick={onClose} className={navLinkClass}>
-              <FileText className="w-4 h-4 shrink-0" />
-              <span className="font-label text-label-md">Quotations</span>
-            </NavLink>
+                <NavLink to="/pm-production" onClick={onClose} className={navLinkClass}>
+                  <ClipboardCheck className="w-4 h-4 shrink-0" />
+                  <span className="font-label text-label-md">Production &amp; QC</span>
+                </NavLink>
 
-            <NavLink to="/follow-ups" onClick={onClose} className={navLinkClass}>
-              <PhoneForwarded className="w-4 h-4 shrink-0" />
-              <span className="font-label text-label-md">Customer Management</span>
-            </NavLink>
+                <NavLink to="/pm-deliveries" onClick={onClose} className={navLinkClass}>
+                  <Truck className="w-4 h-4 shrink-0" />
+                  <span className="font-label text-label-md">Deliveries &amp; Dispatch</span>
+                </NavLink>
 
-            <NavLink to="/bookings" onClick={onClose} className={navLinkClass}>
-              <CalendarCheck className="w-4 h-4 shrink-0" />
-              <span className="font-label text-label-md">Booking Management</span>
-            </NavLink>
+                <NavLink to="/pm-catalog" onClick={onClose} className={navLinkClass}>
+                  <PackagePlus className="w-4 h-4 shrink-0" />
+                  <span className="font-label text-label-md">Add Services &amp; Product</span>
+                </NavLink>
 
-            <NavLink to="/customers" onClick={onClose} className={navLinkClass}>
-              <Users className="w-4 h-4 shrink-0" />
-              <span className="font-label text-label-md">All Customers</span>
-            </NavLink>
+                <NavLink to="/pm-analytics" onClick={onClose} className={navLinkClass}>
+                  <BarChart3 className="w-4 h-4 shrink-0" />
+                  <span className="font-label text-label-md">Analytics &amp; Reports</span>
+                </NavLink>
+              </>
+            ) : (
+              <>
+                <NavLink to="/my-enquiries" onClick={onClose} className={navLinkClass}>
+                  <Inbox className="w-4 h-4 shrink-0" />
+                  <span className="font-label text-label-md">Assigned Enquiries</span>
+                </NavLink>
 
-            <NavLink to="/communications" onClick={onClose} className={navLinkClass}>
-              <MessageSquare className="w-4 h-4 shrink-0" />
-              <span className="font-label text-label-md">Communication History</span>
-            </NavLink>
+                <NavLink to="/quotations" onClick={onClose} className={navLinkClass}>
+                  <FileText className="w-4 h-4 shrink-0" />
+                  <span className="font-label text-label-md">Quotations</span>
+                </NavLink>
 
-            <NavLink to="/tasks" onClick={onClose} className={navLinkClass}>
-              <CheckSquare className="w-4 h-4 shrink-0" />
-              <span className="font-label text-label-md">Tasks &amp; Reminders</span>
-            </NavLink>
+                <NavLink to="/follow-ups" onClick={onClose} className={navLinkClass}>
+                  <PhoneForwarded className="w-4 h-4 shrink-0" />
+                  <span className="font-label text-label-md">Customer Management</span>
+                </NavLink>
+
+                <NavLink to="/bookings" onClick={onClose} className={navLinkClass}>
+                  <CalendarCheck className="w-4 h-4 shrink-0" />
+                  <span className="font-label text-label-md">Booking Management</span>
+                </NavLink>
+
+                <NavLink to="/customers" onClick={onClose} className={navLinkClass}>
+                  <Users className="w-4 h-4 shrink-0" />
+                  <span className="font-label text-label-md">All Customers</span>
+                </NavLink>
+
+                <NavLink to="/communications" onClick={onClose} className={navLinkClass}>
+                  <MessageSquare className="w-4 h-4 shrink-0" />
+                  <span className="font-label text-label-md">Communication History</span>
+                </NavLink>
+
+                <NavLink to="/tasks" onClick={onClose} className={navLinkClass}>
+                  <CheckSquare className="w-4 h-4 shrink-0" />
+                  <span className="font-label text-label-md">Tasks &amp; Reminders</span>
+                </NavLink>
+              </>
+            )}
 
             <NavLink
               to="/notifications"
@@ -135,17 +174,19 @@ export default function Sidebar({ isOpen, onClose }) {
                 <Bell className="w-4 h-4 shrink-0" />
                 <span className="font-label text-label-md">Notifications</span>
               </span>
-              {unreadCount > 0 && (
+              {badgeCount > 0 && (
                 <span className="inline-flex items-center justify-center min-w-5 h-5 px-gutter-xs rounded-full bg-danger text-light-surface-container font-label text-label-sm tabular-nums">
-                  {unreadCount}
+                  {badgeCount}
                 </span>
               )}
             </NavLink>
 
-            <NavLink to="/reports" onClick={onClose} className={navLinkClass}>
-              <BarChart3 className="w-4 h-4 shrink-0" />
-              <span className="font-label text-label-md">Reports &amp; Analytics</span>
-            </NavLink>
+            {!isPm && (
+              <NavLink to="/reports" onClick={onClose} className={navLinkClass}>
+                <BarChart3 className="w-4 h-4 shrink-0" />
+                <span className="font-label text-label-md">Reports &amp; Analytics</span>
+              </NavLink>
+            )}
 
             <div className="my-gutter-xs border-t border-[#EAE5DC]" />
 

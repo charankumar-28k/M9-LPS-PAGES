@@ -57,17 +57,14 @@ export default function DashboardLayout({
               <button
                 type="button"
                 onClick={onChangeExperience}
-                className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded bg-accent-tint/50 border border-border-beige text-left hover:bg-accent-tint transition-colors duration-state-change cursor-pointer"
+                className="w-full flex items-center gap-2.5 px-3 py-2 rounded bg-accent-tint/50 border border-border-beige text-left hover:bg-accent-tint transition-colors duration-state-change cursor-pointer"
               >
-                <span className="flex items-center gap-2 min-w-0">
-                  <span className="material-symbols-outlined text-title-md text-on-accent-tint shrink-0" aria-hidden="true">
-                    {journey === 'products' ? 'photo_album' : 'photo_camera'}
-                  </span>
-                  <span className="text-label-md text-primary truncate">
-                    {journey === 'products' ? 'Media to Products' : 'Book Any Event'}
-                  </span>
+                <span className="material-symbols-outlined text-title-md text-on-accent-tint shrink-0" aria-hidden="true">
+                  home
                 </span>
-                <span className="text-label-sm text-gold-deep shrink-0">Switch</span>
+                <span className="text-label-md text-primary font-medium truncate">
+                  Home
+                </span>
               </button>
               <div className="grid grid-cols-2 gap-1.5">
                 <a
@@ -268,15 +265,12 @@ export default function DashboardLayout({
                       setDrawerOpen(false);
                       onChangeExperience();
                     }}
-                    className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded bg-accent-tint/50 border border-border-beige text-primary font-body text-label-md cursor-pointer mb-1"
+                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded bg-accent-tint/50 border border-border-beige text-primary font-body text-label-md cursor-pointer mb-1"
                   >
-                    <span className="flex items-center gap-2">
-                      <span className="material-symbols-outlined text-title-md text-on-accent-tint" aria-hidden="true">
-                        {journey === 'products' ? 'photo_album' : 'photo_camera'}
-                      </span>
-                      <span>{journey === 'products' ? 'Media to Products' : 'Book Any Event'}</span>
+                    <span className="material-symbols-outlined text-title-md text-on-accent-tint" aria-hidden="true">
+                      home
                     </span>
-                    <span className="text-label-sm text-gold-deep">Switch</span>
+                    <span className="font-medium">Home</span>
                   </button>
                   <div className="grid grid-cols-2 gap-1.5 mb-2">
                     <a

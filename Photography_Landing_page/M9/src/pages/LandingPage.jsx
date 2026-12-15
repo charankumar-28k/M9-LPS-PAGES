@@ -10,25 +10,29 @@ const pub = (path) => `${import.meta.env.BASE_URL}${path.replace(/^\//, '')}`;
 
 const SLIDES = [
   {
-    src: pub('/hero-1.jpg'),
+    src: pub('/event%20lamding%20page/wedding.jpg'),
+    pos: '66% 24%',
     kick: 'Ceremonies',
     title: 'Traditional Weddings',
     desc: 'Silks, jewellery, rituals and every family group, photographed with time and care.',
   },
   {
-    src: pub('/hero-2.jpg'),
+    src: pub('/event%20lamding%20page/camera.jpg'),
+    pos: '54% 24%',
     kick: 'Cinematic coverage',
     title: 'Wedding Films',
     desc: 'Gimbal-smooth film of the ceremony, the reception and the quiet moments between.',
   },
   {
-    src: pub('/hero-3.jpg'),
+    src: pub('/event%20lamding%20page/maternity.jpg'),
+    pos: '63% 22%',
     kick: 'Maternity',
     title: 'Maternity Stories',
     desc: 'Relaxed outdoor sessions in soft light, for the months before your family grows.',
   },
   {
-    src: pub('/hero-4.jpg'),
+    src: pub('/event%20lamding%20page/album.jpg'),
+    pos: '60% 52%',
     kick: 'Keepsakes',
     title: 'Printed Albums',
     desc: 'Your favourite frames, chosen with you and printed to keep for the next generation.',
@@ -52,6 +56,14 @@ export default function LandingPage() {
   const eventsRef = useRef(null);
 
   const [showCart, setShowCart] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setIsScrolled(window.scrollY > 40);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   // Scroll to #events if navigated back from booking steps (e.g. /#events)
   useEffect(() => {
@@ -105,6 +117,7 @@ export default function LandingPage() {
       b.dataset.i = String(i);
       b.setAttribute('aria-label', `Show ${SLIDES[i].title}`);
       b.style.backgroundImage = url(i);
+      b.style.backgroundPosition = SLIDES[i].pos || 'center 30%';
       b.innerHTML = `<span><small>${SLIDES[i].kick}</small><b>${SLIDES[i].title}</b></span>`;
       b.onclick = () => go(i);
       return b;
@@ -171,6 +184,7 @@ export default function LandingPage() {
       const ov = document.createElement('div');
       ov.className = 'm9-ov';
       ov.style.backgroundImage = url(t);
+      ov.style.backgroundPosition = SLIDES[t].pos || 'center 30%';
       const L = fr.left - hr.left;
       const T = fr.top - hr.top;
       Object.assign(ov.style, {
@@ -216,6 +230,7 @@ export default function LandingPage() {
         if (destroyed) return;
         order = no;
         bg.style.backgroundImage = url(t);
+        bg.style.backgroundPosition = SLIDES[t].pos || 'center 30%';
         ov.remove();
         outs.forEach((o) => o.cancel());
         paint();
@@ -232,6 +247,7 @@ export default function LandingPage() {
 
     cards.innerHTML = '';
     bg.style.backgroundImage = url(0);
+    bg.style.backgroundPosition = SLIDES[0].pos || 'center 30%';
     order.slice(1).forEach((i) => cards.append(mk(i)));
     paint();
     textIn();
@@ -252,13 +268,33 @@ export default function LandingPage() {
 
   return (
     <div id="top" style={{ background: '#FFFFFF', minHeight: '100vh' }}>
-      <header className="m9-landing-header">
+      <header className={`m9-landing-header${isScrolled ? ' is-scrolled' : ''}`}>
         <a className="m9-logo" href="#top" aria-label="Memories 9">
           <img src={pub('/memories-9-logo.png')} alt="Memories 9" className="m9-logo-img" />
         </a>
         <nav aria-label="Main" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <a href="#events" onClick={scrollToEvents}>Book a date</a>
-          <a href={getUserDashboardUrl('overview')}>User Dashboard</a>
+          <a
+            href={getUserDashboardUrl('overview')}
+            className="m9-profile-btn"
+            aria-label="User Dashboard"
+            title="User Dashboard"
+          >
+            <svg
+              width="19"
+              height="19"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+              <circle cx="12" cy="7" r="4" />
+            </svg>
+          </a>
         </nav>
       </header>
 

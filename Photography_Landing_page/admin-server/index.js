@@ -3,11 +3,12 @@ import { detectStorageMode, loadSyncState, saveSyncState, setMemoryState } from 
 import {
   applyAdminPatch,
   applyCustomerBookingToAdmin,
+  bridgeAdminToRm,
   createEmptySyncState,
 } from './syncEngine.js';
 
 const app = express();
-app.use(express.json({ limit: '4mb' }));
+app.use(express.json({ limit: '25mb' }));
 
 app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -103,14 +104,22 @@ app.post('/api/admin/bookings', async (req, res) => {
   };
 
   const { state: currentState } = await loadSyncState(createEmptySyncState);
-  const nextState = applyCustomerBookingToAdmin(currentState, normalizedBooking);
+  let nextState = applyCustomerBookingToAdmin(currentState, normalizedBooking);
+  const isProductOrder =
+    normalizedBooking.syncedFrom === 'products' ||
+    normalizedBooking.enquiryDetails?.source === 'Media to Products Store';
+  if (isProductOrder) {
+    nextState = bridgeAdminToRm(nextState);
+  }
   const saved = await saveSyncState(nextState);
+  const peer = isProductOrder ? await forwardToRmServer(nextState) : { forwarded: false };
 
   res.status(201).json({
     ok: saved.ok,
     service: 'admin_server',
     storageMode: saved.mode,
     assignedToRm: false,
+    forwardedToPm: Boolean(peer?.forwarded),
     order: normalizedBooking,
     revision: nextState.revision,
   });
@@ -125,7 +134,7 @@ app.post('/api/admin/internal/sync', async (req, res) => {
 
   const { state: current } = await loadSyncState(createEmptySyncState);
   if (Number(incoming.revision || 0) >= Number(current.revision || 0)) {
-    setMemoryState(incoming);
+    await saveSyncState(incoming);
   }
   res.json({ ok: true, service: 'admin_server', revision: incoming.revision });
 });

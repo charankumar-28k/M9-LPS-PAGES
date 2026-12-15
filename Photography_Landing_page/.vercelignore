@@ -1,0 +1,15 @@
+node_modules
+dist
+.vercel
+.env
+.env.*
+.m9-portal-sync-db.json
+admin
+rm
+admin-server
+rm-server
+M9/node_modules
+M9/dist
+products/node_modules
+products/dist
+products/MEMORIES_9

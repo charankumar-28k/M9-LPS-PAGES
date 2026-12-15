@@ -17,22 +17,43 @@ import TasksPage from './pages/TasksPage';
 import NotificationsPage from './pages/NotificationsPage';
 import ReportsPage from './pages/ReportsPage';
 import { ProfilePage, SettingsPage } from './pages/ProfileAndSettingsPage';
+import PmDashboardPage from './pages/PmDashboardPage';
+import PmOrdersPage from './pages/PmOrdersPage';
+import PmProductionPage from './pages/PmProductionPage';
+import PmDeliveriesPage from './pages/PmDeliveriesPage';
+import PmCatalogPage from './pages/PmCatalogPage';
+import PmAnalyticsPage from './pages/PmAnalyticsPage';
+import {
+  PmNotificationsPage,
+  PmProfilePage,
+  PmSettingsPage,
+} from './pages/PmProfilePages';
 
 function CrmDashboardRedirect() {
   const { user } = useAuth();
   return <Navigate to={getDashboardPathForRole(user?.role)} replace />;
 }
 
+function RoleAwareUtility({ rmComponent, pmComponent }) {
+  const { user } = useAuth();
+  return user?.role === 'PM' ? pmComponent : rmComponent;
+}
+
 export default function App() {
+  const routerBase =
+    typeof window !== 'undefined' && window.location.pathname.startsWith('/rm')
+      ? '/rm'
+      : '/';
+
   return (
     <AuthProvider>
       <AppProvider>
-        <BrowserRouter basename="/rm">
+        <BrowserRouter basename={routerBase}>
           <Routes>
-            {/* Public Login Route */}
+            {/* Public Single Sign-In Route (RM & PM) */}
             <Route path="/login" element={<Login />} />
 
-            {/* Role-Aware Dashboard Redirects */}
+            {/* Role-Aware Dashboard Redirect */}
             <Route
               path="/crm-dashboard"
               element={
@@ -41,6 +62,8 @@ export default function App() {
                 </ProtectedRoute>
               }
             />
+
+            {/* RM-Only Protected Routes (completely hidden/blocked for PM) */}
             <Route
               path="/admin-dashboard"
               element={
@@ -61,12 +84,10 @@ export default function App() {
                 </ProtectedRoute>
               }
             />
-
-            {/* Protected CRM Sub-Routes */}
             <Route
               path="/enquiries"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute allowedRoles={['RM', 'Admin']}>
                   <AppLayout>
                     <EnquiryManagementPage onlyMine />
                   </AppLayout>
@@ -76,7 +97,7 @@ export default function App() {
             <Route
               path="/my-enquiries"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute allowedRoles={['RM', 'Admin']}>
                   <AppLayout>
                     <EnquiryManagementPage onlyMine />
                   </AppLayout>
@@ -86,7 +107,7 @@ export default function App() {
             <Route
               path="/enquiries/:id"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute allowedRoles={['RM', 'Admin']}>
                   <AppLayout>
                     <EnquiryDetailsPage />
                   </AppLayout>
@@ -96,7 +117,7 @@ export default function App() {
             <Route
               path="/customers"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute allowedRoles={['RM', 'Admin']}>
                   <AppLayout>
                     <CustomersPage />
                   </AppLayout>
@@ -106,7 +127,7 @@ export default function App() {
             <Route
               path="/follow-ups"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute allowedRoles={['RM', 'Admin']}>
                   <AppLayout>
                     <FollowUpsPage />
                   </AppLayout>
@@ -116,7 +137,7 @@ export default function App() {
             <Route
               path="/quotations"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute allowedRoles={['RM', 'Admin']}>
                   <AppLayout>
                     <QuotationsPage />
                   </AppLayout>
@@ -126,7 +147,7 @@ export default function App() {
             <Route
               path="/bookings"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute allowedRoles={['RM', 'Admin']}>
                   <AppLayout>
                     <BookingsPage />
                   </AppLayout>
@@ -136,7 +157,7 @@ export default function App() {
             <Route
               path="/bookings/:bookingId/track"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute allowedRoles={['RM', 'Admin']}>
                   <AppLayout>
                     <BookingTrackPage />
                   </AppLayout>
@@ -146,7 +167,7 @@ export default function App() {
             <Route
               path="/booking-calendar"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute allowedRoles={['RM', 'Admin']}>
                   <AppLayout>
                     <BookingsPage />
                   </AppLayout>
@@ -156,7 +177,7 @@ export default function App() {
             <Route
               path="/communications"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute allowedRoles={['RM', 'Admin']}>
                   <AppLayout>
                     <CommunicationsPage />
                   </AppLayout>
@@ -166,7 +187,7 @@ export default function App() {
             <Route
               path="/tasks"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute allowedRoles={['RM', 'Admin']}>
                   <AppLayout>
                     <TasksPage />
                   </AppLayout>
@@ -174,21 +195,88 @@ export default function App() {
               }
             />
             <Route
-              path="/notifications"
+              path="/reports"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute allowedRoles={['RM', 'Admin']}>
                   <AppLayout>
-                    <NotificationsPage />
+                    <ReportsPage />
+                  </AppLayout>
+                </ProtectedRoute>
+              }
+            />
+
+            {/* PM-Only Protected Routes (completely hidden/blocked for RM) */}
+            <Route
+              path="/pm-dashboard"
+              element={
+                <ProtectedRoute allowedRoles={['PM']}>
+                  <AppLayout>
+                    <PmDashboardPage />
                   </AppLayout>
                 </ProtectedRoute>
               }
             />
             <Route
-              path="/reports"
+              path="/pm-orders"
+              element={
+                <ProtectedRoute allowedRoles={['PM']}>
+                  <AppLayout>
+                    <PmOrdersPage />
+                  </AppLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/pm-production"
+              element={
+                <ProtectedRoute allowedRoles={['PM']}>
+                  <AppLayout>
+                    <PmProductionPage />
+                  </AppLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/pm-deliveries"
+              element={
+                <ProtectedRoute allowedRoles={['PM']}>
+                  <AppLayout>
+                    <PmDeliveriesPage />
+                  </AppLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/pm-catalog"
+              element={
+                <ProtectedRoute allowedRoles={['PM']}>
+                  <AppLayout>
+                    <PmCatalogPage />
+                  </AppLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/pm-analytics"
+              element={
+                <ProtectedRoute allowedRoles={['PM']}>
+                  <AppLayout>
+                    <PmAnalyticsPage />
+                  </AppLayout>
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Shared Utility Routes with Role-Isolated Views */}
+            <Route
+              path="/notifications"
               element={
                 <ProtectedRoute>
                   <AppLayout>
-                    <ReportsPage />
+                    <RoleAwareUtility
+                      rmComponent={<NotificationsPage />}
+                      pmComponent={<PmNotificationsPage />}
+                    />
                   </AppLayout>
                 </ProtectedRoute>
               }
@@ -198,7 +286,10 @@ export default function App() {
               element={
                 <ProtectedRoute>
                   <AppLayout>
-                    <ProfilePage />
+                    <RoleAwareUtility
+                      rmComponent={<ProfilePage />}
+                      pmComponent={<PmProfilePage />}
+                    />
                   </AppLayout>
                 </ProtectedRoute>
               }
@@ -208,7 +299,10 @@ export default function App() {
               element={
                 <ProtectedRoute>
                   <AppLayout>
-                    <SettingsPage />
+                    <RoleAwareUtility
+                      rmComponent={<SettingsPage />}
+                      pmComponent={<PmSettingsPage />}
+                    />
                   </AppLayout>
                 </ProtectedRoute>
               }

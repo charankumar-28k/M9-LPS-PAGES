@@ -1,11 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { DEFAULT_PRODUCT_MANAGERS } from '../data/pmData';
 
 const SESSION_STORAGE_KEY = 'memories9_auth_session';
-const REMEMBERED_USER_KEY = 'memories9_remembered_user';
+const REMEMBERED_USER_KEY_RM = 'memories9_remembered_user_rm';
+const REMEMBERED_USER_KEY_PM = 'memories9_remembered_user_pm';
 const PASSWORD_OVERRIDES_KEY = 'memories9_password_overrides';
 
-// Demo credentials for local demonstration only.
-// In production, authenticate against a secure backend with HttpOnly, Secure, SameSite cookies.
+// Demo RM/Admin credentials for local demonstration; PM credentials come strictly from Admin's Product Managers list.
 const DEMO_USERS = [
   {
     email: 'admin@memories9.com',
@@ -22,6 +23,50 @@ const DEMO_USERS = [
     title: 'Senior RM',
   },
 ];
+
+function getCombinedAccounts() {
+  let syncedRms = [];
+  try {
+    const rawRms = localStorage.getItem('m9_relationship_managers');
+    const parsedRms = rawRms ? JSON.parse(rawRms) : [];
+    if (Array.isArray(parsedRms)) syncedRms = parsedRms;
+  } catch {
+    syncedRms = [];
+  }
+
+  let syncedPms = DEFAULT_PRODUCT_MANAGERS;
+  try {
+    const rawPms = localStorage.getItem('m9_product_managers');
+    if (rawPms) {
+      const parsedPms = JSON.parse(rawPms);
+      if (Array.isArray(parsedPms)) {
+        syncedPms = parsedPms;
+      }
+    }
+  } catch {
+    syncedPms = DEFAULT_PRODUCT_MANAGERS;
+  }
+
+  return [
+    ...DEMO_USERS,
+    ...syncedRms.map((rm) => ({
+      email: (rm.email || rm.userId || '').toLowerCase(),
+      userId: (rm.userId || '').toLowerCase(),
+      password: rm.password,
+      role: 'RM',
+      name: rm.name,
+      title: rm.role || 'Relationship Manager',
+    })),
+    ...syncedPms.map((pm) => ({
+      email: (pm.email || pm.userId || '').toLowerCase(),
+      userId: (pm.userId || '').toLowerCase(),
+      password: pm.password,
+      role: 'PM',
+      name: pm.name,
+      title: pm.role || 'Product Manager',
+    })),
+  ];
+}
 
 const AuthContext = createContext(null);
 
@@ -40,6 +85,7 @@ function readStoredSession() {
 }
 
 export function getDashboardPathForRole(role) {
+  if (role === 'PM') return '/pm-dashboard';
   return role === 'Admin' ? '/admin-dashboard' : '/rm-dashboard';
 }
 
@@ -58,7 +104,7 @@ export function AuthProvider({ children }) {
     }
   }, [user]);
 
-  const login = useCallback((identifier, password, rememberDevice) => {
+  const login = useCallback((identifier, password, rememberDevice, expectedPortal = 'RM') => {
     const normalized = identifier.trim().toLowerCase();
     let overrides = {};
     try {
@@ -66,26 +112,8 @@ export function AuthProvider({ children }) {
     } catch {
       overrides = {};
     }
-    let syncedRms = [];
-    try {
-      const rawRms = localStorage.getItem('m9_relationship_managers');
-      const parsedRms = rawRms ? JSON.parse(rawRms) : [];
-      if (Array.isArray(parsedRms)) syncedRms = parsedRms;
-    } catch {
-      syncedRms = [];
-    }
 
-    const combinedUsers = [
-      ...DEMO_USERS,
-      ...syncedRms.map((rm) => ({
-        email: (rm.email || rm.userId || '').toLowerCase(),
-        userId: (rm.userId || '').toLowerCase(),
-        password: rm.password,
-        role: 'RM',
-        name: rm.name,
-        title: rm.role || 'Relationship Manager',
-      })),
-    ];
+    const combinedUsers = getCombinedAccounts();
 
     const matched = combinedUsers.find((account) => {
       const effectivePwd = overrides[account.email?.toLowerCase()] || account.password;
@@ -95,25 +123,32 @@ export function AuthProvider({ children }) {
       return matchesIdentity && effectivePwd === password;
     });
 
-    if (!matched) {
+    const portalMatches =
+      matched &&
+      ((expectedPortal === 'RM' && matched.role !== 'PM') ||
+        (expectedPortal === 'PM' && matched.role === 'PM'));
+
+    if (!portalMatches) {
       return {
         success: false,
-        error: 'Invalid email or password. Please check your credentials and try again.',
+        error: 'Invalid credentials.',
       };
     }
 
     const sessionUser = {
       email: matched.email,
+      userId: matched.userId,
       role: matched.role,
       name: matched.name,
       title: matched.title,
     };
 
+    const rememberKey = expectedPortal === 'PM' ? REMEMBERED_USER_KEY_PM : REMEMBERED_USER_KEY_RM;
     try {
       if (rememberDevice) {
-        localStorage.setItem(REMEMBERED_USER_KEY, matched.email);
+        localStorage.setItem(rememberKey, identifier.trim());
       } else {
-        localStorage.removeItem(REMEMBERED_USER_KEY);
+        localStorage.removeItem(rememberKey);
       }
     } catch {
       // Ignore storage errors
@@ -132,9 +167,10 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
-  const getRememberedUser = useCallback(() => {
+  const getRememberedUser = useCallback((portal = 'RM') => {
     try {
-      return localStorage.getItem(REMEMBERED_USER_KEY) || '';
+      const key = portal === 'PM' ? REMEMBERED_USER_KEY_PM : REMEMBERED_USER_KEY_RM;
+      return localStorage.getItem(key) || '';
     } catch {
       return '';
     }
@@ -151,7 +187,7 @@ export function AuthProvider({ children }) {
       } catch {
         overrides = {};
       }
-      const account = DEMO_USERS.find(
+      const account = getCombinedAccounts().find(
         (u) => u.email.toLowerCase() === user.email.toLowerCase()
       );
       const effectiveCurrent =
