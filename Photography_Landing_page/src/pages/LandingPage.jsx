@@ -47,8 +47,8 @@ const HERO_SLIDES = [
 
 const HERO_IMAGES = [
   {
-    src: './images/hero/hero-5.jpg',
-    alt: 'Diamond collage of Memories 9 wedding, live concert, graduation, photography, and birthday celebrations',
+    src: './images/hero/hero-ballroom-v2.jpg',
+    alt: 'Grand chandelier ballroom backdrop featuring Memories 9 wedding, birthday, graduation, maternity, family, corporate, and festival photo cards',
   },
   {
     src: './images/hero/hero-1.jpg',
@@ -125,7 +125,7 @@ export default function LandingPage({ onNavigateLogin }) {
       setCurrentIndex((prev) => (prev + 1) % HERO_IMAGES.length);
     }, 6000);
     return () => clearInterval(timer);
-  }, []);
+  }, [currentIndex]);
 
   useEffect(() => {
     if (testimonialPaused) return;
@@ -306,6 +306,36 @@ export default function LandingPage({ onNavigateLogin }) {
                   Photography &amp; Print Craft
                 </p>
               </div>
+            </div>
+
+            {/* Interactive Hero Carousel Dots */}
+            <div
+              role="tablist"
+              aria-label="Hero showcase slides"
+              className="mt-4 sm:mt-5 flex items-center justify-center gap-2"
+            >
+              {HERO_IMAGES.map((img, idx) => {
+                const isActive = idx === currentIndex;
+                return (
+                  <button
+                    key={img.src}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    aria-label={`Show slide ${idx + 1}: ${HERO_SLIDES[idx].headlineLines.join(' ')}`}
+                    onClick={() => setCurrentIndex(idx)}
+                    className="p-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-antique-ochre-gold rounded-full"
+                  >
+                    <span
+                      className={`block h-2 rounded-full transition-all duration-300 ${
+                        isActive
+                          ? 'w-7 bg-antique-ochre-gold'
+                          : 'w-2 bg-pure-white/45 hover:bg-pure-white/80'
+                      }`}
+                    />
+                  </button>
+                );
+              })}
             </div>
           </div>
         </section>

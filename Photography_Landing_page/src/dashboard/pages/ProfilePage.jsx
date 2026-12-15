@@ -126,9 +126,9 @@ export default function ProfilePage({ onNavigate }) {
             className="border-2 border-accent/30 shadow-xs"
           />
           <div className="w-full">
-            <h2 className="font-headline text-headline-md text-heading truncate">{fullName}</h2>
-            <p className="text-body-sm text-secondary-text truncate mt-0.5">{profile.email}</p>
-            <div className="mt-3 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent-tint text-on-accent-tint text-label-sm border border-accent/20">
+            <h2 className="font-headline text-[22px] leading-7 font-semibold text-heading truncate">{fullName}</h2>
+            <p className="text-[13px] leading-5 font-normal text-secondary-text truncate mt-0.5">{profile.email}</p>
+            <div className="mt-3 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent-tint text-on-accent-tint text-[12px] font-medium border border-accent/25">
               <span className="tabular-nums font-medium">ID: {profile.customerId}</span>
               <button
                 type="button"
@@ -140,26 +140,26 @@ export default function ProfilePage({ onNavigate }) {
                 <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
                   {copiedId ? 'check' : 'content_copy'}
                 </span>
-                {copiedId && <span className="text-[11px] font-semibold">Copied</span>}
+                {copiedId && <span className="text-[11px] font-medium">Copied</span>}
               </button>
             </div>
           </div>
 
           <div className="w-full pt-4 border-t border-border-beige flex flex-col gap-2.5 text-left">
-            <div className="flex items-center justify-between text-body-sm">
-              <span className="text-secondary-text">Member Since</span>
+            <div className="flex items-center justify-between text-[13px] leading-5">
+              <span className="font-normal text-secondary-text">Member Since</span>
               <span className="text-heading font-medium">{profile.memberSince}</span>
             </div>
-            <div className="flex items-center justify-between text-body-sm">
-              <span className="text-secondary-text">Relationship Manager</span>
+            <div className="flex items-center justify-between text-[13px] leading-5">
+              <span className="font-normal text-secondary-text">Relationship Manager</span>
               <span className="text-heading font-medium">{profile.relationshipManager}</span>
             </div>
-            <div className="flex items-center justify-between text-body-sm">
-              <span className="text-secondary-text">Saved Addresses</span>
+            <div className="flex items-center justify-between text-[13px] leading-5">
+              <span className="font-normal text-secondary-text">Saved Addresses</span>
               <button
                 type="button"
                 onClick={() => onNavigate('addresses')}
-                className="text-primary hover:text-gold-deep underline cursor-pointer transition-colors duration-150"
+                className="font-medium text-primary hover:text-gold-deep underline cursor-pointer transition-colors duration-150"
               >
                 Manage Addresses
               </button>
@@ -174,19 +174,34 @@ export default function ProfilePage({ onNavigate }) {
               <span className="material-symbols-outlined text-title-lg text-gold-deep" aria-hidden="true">
                 stars
               </span>
-              <h3 className="font-headline text-title-md text-heading">Gold Atelier Loyalty</h3>
+              <h3 className="font-headline text-[16px] leading-6 font-semibold text-heading">Gold Atelier Loyalty</h3>
             </div>
             <button
               type="button"
               onClick={() => onNavigate('loyalty')}
-              className="text-label-sm text-gold-deep hover:underline cursor-pointer"
+              className="text-[12px] font-medium text-gold-deep hover:underline cursor-pointer"
             >
               View Perks
             </button>
           </div>
-          <p className="text-body-sm text-secondary-text">
+          <p className="text-[13px] leading-5 font-normal text-secondary-text">
             Earn 1% of eligible order value on keepsakes and photography packages.
           </p>
+          <div className="pt-3 border-t border-border-beige flex items-center justify-between gap-3">
+            <div>
+              <p className="text-[12px] font-medium text-secondary-text">Available Balance</p>
+              <p className="font-headline text-[24px] leading-tight font-semibold text-heading tabular-nums mt-0.5">
+                245 pts
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('loyalty')}
+              className="inline-flex items-center justify-center min-h-[36px] px-3.5 py-1.5 rounded-lg bg-accent text-on-accent text-[12px] font-medium hover:bg-gold-hover hover:text-pure-white transition-colors cursor-pointer shrink-0"
+            >
+              Redeem
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -194,8 +209,8 @@ export default function ProfilePage({ onNavigate }) {
       <div className="lg:col-span-8 flex flex-col gap-6">
         <section className="bg-surface border border-border-beige rounded-xl p-6 shadow-xs flex flex-col gap-5">
           <div>
-            <h2 className="font-headline text-headline-sm text-heading">Personal Information</h2>
-            <p className="text-body-sm text-secondary-text mt-0.5">
+            <h2 className="font-headline text-[20px] leading-7 font-semibold text-heading">Personal Information</h2>
+            <p className="text-[13px] leading-5 font-normal text-secondary-text mt-0.5">
               Keep your contact details up to date for booking coordination and order deliveries.
             </p>
           </div>
@@ -213,7 +228,7 @@ export default function ProfilePage({ onNavigate }) {
 
           <form onSubmit={handleSave} noValidate className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="prof-name" className="text-label-md text-heading">Full Name</label>
+              <label htmlFor="prof-name" className="text-[13px] font-medium text-heading">Full Name</label>
               <input
                 id="prof-name"
                 type="text"
@@ -233,7 +248,7 @@ export default function ProfilePage({ onNavigate }) {
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="prof-email" className="text-label-md text-heading">Email Address</label>
+              <label htmlFor="prof-email" className="text-[13px] font-medium text-heading">Email Address</label>
               <input
                 id="prof-email"
                 type="email"
@@ -244,7 +259,7 @@ export default function ProfilePage({ onNavigate }) {
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="prof-phone" className="text-label-md text-heading">Phone Number</label>
+              <label htmlFor="prof-phone" className="text-[13px] font-medium text-heading">Phone Number</label>
               <input
                 id="prof-phone"
                 type="tel"
@@ -264,7 +279,7 @@ export default function ProfilePage({ onNavigate }) {
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="prof-city" className="text-label-md text-heading">City</label>
+              <label htmlFor="prof-city" className="text-[13px] font-medium text-heading">City</label>
               <input
                 id="prof-city"
                 type="text"
@@ -289,7 +304,7 @@ export default function ProfilePage({ onNavigate }) {
                   type="button"
                   onClick={handleCancel}
                   disabled={saving}
-                  className="min-h-[44px] px-5 py-2.5 rounded-lg border border-border-beige bg-surface text-primary text-label-lg hover:bg-sidebar-bg transition-colors duration-200 cursor-pointer disabled:opacity-60"
+                  className="min-h-[44px] px-5 py-2.5 rounded-lg border border-border-beige bg-surface text-primary text-[14px] font-medium hover:bg-sidebar-bg transition-colors duration-200 cursor-pointer disabled:opacity-60"
                 >
                   Cancel
                 </button>
@@ -297,7 +312,7 @@ export default function ProfilePage({ onNavigate }) {
               <button
                 type="submit"
                 disabled={saving}
-                className="min-h-[44px] px-6 py-2.5 rounded-lg bg-primary text-on-primary text-label-lg hover:bg-heading transition-colors duration-200 cursor-pointer disabled:opacity-60 inline-flex items-center gap-2"
+                className="min-h-[44px] px-6 py-2.5 rounded-lg bg-primary text-on-primary text-[14px] font-medium hover:bg-heading transition-colors duration-200 cursor-pointer disabled:opacity-60 inline-flex items-center gap-2"
               >
                 {saving && (
                   <span className="w-4 h-4 rounded-full border-2 border-on-primary/30 border-t-on-primary animate-spin" aria-hidden="true" />
@@ -312,15 +327,15 @@ export default function ProfilePage({ onNavigate }) {
         <section className="bg-surface border border-border-beige rounded-xl p-6 shadow-xs flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="font-headline text-headline-sm text-heading">Recent Activity</h2>
-              <p className="text-body-sm text-secondary-text mt-0.5">
+              <h2 className="font-headline text-[20px] leading-7 font-semibold text-heading">Recent Activity</h2>
+              <p className="text-[13px] leading-5 font-normal text-secondary-text mt-0.5">
                 Your latest bookings, product orders, and enquiries.
               </p>
             </div>
           </div>
 
           {recentActivity.length === 0 ? (
-            <p className="text-body-sm text-secondary-text py-4 text-center border border-dashed border-border-beige rounded-lg">
+            <p className="text-[13px] leading-5 font-normal text-secondary-text py-4 text-center border border-dashed border-border-beige rounded-lg">
               No recent bookings or orders yet. Your activity will appear here as you explore Memories 9.
             </p>
           ) : (
@@ -339,11 +354,11 @@ export default function ProfilePage({ onNavigate }) {
                       </span>
                     </span>
                     <div className="min-w-0">
-                      <p className="text-body-md text-heading font-medium truncate">{item.title}</p>
-                      <p className="text-label-sm text-secondary-text truncate">{item.meta}</p>
+                      <p className="text-[14px] leading-5 text-heading font-medium truncate">{item.title}</p>
+                      <p className="text-[12px] leading-4 font-normal text-secondary-text truncate">{item.meta}</p>
                     </div>
                   </div>
-                  <span className="text-label-sm text-secondary-text shrink-0">{item.time}</span>
+                  <span className="text-[12px] font-medium text-secondary-text shrink-0">{item.time}</span>
                 </button>
               ))}
             </div>

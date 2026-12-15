@@ -1,8 +1,12 @@
 import React from 'react';
 import { USER_AVATAR } from '../DashboardLayout';
+import CustomerAvatar from '../components/CustomerAvatar';
+import { useSharedCustomerProfile } from '../../shared/customerProfileStore';
 import { useSyncedDashboardData } from '../syncedStore';
 
 export default function OverviewPage({ onNavigate }) {
+  const { profile } = useSharedCustomerProfile();
+  const firstName = (profile?.fullName || 'Ananya').trim().split(/\s+/)[0];
   const { enquiries: syncedEnquiries, orders: syncedOrders, wishlist, cartCount } =
     useSyncedDashboardData();
   const totalEnquiries = 2 + syncedEnquiries.length;
@@ -13,31 +17,35 @@ export default function OverviewPage({ onNavigate }) {
       {/* Welcome Banner */}
       <section
         style={{ '--dash-i': 0 }}
-        className="dash-stagger bg-surface border border-border-beige rounded-md p-5 sm:p-gutter-lg flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-gutter-lg"
+        className="dash-stagger bg-surface border border-border-beige rounded-xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-5 shadow-xs"
       >
-        <div className="flex items-center gap-4 sm:gap-gutter-md">
-          <img
+        <div className="flex items-center gap-4 sm:gap-5 min-w-0">
+          <CustomerAvatar
             src={USER_AVATAR}
-            alt="Ananya Sharma"
-            className="w-14 h-14 sm:w-16 sm:h-16 rounded-full object-cover border border-border-beige shrink-0"
+            name={profile.fullName}
+            sizeClass="w-14 h-14 sm:w-16 sm:h-16"
+            textSizeClass="text-[20px]"
+            className="border-2 border-accent/30 shadow-xs"
           />
-          <div className="flex flex-col gap-1">
-            <h2 className="font-headline text-headline-md text-heading">Good morning, Ananya</h2>
-            <p className="text-body-sm sm:text-body-md text-secondary-text text-pretty">
+          <div className="flex flex-col gap-1 min-w-0">
+            <h2 className="font-headline text-[22px] sm:text-[24px] leading-tight font-semibold text-heading tracking-[-0.2px]">
+              Good morning, {firstName}
+            </h2>
+            <p className="text-[14px] leading-relaxed font-normal text-secondary-text text-pretty max-w-2xl">
               Your Udaipur wedding photography is in editing, and your Heirloom Linen Album is being prepared by our studio team.
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-gutter-sm shrink-0">
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
           <a
             href="/m9/"
-            className="px-4 py-2.5 rounded bg-surface text-primary border border-border-beige text-label-md hover:bg-sidebar-bg active:scale-[0.98] transition-all duration-state-change cursor-pointer"
+            className="inline-flex items-center justify-center min-h-[40px] px-4 py-2 rounded-lg bg-surface text-primary border border-border-beige text-[13px] font-medium hover:bg-accent-tint/25 hover:border-accent/50 active:scale-[0.98] transition-all duration-state-change cursor-pointer"
           >
             Book Any Event
           </a>
           <a
             href="/products/"
-            className="px-4 py-2.5 rounded bg-accent text-on-accent border border-accent text-label-md hover:bg-warning-tint active:scale-[0.98] transition-all duration-state-change cursor-pointer"
+            className="inline-flex items-center justify-center min-h-[40px] px-4 py-2 rounded-lg bg-accent text-on-accent border border-accent text-[13px] font-medium hover:bg-gold-hover hover:text-pure-white active:scale-[0.98] transition-all duration-state-change cursor-pointer"
           >
             Order Products
           </a>
@@ -45,20 +53,20 @@ export default function OverviewPage({ onNavigate }) {
       </section>
 
       {/* Account Overview Metrics (4 columns) */}
-      <section aria-label="Account overview statistics" className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-gutter-lg items-stretch">
+      <section aria-label="Account overview statistics" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 items-stretch">
         <article
           style={{ '--dash-i': 1 }}
-          className="group dash-stagger dash-card-interactive bg-surface border border-border-beige rounded-md p-4 sm:p-gutter-lg flex flex-col justify-between gap-gutter-sm"
+          className="group dash-stagger dash-card-interactive bg-surface border border-border-beige rounded-xl p-5 flex flex-col justify-between gap-4 shadow-xs"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-label-md text-secondary-text">Event Enquiries</span>
-            <span className="w-9 h-9 rounded bg-sidebar-bg border border-border-beige flex items-center justify-center text-primary shrink-0 transition-transform duration-200 group-hover:scale-110">
+            <span className="text-[13px] font-medium text-secondary-text">Event Enquiries</span>
+            <span className="w-9 h-9 rounded-lg bg-accent-tint/35 border border-border-beige flex items-center justify-center text-primary shrink-0 transition-transform duration-200 group-hover:scale-105">
               <span className="material-symbols-outlined text-title-md" aria-hidden="true">mail</span>
             </span>
           </div>
-          <div>
-            <p className="font-headline text-display-lg-mobile sm:text-display-lg text-heading tabular-nums">{totalEnquiries}</p>
-            <p className="text-body-sm text-secondary-text">
+          <div className="space-y-1">
+            <p className="font-headline text-[30px] sm:text-[34px] leading-tight font-semibold text-heading tabular-nums">{totalEnquiries}</p>
+            <p className="text-[13px] font-normal text-secondary-text">
               {syncedEnquiries.length > 0 ? `${syncedEnquiries.length} synced from Events` : '1 quotation shared'}
             </p>
           </div>
@@ -66,33 +74,33 @@ export default function OverviewPage({ onNavigate }) {
 
         <article
           style={{ '--dash-i': 2 }}
-          className="group dash-stagger dash-card-interactive bg-surface border border-border-beige rounded-md p-4 sm:p-gutter-lg flex flex-col justify-between gap-gutter-sm"
+          className="group dash-stagger dash-card-interactive bg-surface border border-border-beige rounded-xl p-5 flex flex-col justify-between gap-4 shadow-xs"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-label-md text-secondary-text">Confirmed Bookings</span>
-            <span className="w-9 h-9 rounded bg-sidebar-bg border border-border-beige flex items-center justify-center text-primary shrink-0 transition-transform duration-200 group-hover:scale-110">
+            <span className="text-[13px] font-medium text-secondary-text">Confirmed Bookings</span>
+            <span className="w-9 h-9 rounded-lg bg-accent-tint/35 border border-border-beige flex items-center justify-center text-primary shrink-0 transition-transform duration-200 group-hover:scale-105">
               <span className="material-symbols-outlined text-title-md" aria-hidden="true">event_available</span>
             </span>
           </div>
-          <div>
-            <p className="font-headline text-display-lg-mobile sm:text-display-lg text-heading tabular-nums">2</p>
-            <p className="text-body-sm text-secondary-text">1 in editing, 1 delivered</p>
+          <div className="space-y-1">
+            <p className="font-headline text-[30px] sm:text-[34px] leading-tight font-semibold text-heading tabular-nums">2</p>
+            <p className="text-[13px] font-normal text-secondary-text">1 in editing, 1 delivered</p>
           </div>
         </article>
 
         <article
           style={{ '--dash-i': 3 }}
-          className="group dash-stagger dash-card-interactive bg-surface border border-border-beige rounded-md p-4 sm:p-gutter-lg flex flex-col justify-between gap-gutter-sm"
+          className="group dash-stagger dash-card-interactive bg-surface border border-border-beige rounded-xl p-5 flex flex-col justify-between gap-4 shadow-xs"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-label-md text-secondary-text">Photo-Product Orders</span>
-            <span className="w-9 h-9 rounded bg-sidebar-bg border border-border-beige flex items-center justify-center text-primary shrink-0 transition-transform duration-200 group-hover:scale-110">
+            <span className="text-[13px] font-medium text-secondary-text">Photo-Product Orders</span>
+            <span className="w-9 h-9 rounded-lg bg-accent-tint/35 border border-border-beige flex items-center justify-center text-primary shrink-0 transition-transform duration-200 group-hover:scale-105">
               <span className="material-symbols-outlined text-title-md" aria-hidden="true">inventory_2</span>
             </span>
           </div>
-          <div>
-            <p className="font-headline text-display-lg-mobile sm:text-display-lg text-heading tabular-nums">{totalOrders}</p>
-            <p className="text-body-sm text-secondary-text">
+          <div className="space-y-1">
+            <p className="font-headline text-[30px] sm:text-[34px] leading-tight font-semibold text-heading tabular-nums">{totalOrders}</p>
+            <p className="text-[13px] font-normal text-secondary-text">
               {activeOrders} active, 1 delivered{cartCount > 0 ? ` · ${cartCount} in cart` : ''}
             </p>
           </div>
@@ -100,17 +108,17 @@ export default function OverviewPage({ onNavigate }) {
 
         <article
           style={{ '--dash-i': 4 }}
-          className="group dash-stagger dash-card-interactive bg-surface border border-border-beige rounded-md p-4 sm:p-gutter-lg flex flex-col justify-between gap-gutter-sm"
+          className="group dash-stagger dash-card-interactive bg-surface border border-border-beige rounded-xl p-5 flex flex-col justify-between gap-4 shadow-xs"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-label-md text-secondary-text">Available Loyalty</span>
-            <span className="w-9 h-9 rounded bg-accent-tint border border-border-beige flex items-center justify-center text-on-accent-tint shrink-0 transition-transform duration-200 group-hover:scale-110">
+            <span className="text-[13px] font-medium text-secondary-text">Available Loyalty</span>
+            <span className="w-9 h-9 rounded-lg bg-accent-tint border border-accent/25 flex items-center justify-center text-on-accent-tint shrink-0 transition-transform duration-200 group-hover:scale-105">
               <span className="material-symbols-outlined text-title-md" aria-hidden="true">stars</span>
             </span>
           </div>
-          <div>
-            <p className="font-headline text-display-lg-mobile sm:text-display-lg text-heading tabular-nums">245</p>
-            <p className="text-body-sm text-secondary-text">
+          <div className="space-y-1">
+            <p className="font-headline text-[30px] sm:text-[34px] leading-tight font-semibold text-heading tabular-nums">245</p>
+            <p className="text-[13px] font-normal text-secondary-text">
               Points · {wishlist.length} wishlist saved
             </p>
           </div>
@@ -118,63 +126,65 @@ export default function OverviewPage({ onNavigate }) {
       </section>
 
       {/* Main Two-Column Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
         {/* Left 8 Columns */}
-        <div className="lg:col-span-8 flex flex-col gap-gutter-lg">
+        <div className="lg:col-span-8 flex flex-col gap-5 sm:gap-6">
           {/* Confirmed Bookings */}
-          <section className="bg-surface border border-border-beige rounded-md p-5 sm:p-gutter-lg flex flex-col gap-gutter-md">
-            <div className="flex items-center justify-between gap-2">
+          <section className="bg-surface border border-border-beige rounded-xl p-5 sm:p-6 flex flex-col gap-4 shadow-xs">
+            <div className="flex items-start sm:items-center justify-between gap-3">
               <div>
-                <h2 className="font-headline text-headline-sm text-heading">Confirmed Event Bookings</h2>
-                <p className="text-body-sm text-secondary-text">
+                <h2 className="font-headline text-[19px] sm:text-[20px] leading-7 font-semibold text-heading">Confirmed Event Bookings</h2>
+                <p className="text-[13px] leading-5 font-normal text-secondary-text mt-0.5">
                   Only bookings confirmed by your Relationship Manager appear here.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => onNavigate('bookings')}
-                className="text-label-md text-primary hover:text-accent transition-colors shrink-0 cursor-pointer"
+                className="text-[13px] font-medium text-gold-deep hover:text-primary transition-colors shrink-0 cursor-pointer"
               >
                 View All
               </button>
             </div>
 
-            <div className="flex flex-col gap-gutter-sm">
-              <article className="dash-card-interactive border border-border-beige rounded p-gutter-md flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
-                <div className="flex flex-col gap-1">
-                  <div className="flex items-center gap-2">
-                    <span className="text-label-sm text-secondary-text tabular-nums">BK-2026-0189</span>
-                    <span className="px-2.5 py-0.5 rounded-full bg-accent-tint text-on-accent-tint text-label-sm">
+            <div className="flex flex-col gap-3">
+              <article className="dash-card-interactive border border-border-beige rounded-lg p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-surface hover:border-accent/45">
+                <div className="flex flex-col gap-1.5 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[12px] font-medium text-secondary-text tabular-nums tracking-wide">BK-2026-0189</span>
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-accent-tint text-on-accent-tint border border-accent/25 text-[11px] font-medium">
+                      <span className="w-1.5 h-1.5 rounded-full bg-accent" aria-hidden="true" />
                       Editing in Progress
                     </span>
                   </div>
-                  <h3 className="text-title-md text-heading">Wedding &amp; Sangeet Coverage</h3>
-                  <p className="text-body-sm text-secondary-text">14 Nov 2026 · Taj Lake Palace, Udaipur</p>
+                  <h3 className="text-[16px] leading-6 font-semibold text-heading">Wedding &amp; Sangeet Coverage</h3>
+                  <p className="text-[13px] leading-5 font-normal text-secondary-text">14 Nov 2026 · Taj Lake Palace, Udaipur</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => onNavigate('bookings')}
-                  className="px-4 py-2.5 rounded bg-surface text-primary border border-border-beige text-label-md hover:bg-sidebar-bg shrink-0 transition-colors duration-state-change cursor-pointer self-start sm:self-center"
+                  className="inline-flex items-center justify-center min-h-[38px] px-4 py-2 rounded-lg bg-surface text-primary border border-border-beige text-[13px] font-medium hover:bg-accent-tint/25 hover:border-accent/50 shrink-0 transition-colors duration-state-change cursor-pointer self-start sm:self-center"
                 >
                   View Booking
                 </button>
               </article>
 
-              <article className="dash-card-interactive border border-border-beige rounded p-gutter-md flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
-                <div className="flex flex-col gap-1">
-                  <div className="flex items-center gap-2">
-                    <span className="text-label-sm text-secondary-text tabular-nums">BK-2025-0914</span>
-                    <span className="px-2.5 py-0.5 rounded-full bg-success-tint text-on-success-tint text-label-sm">
+              <article className="dash-card-interactive border border-border-beige rounded-lg p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-surface hover:border-accent/45">
+                <div className="flex flex-col gap-1.5 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[12px] font-medium text-secondary-text tabular-nums tracking-wide">BK-2025-0914</span>
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-success-tint text-on-success-tint border border-success/25 text-[11px] font-medium">
+                      <span className="w-1.5 h-1.5 rounded-full bg-success" aria-hidden="true" />
                       Delivered
                     </span>
                   </div>
-                  <h3 className="text-title-md text-heading">First Birthday Celebration</h3>
-                  <p className="text-body-sm text-secondary-text">18 Oct 2025 · Olive Bar &amp; Kitchen, Mehrauli</p>
+                  <h3 className="text-[16px] leading-6 font-semibold text-heading">First Birthday Celebration</h3>
+                  <p className="text-[13px] leading-5 font-normal text-secondary-text">18 Oct 2025 · Olive Bar &amp; Kitchen, Mehrauli</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => onNavigate('bookings')}
-                  className="px-4 py-2.5 rounded bg-surface text-primary border border-border-beige text-label-md hover:bg-sidebar-bg shrink-0 transition-colors duration-state-change cursor-pointer self-start sm:self-center"
+                  className="inline-flex items-center justify-center min-h-[38px] px-4 py-2 rounded-lg bg-surface text-primary border border-border-beige text-[13px] font-medium hover:bg-accent-tint/25 hover:border-accent/50 shrink-0 transition-colors duration-state-change cursor-pointer self-start sm:self-center"
                 >
                   View Booking
                 </button>
@@ -183,73 +193,75 @@ export default function OverviewPage({ onNavigate }) {
           </section>
 
           {/* Active Product Orders */}
-          <section className="bg-surface border border-border-beige rounded-md p-5 sm:p-gutter-lg flex flex-col gap-gutter-md">
-            <div className="flex items-center justify-between gap-2">
+          <section className="bg-surface border border-border-beige rounded-xl p-5 sm:p-6 flex flex-col gap-4 shadow-xs">
+            <div className="flex items-start sm:items-center justify-between gap-3">
               <div>
-                <h2 className="font-headline text-headline-sm text-heading">Active Photo-Product Orders</h2>
-                <p className="text-body-sm text-secondary-text">
+                <h2 className="font-headline text-[19px] sm:text-[20px] leading-7 font-semibold text-heading">Active Photo-Product Orders</h2>
+                <p className="text-[13px] leading-5 font-normal text-secondary-text mt-0.5">
                   Handcrafted albums, archival prints, and keepsake boxes.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => onNavigate('orders')}
-                className="text-label-md text-primary hover:text-accent transition-colors shrink-0 cursor-pointer"
+                className="text-[13px] font-medium text-gold-deep hover:text-primary transition-colors shrink-0 cursor-pointer"
               >
                 View All Orders
               </button>
             </div>
 
-            <div className="flex flex-col gap-gutter-sm">
-              <article className="dash-card-interactive border border-border-beige rounded p-gutter-md flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
-                <div className="flex items-center gap-gutter-md">
+            <div className="flex flex-col gap-3">
+              <article className="dash-card-interactive border border-border-beige rounded-lg p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-surface hover:border-accent/45">
+                <div className="flex items-center gap-4 min-w-0">
                   <img
-                    src="https://lh3.googleusercontent.com/aida/ALJJyrBiEy4tHez75ISXtlwXz7EwwSR_kpuaE0KmcCFgOXW3Qf61oJjk1mmO1ZC7fjSeVBIgQamZ3B5Nex1yHlxeHpFDhSfPKFoaT13h6gkp9mXY-bLdX71AqLwe56hOPo5WwW19PWbAMRHxwYUym5nRG0fsiQD9Uuu_t8OLAgLV0m625TxkweGqYH7cz4iCs0oo30EKxEk72kSGVfRIhsPUeypROpuOrjeTdIY1CltKG3f5h1W1_lUFWPZiIThaZX0"
+                    src="./images/products/product-3.jpg"
                     alt="Heirloom Linen Photo Album"
-                    className="w-14 h-14 rounded object-cover border border-border-beige shrink-0"
+                    className="w-14 h-14 rounded-lg object-cover border border-border-beige shrink-0"
                   />
-                  <div className="flex flex-col gap-0.5">
-                    <div className="flex items-center gap-2">
-                      <span className="text-label-sm text-secondary-text tabular-nums">ORD-2026-0841</span>
-                      <span className="px-2.5 py-0.5 rounded-full bg-warning-tint text-on-warning-tint text-label-sm">
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[12px] font-medium text-secondary-text tabular-nums tracking-wide">ORD-2026-0841</span>
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-warning-tint text-on-warning-tint border border-warning/25 text-[11px] font-medium">
+                        <span className="w-1.5 h-1.5 rounded-full bg-warning" aria-hidden="true" />
                         Design &amp; Editing
                       </span>
                     </div>
-                    <h3 className="text-title-md text-heading">Heirloom Linen Photo Album</h3>
-                    <p className="text-body-sm text-secondary-text">Ordered 28 Nov 2026 · 40 Pages · Oatmeal Linen</p>
+                    <h3 className="text-[16px] leading-6 font-semibold text-heading truncate">Heirloom Linen Photo Album</h3>
+                    <p className="text-[13px] leading-5 font-normal text-secondary-text">Ordered 28 Nov 2026 · 40 Pages · Oatmeal Linen</p>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => onNavigate('orders')}
-                  className="px-4 py-2.5 rounded bg-accent text-on-accent border border-accent text-label-md hover:bg-warning-tint shrink-0 transition-colors duration-state-change cursor-pointer self-start sm:self-center"
+                  className="inline-flex items-center justify-center min-h-[38px] px-4 py-2 rounded-lg bg-accent text-on-accent border border-accent text-[13px] font-medium hover:bg-gold-hover hover:text-pure-white shrink-0 transition-colors duration-state-change cursor-pointer self-start sm:self-center"
                 >
                   View Order
                 </button>
               </article>
 
-              <article className="dash-card-interactive border border-border-beige rounded p-gutter-md flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
-                <div className="flex items-center gap-gutter-md">
+              <article className="dash-card-interactive border border-border-beige rounded-lg p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-surface hover:border-accent/45">
+                <div className="flex items-center gap-4 min-w-0">
                   <img
-                    src="https://lh3.googleusercontent.com/aida/ALJJyrBozO6sfbbzIycp-626mJjP5lpxBhpxzS_5NaaZJ4uPX4ovgdawJiv3UHsnvFoNsxQWzuoZI74Y_BF5BsxLc1PLv1RIVYdozyqc8vG-PpTjErX9KKNLM0crlGA45ntX4mrxmgWlkp0tl-yldFXyRxm_wp0W3fuEtU91YM9RlK1e_SnOzS8eImvre_10qL8wOcF1PvltU0vjks9MyungqNPAuxi-Fu6_kZClN_sqzwks864SVO8gfLNz0CSwdGE"
+                    src="./images/products/product-4.jpg"
                     alt="Framed Fine-Art Print"
-                    className="w-14 h-14 rounded object-cover border border-border-beige shrink-0"
+                    className="w-14 h-14 rounded-lg object-cover border border-border-beige shrink-0"
                   />
-                  <div className="flex flex-col gap-0.5">
-                    <div className="flex items-center gap-2">
-                      <span className="text-label-sm text-secondary-text tabular-nums">ORD-2026-0795</span>
-                      <span className="px-2.5 py-0.5 rounded-full bg-accent-tint text-on-accent-tint text-label-sm">
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[12px] font-medium text-secondary-text tabular-nums tracking-wide">ORD-2026-0795</span>
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-accent-tint text-on-accent-tint border border-accent/25 text-[11px] font-medium">
+                        <span className="w-1.5 h-1.5 rounded-full bg-accent" aria-hidden="true" />
                         Dispatched
                       </span>
                     </div>
-                    <h3 className="text-title-md text-heading">Framed Fine-Art Print (18×24 in)</h3>
-                    <p className="text-body-sm text-secondary-text">Ordered 19 Nov 2026 · Warm Oak Frame</p>
+                    <h3 className="text-[16px] leading-6 font-semibold text-heading truncate">Framed Fine-Art Print (18×24 in)</h3>
+                    <p className="text-[13px] leading-5 font-normal text-secondary-text">Ordered 19 Nov 2026 · Warm Oak Frame</p>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => onNavigate('orders')}
-                  className="px-4 py-2.5 rounded bg-surface text-primary border border-border-beige text-label-md hover:bg-sidebar-bg shrink-0 transition-colors duration-state-change cursor-pointer self-start sm:self-center"
+                  className="inline-flex items-center justify-center min-h-[38px] px-4 py-2 rounded-lg bg-surface text-primary border border-border-beige text-[13px] font-medium hover:bg-accent-tint/25 hover:border-accent/50 shrink-0 transition-colors duration-state-change cursor-pointer self-start sm:self-center"
                 >
                   View Order
                 </button>
@@ -258,36 +270,36 @@ export default function OverviewPage({ onNavigate }) {
           </section>
 
           {/* Memories Preview */}
-          <section className="bg-surface border border-border-beige rounded-md p-5 sm:p-gutter-lg flex flex-col gap-gutter-md">
-            <div className="flex items-center justify-between gap-2">
+          <section className="bg-surface border border-border-beige rounded-xl p-5 sm:p-6 flex flex-col gap-4 shadow-xs">
+            <div className="flex items-start sm:items-center justify-between gap-3">
               <div>
-                <h2 className="font-headline text-headline-sm text-heading">Completed Memories</h2>
-                <p className="text-body-sm text-secondary-text">Your private digital galleries and deliverables.</p>
+                <h2 className="font-headline text-[19px] sm:text-[20px] leading-7 font-semibold text-heading">Completed Memories</h2>
+                <p className="text-[13px] leading-5 font-normal text-secondary-text mt-0.5">Your private digital galleries and deliverables.</p>
               </div>
               <button
                 type="button"
                 onClick={() => onNavigate('memories')}
-                className="text-label-md text-primary hover:text-accent transition-colors shrink-0 cursor-pointer"
+                className="text-[13px] font-medium text-gold-deep hover:text-primary transition-colors shrink-0 cursor-pointer"
               >
                 Open All Galleries
               </button>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {[
                 {
                   title: 'Udaipur Pre-Wedding',
                   count: '148 Photos',
-                  img: 'https://lh3.googleusercontent.com/aida/ALJJyrBNt2z6gLCkE_Ve3rUVsvCRG61HV1-U975nwMJjfeINur_wdRKa0nD8S99-MBvJA-G5U9ObiEuppJpK-DME4xsE93W4mWbXURTeCPgA_8iftTtkp1-wMvB3QUrOwbGFH1t9vSbkQdpje0sr7e3osVcABx_ZCmE2jQJIO0l7NogOAAQavjha9vFfWlTHm1fUYcp0hEFZetIvXW3888ShghR8nolUQUU7X0TIO9Y1RyNGPy2ymncaBZUFL9FxLqa3gQ',
+                  img: './images/events/event-2.webp',
                 },
                 {
                   title: "Vihaan's First Year",
                   count: '86 Photos',
-                  img: 'https://lh3.googleusercontent.com/aida/ALJJyrDUW-Smka6ujrx6OTL2H6m7GXzOkVswPTgFOoYasN8xjLm07gdEPnVezj7eFe83iKGjMneiTIQ6odv6oXm4mW5u_zree2UgQ1XFs07Z9vhahkNez4e0YjT0EkCw6WD-Uvhb3Hdocq0Hl6rhCRd9dLukk_cLd90Kwg7giDHuxX5XTc-nCs4nWf1_YYMKwrWL2T6rrWc_6YSmoo_a2ePKmJewETAgEIixXfbUcAREhYb5l4PPSffJz6jTLqSCVQ',
+                  img: './images/events/event-3.webp',
                 },
                 {
                   title: 'Jaipur Golden Hour',
                   count: '42 Photos',
-                  img: 'https://lh3.googleusercontent.com/aida/ALJJyrDq2F2Yo7ki1iWR47UTkAWH7oNoJQAX20JUr7L9EPzMqHWMNl1eyL8e33PIwbepx6-k0vh99fXg1uREdZxSNIiK5bbX7DHz3DutOA02EAAQuXG_3b0VvD725gP1Mm3T4iaXsn_RCmBndd3XI2qYohodpb1R2n-nw-c-DhoC4ZgIpZG_58ddLE1DD0_Gm8UBLSX2drMrdviTzbpQwXT21gCt9GF5qvIp31Do66Q2Oye27KXEE3VdAWSqTkeGXEymV70iaQ',
+                  img: './images/events/event-1.webp',
                 },
               ].map((gallery, idx) => (
                 <button
@@ -295,7 +307,7 @@ export default function OverviewPage({ onNavigate }) {
                   type="button"
                   onClick={() => onNavigate('memories')}
                   style={{ '--dash-i': idx + 2 }}
-                  className="group dash-stagger dash-card-interactive border border-border-beige rounded overflow-hidden hover:border-accent text-left cursor-pointer"
+                  className="group dash-stagger dash-card-interactive border border-border-beige rounded-lg overflow-hidden hover:border-accent text-left cursor-pointer"
                 >
                   <div className="overflow-hidden">
                     <img
@@ -304,9 +316,9 @@ export default function OverviewPage({ onNavigate }) {
                       className="w-full h-32 object-cover transition-transform duration-300 group-hover:scale-105"
                     />
                   </div>
-                  <div className="p-3">
-                    <p className="text-title-sm text-heading truncate">{gallery.title}</p>
-                    <p className="text-body-sm text-secondary-text">{gallery.count}</p>
+                  <div className="p-3.5">
+                    <p className="text-[14px] leading-5 font-semibold text-heading truncate">{gallery.title}</p>
+                    <p className="text-[12px] leading-4 font-normal text-secondary-text mt-0.5">{gallery.count}</p>
                   </div>
                 </button>
               ))}
@@ -315,32 +327,32 @@ export default function OverviewPage({ onNavigate }) {
         </div>
 
         {/* Right 4 Columns */}
-        <div className="lg:col-span-4 flex flex-col gap-gutter-lg">
+        <div className="lg:col-span-4 flex flex-col gap-5 sm:gap-6">
           {/* Loyalty Summary */}
           <section
             style={{ '--dash-i': 4 }}
-            className="dash-stagger dash-card-interactive bg-surface border border-border-beige rounded-md p-5 sm:p-gutter-lg flex flex-col gap-gutter-md"
+            className="dash-stagger dash-card-interactive bg-surface border border-border-beige rounded-xl p-5 sm:p-6 flex flex-col gap-4 shadow-xs"
           >
-            <div className="flex items-center justify-between">
-              <h2 className="font-headline text-headline-sm text-heading">Loyalty &amp; Rewards</h2>
-              <span className="px-2.5 py-0.5 rounded-full bg-accent-tint text-on-accent-tint text-label-sm">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-headline text-[19px] leading-7 font-semibold text-heading">Loyalty &amp; Rewards</h2>
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-accent-tint text-on-accent-tint border border-accent/25 text-[11px] font-medium shrink-0">
                 Gold Member
               </span>
             </div>
-            <div className="p-4 rounded bg-sidebar-bg border border-border-beige flex items-center justify-between">
+            <div className="p-4 rounded-lg bg-accent-tint/20 border border-border-beige flex items-center justify-between gap-3">
               <div>
-                <p className="text-label-sm text-secondary-text">Available Balance</p>
-                <p className="font-headline text-headline-lg text-heading tabular-nums">245 pts</p>
+                <p className="text-[12px] font-medium text-secondary-text">Available Balance</p>
+                <p className="font-headline text-[28px] leading-tight font-semibold text-heading tabular-nums mt-0.5">245 pts</p>
               </div>
               <button
                 type="button"
                 onClick={() => onNavigate('loyalty')}
-                className="px-3 py-2 rounded bg-accent text-on-accent text-label-md hover:bg-warning-tint transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center min-h-[38px] px-4 py-2 rounded-lg bg-accent text-on-accent text-[13px] font-medium hover:bg-gold-hover hover:text-pure-white transition-colors cursor-pointer shrink-0"
               >
                 Redeem
               </button>
             </div>
-            <p className="text-body-sm text-secondary-text">
+            <p className="text-[13px] leading-relaxed font-normal text-secondary-text">
               32 points expiring on 31 Mar 2027. Redeem on your next album or print order.
             </p>
           </section>
@@ -348,44 +360,44 @@ export default function OverviewPage({ onNavigate }) {
           {/* Recent Activity */}
           <section
             style={{ '--dash-i': 5 }}
-            className="dash-stagger dash-card-interactive bg-surface border border-border-beige rounded-md p-5 sm:p-gutter-lg flex flex-col gap-gutter-md"
+            className="dash-stagger dash-card-interactive bg-surface border border-border-beige rounded-xl p-5 sm:p-6 flex flex-col gap-4 shadow-xs"
           >
-            <div className="flex items-center justify-between">
-              <h2 className="font-headline text-headline-sm text-heading">Recent Activity</h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-headline text-[19px] leading-7 font-semibold text-heading">Recent Activity</h2>
               <button
                 type="button"
                 onClick={() => onNavigate('notifications')}
-                className="text-label-md text-primary hover:text-accent transition-colors cursor-pointer"
+                className="text-[13px] font-medium text-gold-deep hover:text-primary transition-colors cursor-pointer shrink-0"
               >
                 See all
               </button>
             </div>
             <ul className="flex flex-col gap-3">
               <li className="flex items-start gap-3 pb-3 border-b border-border-beige">
-                <span className="material-symbols-outlined text-title-md text-accent mt-0.5" aria-hidden="true">
+                <span className="material-symbols-outlined text-title-md text-accent mt-0.5 shrink-0" aria-hidden="true">
                   auto_awesome
                 </span>
-                <div>
-                  <p className="text-body-sm text-heading">Udaipur Wedding photos moved to Colour Grading</p>
-                  <p className="text-label-sm text-secondary-text">2 hours ago</p>
+                <div className="min-w-0">
+                  <p className="text-[13px] leading-5 font-normal text-heading">Udaipur Wedding photos moved to Colour Grading</p>
+                  <p className="text-[12px] font-medium text-secondary-text mt-0.5">2 hours ago</p>
                 </div>
               </li>
               <li className="flex items-start gap-3 pb-3 border-b border-border-beige">
-                <span className="material-symbols-outlined text-title-md text-primary mt-0.5" aria-hidden="true">
+                <span className="material-symbols-outlined text-title-md text-primary mt-0.5 shrink-0" aria-hidden="true">
                   local_shipping
                 </span>
-                <div>
-                  <p className="text-body-sm text-heading">Framed Fine-Art Print dispatched via BlueDart</p>
-                  <p className="text-label-sm text-secondary-text">Yesterday</p>
+                <div className="min-w-0">
+                  <p className="text-[13px] leading-5 font-normal text-heading">Framed Fine-Art Print dispatched via BlueDart</p>
+                  <p className="text-[12px] font-medium text-secondary-text mt-0.5">Yesterday</p>
                 </div>
               </li>
               <li className="flex items-start gap-3">
-                <span className="material-symbols-outlined text-title-md text-success mt-0.5" aria-hidden="true">
+                <span className="material-symbols-outlined text-title-md text-success mt-0.5 shrink-0" aria-hidden="true">
                   stars
                 </span>
-                <div>
-                  <p className="text-body-sm text-heading">Earned +60 Loyalty Points from ORD-2026-0841</p>
-                  <p className="text-label-sm text-secondary-text">28 Nov 2026</p>
+                <div className="min-w-0">
+                  <p className="text-[13px] leading-5 font-normal text-heading">Earned +60 Loyalty Points from ORD-2026-0841</p>
+                  <p className="text-[12px] font-medium text-secondary-text mt-0.5">28 Nov 2026</p>
                 </div>
               </li>
             </ul>

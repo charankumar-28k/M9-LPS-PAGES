@@ -24,7 +24,7 @@ export default function CustomerAvatar({
       <div
         role="img"
         aria-label={name || 'Customer avatar'}
-        className={`${sizeClass} rounded-full bg-accent-tint text-on-accent-tint border border-accent/30 flex items-center justify-center font-semibold select-none shrink-0 ${textSizeClass} ${className}`}
+        className={`${sizeClass} rounded-full bg-accent-tint text-on-accent-tint border border-accent/35 flex items-center justify-center font-semibold tracking-wide select-none shrink-0 ${textSizeClass} ${className}`}
       >
         {getInitials(name)}
       </div>

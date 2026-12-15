@@ -2,10 +2,10 @@ import React, { useState } from 'react';
 import { useSharedCustomerProfile } from '../shared/customerProfileStore';
 import CustomerAvatar from './components/CustomerAvatar';
 
-export const USER_AVATAR =
-  'https://lh3.googleusercontent.com/aida/ALJJyrCV254cYw-YOcoIoh9aeGnWZepiDkLTCSH4SAlPhbeNXsh5danlFkBGq4shdfoXrFZYdWi_807YRjySFU3J4dXkLPzUb6BxTG2MapuFT6_IyecArusx3blUrt3sSruDRFgGJSEs8RtCkSG502cSiQrvompFsSHatckEmwO06s7hRk1EOLe6pgf4r1E7s195Z4tUqVG_9oPJdQ2qasFwOUG0HvGm5I8TtlWWwjLCSxztpFE26ef8tw';
+export const USER_AVATAR = '';
 
 export const NAV_ITEMS = [
+  { id: 'overview', label: 'User Dashboard', shortLabel: 'Dashboard', icon: 'space_dashboard' },
   { id: 'profile', label: 'My Profile', shortLabel: 'Profile', icon: 'person' },
   { id: 'enquiries', label: 'My Enquiries', shortLabel: 'Enquiries', icon: 'mail' },
   { id: 'bookings', label: 'My Bookings', shortLabel: 'Bookings', icon: 'event_available' },
@@ -17,7 +17,7 @@ export const NAV_ITEMS = [
   { id: 'support', label: 'Support', shortLabel: 'Support', icon: 'support_agent' },
 ];
 
-const MOBILE_BOTTOM_TABS = ['bookings', 'orders', 'profile'];
+const MOBILE_BOTTOM_TABS = ['overview', 'bookings', 'orders', 'profile'];
 
 export default function DashboardLayout({
   activeTab,
@@ -53,15 +53,15 @@ export default function DashboardLayout({
       {/* Desktop Persistent Left Sidebar */}
       <aside
         className={`hidden lg:flex shrink-0 bg-sidebar-bg border-r border-border-beige min-h-screen flex-col justify-between sticky top-0 h-screen overflow-y-auto transition-all duration-200 ${
-          sidebarCollapsed ? 'lg:w-20 p-3' : 'lg:w-64 p-gutter-lg'
+          sidebarCollapsed ? 'lg:w-20 p-3' : 'lg:w-[272px] p-gutter-lg'
         }`}
       >
         <div className="flex flex-col gap-gutter-lg">
           <div className="px-gutter-xs pt-gutter-xs pb-gutter-md border-b border-border-beige flex items-center justify-between gap-2">
             {!sidebarCollapsed && (
               <div className="min-w-0">
-                <span className="font-brand text-brand-wordmark text-antique-ochre-gold block truncate">Memories 9</span>
-                <span className="text-label-sm text-secondary-text uppercase tracking-wider">
+                <span className="font-brand text-brand-wordmark text-antique-ochre-gold block leading-tight whitespace-nowrap">Memories 9</span>
+                <span className="text-[11px] font-medium text-secondary-text uppercase tracking-wider block mt-0.5 whitespace-nowrap">
                   Customer Atelier
                 </span>
               </div>
@@ -96,13 +96,13 @@ export default function DashboardLayout({
               <div className="grid grid-cols-2 gap-1.5">
                 <a
                   href="/m9/"
-                  className="px-2.5 py-1.5 rounded border border-border-beige bg-surface text-label-sm text-primary text-center hover:bg-accent-tint/40 transition-colors"
+                  className="px-2.5 py-1.5 rounded-lg border border-border-beige bg-surface text-[12px] font-medium text-primary text-center hover:bg-accent-tint/40 transition-colors whitespace-nowrap"
                 >
                   Events App
                 </a>
                 <a
                   href="/products/"
-                  className="px-2.5 py-1.5 rounded border border-border-beige bg-surface text-label-sm text-primary text-center hover:bg-accent-tint/40 transition-colors"
+                  className="px-2.5 py-1.5 rounded-lg border border-border-beige bg-surface text-[12px] font-medium text-primary text-center hover:bg-accent-tint/40 transition-colors whitespace-nowrap"
                 >
                   Products App
                 </a>
@@ -120,25 +120,25 @@ export default function DashboardLayout({
                   onClick={() => handleNav(item.id)}
                   aria-current={isActive ? 'page' : undefined}
                   title={sidebarCollapsed ? item.label : undefined}
-                  className={`group w-full flex items-center ${sidebarCollapsed ? 'justify-center px-2' : 'justify-between px-3'} gap-3 py-2.5 rounded-lg font-body text-label-lg transition-all duration-200 cursor-pointer text-left ${
+                  className={`group w-full flex items-center ${sidebarCollapsed ? 'justify-center px-2' : 'justify-between px-3'} gap-3 py-2.5 rounded-lg font-body text-[14px] leading-5 transition-all duration-200 cursor-pointer text-left ${
                     isActive
                       ? 'bg-accent-tint text-on-accent-tint font-semibold border-l-2 border-accent shadow-xs'
-                      : 'text-primary hover:bg-accent-tint/30 hover:translate-x-0.5'
+                      : 'text-primary font-medium hover:bg-accent-tint/30 hover:translate-x-0.5'
                   }`}
                 >
-                  <span className="flex items-center gap-3">
+                  <span className="flex items-center gap-3 min-w-0">
                     <span
-                      className={`material-symbols-outlined text-title-lg transition-transform duration-150 group-hover:scale-105 ${
+                      className={`material-symbols-outlined text-title-lg shrink-0 transition-transform duration-150 group-hover:scale-105 ${
                         isActive ? 'text-gold-deep' : 'text-secondary-text'
                       }`}
                       aria-hidden="true"
                     >
                       {item.icon}
                     </span>
-                    {!sidebarCollapsed && <span>{item.label}</span>}
+                    {!sidebarCollapsed && <span className="whitespace-nowrap">{item.label}</span>}
                   </span>
                   {!sidebarCollapsed && item.id === 'notifications' && unreadCount > 0 && (
-                    <span className="dash-badge-pulse inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-label-sm tabular-nums">
+                    <span className="dash-badge-pulse inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[11px] font-medium tabular-nums shrink-0">
                       {unreadCount}
                     </span>
                   )}
@@ -159,8 +159,8 @@ export default function DashboardLayout({
             <CustomerAvatar src={USER_AVATAR} name={profile.fullName} sizeClass="w-10 h-10" />
             {!sidebarCollapsed && (
               <div className="min-w-0">
-                <p className="text-title-sm text-primary truncate">{profile.fullName}</p>
-                <p className="text-body-sm text-secondary-text tabular-nums">ID: {profile.customerId}</p>
+                <p className="text-[14px] leading-5 font-semibold text-primary truncate">{profile.fullName}</p>
+                <p className="text-[12px] leading-4 font-normal text-secondary-text tabular-nums">ID: {profile.customerId}</p>
               </div>
             )}
           </button>
@@ -168,7 +168,7 @@ export default function DashboardLayout({
             type="button"
             onClick={onSignOut}
             title={sidebarCollapsed ? 'Log Out' : undefined}
-            className={`flex items-center ${sidebarCollapsed ? 'justify-center px-2' : 'gap-3 px-3'} py-2 rounded-lg text-secondary-text hover:text-primary hover:bg-accent-tint/30 font-body text-label-md transition-colors duration-200 cursor-pointer`}
+            className={`flex items-center ${sidebarCollapsed ? 'justify-center px-2' : 'gap-3 px-3'} py-2 rounded-lg text-secondary-text hover:text-primary hover:bg-accent-tint/30 font-body text-[13px] font-medium transition-colors duration-200 cursor-pointer`}
           >
             <span className="material-symbols-outlined text-title-md" aria-hidden="true">
               logout
@@ -217,9 +217,9 @@ export default function DashboardLayout({
             type="button"
             aria-label="My Profile"
             onClick={() => handleNav('profile')}
-            className="w-10 h-10 rounded-full overflow-hidden border border-border-beige cursor-pointer transition-transform active:scale-95"
+            className="rounded-full cursor-pointer transition-transform active:scale-95"
           >
-            <img src={USER_AVATAR} alt="Ananya Sharma" className="w-full h-full object-cover" />
+            <CustomerAvatar src={USER_AVATAR} name={profile.fullName} sizeClass="w-10 h-10" textSizeClass="text-[13px]" />
           </button>
         </div>
       </header>
@@ -261,10 +261,10 @@ export default function DashboardLayout({
                       key={item.id}
                       type="button"
                       onClick={() => handleNav(item.id)}
-                      className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded font-body text-label-lg text-left cursor-pointer ${
+                      className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg font-body text-[14px] leading-5 text-left cursor-pointer ${
                         isActive
                           ? 'bg-accent text-on-accent font-semibold'
-                          : 'text-primary hover:bg-surface/60'
+                          : 'text-primary font-medium hover:bg-surface/60'
                       }`}
                     >
                       <span className="flex items-center gap-3">
@@ -336,8 +336,8 @@ export default function DashboardLayout({
         {/* Desktop Top Header */}
         <header className="hidden lg:flex bg-canvas-bg border-b border-border-beige px-gutter-xl py-4 items-center justify-between gap-gutter-lg">
           <div>
-            <h1 className="font-headline text-headline-lg text-heading">{pageTitle}</h1>
-            <p className="text-body-sm text-secondary-text">{pageSubtitle}</p>
+            <h1 className="font-headline text-[28px] leading-[36px] font-semibold text-heading tracking-[-0.2px]">{pageTitle}</h1>
+            <p className="text-[13px] leading-5 font-normal text-secondary-text mt-0.5">{pageSubtitle}</p>
           </div>
 
           <div className="flex items-center gap-gutter-md">
@@ -459,14 +459,10 @@ export default function DashboardLayout({
                 onClick={() => setProfileMenuOpen((v) => !v)}
                 aria-label="Account profile menu"
                 aria-expanded={profileMenuOpen}
-                className="flex items-center gap-2.5 pl-1.5 pr-3 py-1.5 rounded bg-surface border border-border-beige hover:bg-sidebar-bg transition-colors duration-state-change cursor-pointer"
+                className="flex items-center gap-2.5 pl-1.5 pr-3 py-1.5 rounded-lg bg-surface border border-border-beige hover:bg-sidebar-bg transition-colors duration-state-change cursor-pointer"
               >
-                <img
-                  src={USER_AVATAR}
-                  alt={profile.fullName}
-                  className="w-7 h-7 rounded-full object-cover"
-                />
-                <span className="text-label-md text-primary">{firstName}</span>
+                <CustomerAvatar src={USER_AVATAR} name={profile.fullName} sizeClass="w-7 h-7" textSizeClass="text-[11px]" />
+                <span className="text-[13px] font-medium text-primary">{firstName}</span>
                 <span
                   className={`material-symbols-outlined text-title-sm text-secondary-text transition-transform duration-200 ${
                     profileMenuOpen ? 'rotate-180' : ''
@@ -479,6 +475,16 @@ export default function DashboardLayout({
 
               {profileMenuOpen && (
                 <div className="dash-pop-enter absolute right-0 mt-2 w-48 bg-surface border border-border-beige rounded-md shadow-lg py-1.5 z-40">
+                  <button
+                    type="button"
+                    onClick={() => handleNav('overview')}
+                    className="w-full px-4 py-2 text-left text-body-sm text-heading hover:bg-sidebar-bg flex items-center gap-2 cursor-pointer"
+                  >
+                    <span className="material-symbols-outlined text-title-md text-antique-ochre-gold" aria-hidden="true">
+                      space_dashboard
+                    </span>
+                    <span>User Dashboard</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => handleNav('profile')}
@@ -568,7 +574,7 @@ export default function DashboardLayout({
               >
                 {item.icon}
               </span>
-              <span className="truncate max-w-full">{item.shortLabel}</span>
+              <span className="font-medium whitespace-nowrap">{item.shortLabel}</span>
             </button>
           );
         })}
