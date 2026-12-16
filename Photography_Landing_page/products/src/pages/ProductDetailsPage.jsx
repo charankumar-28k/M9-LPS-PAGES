@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { PRODUCTS, formatPrice } from '../data/products';
+import { formatPrice } from '../data/products';
 import { getUserDashboardUrl, isCustomerAuthenticated, redirectToLogin } from '../utils/dashboardUrl';
 import { useStore } from '../context/StoreContext';
 import ProductGrid from '../components/ProductGrid';
@@ -12,7 +12,7 @@ const FINISHES = ['Satin Matte', 'Natural Oil (+₹100)'];
 
 export default function ProductDetailsPage() {
   const navigate = useNavigate();
-  const { selectedProduct, wishlistIds, toggleWishlist, addToCart } = useStore();
+  const { products, selectedProduct, wishlistIds, toggleWishlist, addToCart } = useStore();
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [size, setSize] = useState(SIZES[0]);
   const [material, setMaterial] = useState(MATERIALS[0]);
@@ -37,14 +37,14 @@ export default function ProductDetailsPage() {
   }, [selectedProduct.id]);
 
   const relatedProducts = useMemo(() => {
-    const sameCat = PRODUCTS.filter(
+    const sameCat = products.filter(
       (p) => p.id !== selectedProduct.id && p.cat === selectedProduct.cat
     );
-    const others = PRODUCTS.filter(
+    const others = products.filter(
       (p) => p.id !== selectedProduct.id && p.cat !== selectedProduct.cat
     );
     return [...sameCat, ...others].slice(0, 4);
-  }, [selectedProduct]);
+  }, [products, selectedProduct]);
 
   const isWishlisted = isCustomerAuthenticated() && wishlistIds.includes(selectedProduct.id);
   const isFrame = selectedProduct.cat === 'Frames';

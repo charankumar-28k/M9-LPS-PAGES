@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PRODUCTS } from '../data/products';
+import { useStore } from '../context/StoreContext';
 import ProductGrid from '../components/ProductGrid';
 import Icon from '../components/Icon';
 
@@ -177,9 +178,14 @@ const TESTIMONIALS_BOTTOM = [
 const SLIDE_MS = 6000;
 
 export default function HomePage() {
+  const { adminProducts } = useStore();
   const [current, setCurrent] = useState(0);
   const [paused, setPaused] = useState(false);
   const [activeAboutCard, setActiveAboutCard] = useState(null);
+  const newestArrivals = useMemo(
+    () => [...adminProducts, ...NEWEST_ARRIVALS].slice(0, 5),
+    [adminProducts]
+  );
 
   useEffect(() => {
     if (paused) return;
@@ -562,7 +568,7 @@ export default function HomePage() {
           </Link>
         </div>
         <ProductGrid
-          products={NEWEST_ARRIVALS}
+          products={newestArrivals}
           className="m9-product-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5"
         />
       </section>

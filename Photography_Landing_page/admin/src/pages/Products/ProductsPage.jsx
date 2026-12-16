@@ -67,9 +67,33 @@ export default function ProductsPage() {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setForm((prev) => ({ ...prev, image: reader.result }));
+      if (typeof reader.result !== 'string') return;
+      const rawDataUrl = reader.result;
+      if (typeof Image === 'undefined' || rawDataUrl.length < 180000) {
+        setForm((prev) => ({ ...prev, image: rawDataUrl }));
+        return;
       }
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxDim = 960;
+          const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const optimized = canvas.toDataURL('image/jpeg', 0.82);
+          setForm((prev) => ({
+            ...prev,
+            image: optimized.length < rawDataUrl.length ? optimized : rawDataUrl,
+          }));
+        } catch {
+          setForm((prev) => ({ ...prev, image: rawDataUrl }));
+        }
+      };
+      img.onerror = () => setForm((prev) => ({ ...prev, image: rawDataUrl }));
+      img.src = rawDataUrl;
     };
     reader.readAsDataURL(file);
   };
@@ -290,10 +314,19 @@ export default function ProductsPage() {
               Category
               <input
                 className="input mt-1"
+                list="m9-catalog-categories"
                 value={form.category}
                 onChange={(e) => setForm({ ...form, category: e.target.value })}
-                placeholder="e.g. Photography"
+                placeholder={activeTab === 'products' ? 'e.g. Frames, Albums' : 'e.g. Photography'}
               />
+              <datalist id="m9-catalog-categories">
+                <option value="Frames" />
+                <option value="Albums" />
+                <option value="Calendars" />
+                <option value="Polaroids" />
+                <option value="Combos" />
+                <option value="Add-ons" />
+              </datalist>
             </label>
             <label className="block text-xs font-medium text-muted">
               Price

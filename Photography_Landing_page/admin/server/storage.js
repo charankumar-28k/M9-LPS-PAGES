@@ -4,9 +4,11 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const STATE_KEY = 'm9:portal_sync:v1';
+const BLOB_PREFIX = 'm9-portal-sync/state-';
 const LOCAL_STORE_FILE = path.resolve(__dirname, '..', '.m9-portal-sync-db.json');
 
 let memoryState = null;
+let memoryBlobPath = null;
 let redisClientPromise = null;
 let neonClientPromise = null;
 let pgTableReady = false;
@@ -16,6 +18,7 @@ export function detectStorageMode() {
   const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
   if (redisUrl && redisToken) return 'upstash-redis';
   if (process.env.DATABASE_URL || process.env.POSTGRES_URL) return 'neon-postgres';
+  if (process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID) return 'vercel-blob';
   return process.env.VERCEL ? 'memory' : 'local-file';
 }
 
@@ -110,6 +113,43 @@ export async function loadSyncState(createInitialState) {
     }
   }
 
+  if (mode === 'vercel-blob') {
+    try {
+      const { list, put } = await import('@vercel/blob');
+      const { blobs } = await list({ prefix: BLOB_PREFIX, limit: 25 });
+      const sorted = [...(blobs || [])].sort((a, b) =>
+        String(b.pathname || '').localeCompare(String(a.pathname || ''))
+      );
+      const latest = sorted[0];
+      if (latest?.url) {
+        if (memoryState && memoryBlobPath === latest.pathname) {
+          return { state: memoryState, mode };
+        }
+        const res = await fetch(latest.url, { cache: 'no-store' });
+        if (res.ok) {
+          const parsed = await res.json();
+          if (parsed && typeof parsed === 'object') {
+            memoryState = parsed;
+            memoryBlobPath = latest.pathname;
+            return { state: parsed, mode };
+          }
+        }
+      }
+      const initial = memoryState || createInitialState();
+      const pathname = `${BLOB_PREFIX}${String(initial.revision || 1).padStart(10, '0')}-${Date.now()}.json`;
+      await put(pathname, JSON.stringify(initial), {
+        access: 'public',
+        addRandomSuffix: false,
+        contentType: 'application/json',
+      });
+      memoryState = initial;
+      memoryBlobPath = pathname;
+      return { state: initial, mode };
+    } catch (err) {
+      console.error('[admin-server] Vercel Blob read failed, falling back:', err?.message);
+    }
+  }
+
   if (mode === 'local-file') {
     const fileState = readLocalFileState();
     if (fileState) {
@@ -154,6 +194,33 @@ export async function saveSyncState(nextState) {
       return { ok: true, mode };
     } catch (err) {
       console.error('[admin-server] Neon Postgres write failed:', err?.message);
+    }
+  }
+
+  if (mode === 'vercel-blob') {
+    try {
+      const { put, list, del } = await import('@vercel/blob');
+      const pathname = `${BLOB_PREFIX}${String(nextState.revision || 1).padStart(10, '0')}-${Date.now()}.json`;
+      await put(pathname, JSON.stringify(nextState), {
+        access: 'public',
+        addRandomSuffix: false,
+        contentType: 'application/json',
+      });
+      memoryBlobPath = pathname;
+      try {
+        const { blobs } = await list({ prefix: BLOB_PREFIX, limit: 25 });
+        const stale = [...(blobs || [])]
+          .sort((a, b) => String(b.pathname || '').localeCompare(String(a.pathname || '')))
+          .slice(2)
+          .map((b) => b.url)
+          .filter(Boolean);
+        if (stale.length > 0) await del(stale);
+      } catch {
+        // Non-fatal cleanup error
+      }
+      return { ok: true, mode };
+    } catch (err) {
+      console.error('[admin-server] Vercel Blob write failed:', err?.message);
     }
   }
 

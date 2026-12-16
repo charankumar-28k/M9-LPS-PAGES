@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { OCCASION_FILTERS, PRODUCTS, PRODUCT_CATEGORIES } from '../data/products';
+import { OCCASION_FILTERS } from '../data/products';
+import { useStore } from '../context/StoreContext';
 import ProductGrid from '../components/ProductGrid';
 import Icon from '../components/Icon';
 
-function resolveCategoryParam(rawCat) {
+function resolveCategoryParam(rawCat, categories) {
   if (!rawCat) return 'All';
-  const match = PRODUCT_CATEGORIES.find(
+  const match = (categories || []).find(
     (cat) => cat.toLowerCase() === String(rawCat).trim().toLowerCase()
   );
   return match || 'All';
@@ -19,24 +20,32 @@ function resolveOccasionParam(rawOccasion) {
 }
 
 export default function ShopPage() {
+  const { products, categories } = useStore();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [activeChip, setActiveChip] = useState(() => resolveCategoryParam(searchParams.get('cat')));
+  const [activeChip, setActiveChip] = useState(() =>
+    resolveCategoryParam(searchParams.get('cat'), categories)
+  );
   const [activeOccasion, setActiveOccasion] = useState(() =>
     resolveOccasionParam(searchParams.get('occasion'))
   );
   const [query, setQuery] = useState(() => searchParams.get('q') || '');
-  const [maxPrice, setMaxPrice] = useState(5500);
+  const priceCeil = useMemo(() => {
+    const maxP = Math.max(5500, ...products.map((p) => Number(p.price) || 0));
+    return Math.ceil(maxP / 500) * 500;
+  }, [products]);
+  const [customMaxPrice, setCustomMaxPrice] = useState(null);
+  const effectiveMaxPrice = customMaxPrice == null ? priceCeil : Math.min(customMaxPrice, priceCeil);
   const [sortBy, setSortBy] = useState('featured');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   const searchString = searchParams.toString();
   useEffect(() => {
     const params = new URLSearchParams(searchString);
-    setActiveChip(resolveCategoryParam(params.get('cat')));
+    setActiveChip(resolveCategoryParam(params.get('cat'), categories));
     setActiveOccasion(resolveOccasionParam(params.get('occasion')));
     setQuery(params.get('q') || '');
-    setMaxPrice(5500);
-  }, [searchString]);
+    setCustomMaxPrice(null);
+  }, [searchString, categories]);
 
   const syncUrlParams = (nextCat, nextQuery, nextOccasion) => {
     const next = new URLSearchParams();
@@ -66,10 +75,10 @@ export default function ShopPage() {
   const filteredProducts = useMemo(() => {
     const q = query.trim().toLowerCase();
     const occasionIds = occasionConfig ? new Set(occasionConfig.ids) : null;
-    let list = PRODUCTS.filter((p) => {
+    let list = products.filter((p) => {
       if (occasionIds && !occasionIds.has(p.id)) return false;
       if (activeChip !== 'All' && p.cat !== activeChip) return false;
-      if (p.price != null && p.price > maxPrice) return false;
+      if (p.price != null && p.price > effectiveMaxPrice) return false;
       if (q && !p.name.toLowerCase().includes(q) && !p.desc.toLowerCase().includes(q) && !p.cat.toLowerCase().includes(q)) {
         return false;
       }
@@ -84,18 +93,18 @@ export default function ShopPage() {
       list = [...list].reverse();
     }
     return list;
-  }, [activeChip, occasionConfig, query, maxPrice, sortBy]);
+  }, [products, activeChip, occasionConfig, query, effectiveMaxPrice, sortBy]);
 
   const clearAll = () => {
     setActiveChip('All');
     setActiveOccasion('');
     setQuery('');
-    setMaxPrice(5500);
+    setCustomMaxPrice(null);
     setSortBy('featured');
     setSearchParams({}, { replace: true });
   };
 
-  const hasActiveFilter = activeChip !== 'All' || maxPrice < 5500 || Boolean(occasionConfig);
+  const hasActiveFilter = activeChip !== 'All' || effectiveMaxPrice < priceCeil || Boolean(occasionConfig);
 
   return (
     <main className="m9-shop-main max-w-[1440px] mx-auto w-full px-4 sm:px-6 lg:px-10 pt-6 pb-16">
@@ -225,7 +234,7 @@ export default function ShopPage() {
                 <Icon name="expand_less" className="text-[20px] text-on-surface-variant" />
               </div>
               <div className="space-y-2.5">
-                {PRODUCT_CATEGORIES.map((cat) => {
+                {categories.map((cat) => {
                   const checked = activeChip === cat;
                   return (
                     <label key={cat} className="flex items-center gap-2.5 cursor-pointer">
@@ -256,23 +265,23 @@ export default function ShopPage() {
               <div className="space-y-3">
                 <div className="flex items-center justify-between font-body-sm text-body-sm text-on-surface-variant">
                   <span>Up to</span>
-                  <span className="font-semibold text-[#3F2512]">₹{maxPrice.toLocaleString('en-IN')}</span>
+                  <span className="font-semibold text-[#3F2512]">₹{effectiveMaxPrice.toLocaleString('en-IN')}</span>
                 </div>
                 <input
                   className="w-full h-1.5 bg-surface-container-high rounded-full appearance-none cursor-pointer"
-                  max={5500}
+                  max={priceCeil}
                   min={200}
                   step={50}
                   type="range"
-                  value={maxPrice}
-                  onChange={(e) => setMaxPrice(Number(e.target.value))}
+                  value={effectiveMaxPrice}
+                  onChange={(e) => setCustomMaxPrice(Number(e.target.value))}
                 />
               </div>
             </div>
 
             <div className="pb-2">
               <p className="font-body-sm text-[11px] text-on-surface-variant/80">
-                48 handcrafted albums, frames, calendars, Polaroids, and curated combos.
+                {products.length} handcrafted albums, frames, calendars, Polaroids, and curated combos.
               </p>
             </div>
           </div>
@@ -342,7 +351,7 @@ export default function ShopPage() {
           </div>
 
           <div className="m9-chips">
-            {PRODUCT_CATEGORIES.map((cat) => (
+            {categories.map((cat) => (
               <button
                 key={cat}
                 type="button"

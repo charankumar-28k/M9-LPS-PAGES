@@ -1,5 +1,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { PRODUCTS } from '../data/products';
+import {
+  buildStorefrontCategories,
+  fetchSyncedAdminProducts,
+  mergeStorefrontProducts,
+  readCachedAdminProducts,
+} from '../utils/adminCatalogSync';
 
 const StoreContext = createContext(null);
 
@@ -239,6 +245,46 @@ function computeTotalsForItems(items, deliveryMethod, appliedPointsPref) {
 }
 
 export function StoreProvider({ children }) {
+  const [adminProducts, setAdminProducts] = useState(readCachedAdminProducts);
+  const products = useMemo(() => mergeStorefrontProducts(adminProducts), [adminProducts]);
+  const categories = useMemo(() => buildStorefrontCategories(products), [products]);
+
+  useEffect(() => {
+    let active = true;
+
+    const refresh = async () => {
+      const serverProducts = await fetchSyncedAdminProducts();
+      if (active && Array.isArray(serverProducts)) {
+        setAdminProducts(serverProducts);
+      }
+    };
+
+    const refreshFromLocal = () => {
+      if (!active) return;
+      const local = readCachedAdminProducts();
+      setAdminProducts(local);
+    };
+
+    refresh();
+    const timer = window.setInterval(refresh, 6000);
+    window.addEventListener('focus', refresh);
+    window.addEventListener('storage', refreshFromLocal);
+
+    let channel = null;
+    if (typeof BroadcastChannel !== 'undefined') {
+      channel = new BroadcastChannel('m9_portal_sync_v1');
+      channel.onmessage = () => refresh();
+    }
+
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+      window.removeEventListener('storage', refreshFromLocal);
+      if (channel) channel.close();
+    };
+  }, []);
+
   const [selectedProductId, setSelectedProductId] = useState(readStoredPid);
   const [wishlistIds, setWishlistIds] = useState(readStoredWishlist);
   const [buyNowItem, setBuyNowItem] = useState(() => readStoredSessionJson(BUY_NOW_STORAGE_KEY, null));
@@ -384,8 +430,8 @@ export function StoreProvider({ children }) {
   }, []);
 
   const selectedProduct = useMemo(
-    () => PRODUCTS.find((p) => p.id === selectedProductId) || PRODUCTS[13] || PRODUCTS[0],
-    [selectedProductId]
+    () => products.find((p) => p.id === selectedProductId) || PRODUCTS[13] || products[0],
+    [products, selectedProductId]
   );
 
   const toggleWishlist = useCallback((pid) => {
@@ -585,6 +631,9 @@ export function StoreProvider({ children }) {
 
   const value = useMemo(
     () => ({
+      products,
+      adminProducts,
+      categories,
       selectedProductId,
       selectedProduct,
       selectProduct,
@@ -623,6 +672,9 @@ export function StoreProvider({ children }) {
       setLastOrderSummary,
     }),
     [
+      products,
+      adminProducts,
+      categories,
       selectedProductId,
       selectedProduct,
       selectProduct,

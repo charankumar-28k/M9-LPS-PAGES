@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { PRODUCTS } from '../data/products';
+import { useStore } from '../context/StoreContext';
 import ProductGrid from '../components/ProductGrid';
 import Icon from '../components/Icon';
 
@@ -8,18 +8,19 @@ const RECENT_SEARCHES = ['Walnut Frame', 'Wedding Album', 'Desk Calendar'];
 const POPULAR_SEARCHES = ['Polaroids', 'Combo', 'Signature Album', 'Wooden Frame'];
 
 export default function SearchPage() {
+  const { products } = useStore();
   const [query, setQuery] = useState('');
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return PRODUCTS.slice(0, 12);
-    return PRODUCTS.filter(
+    if (!q) return products.slice(0, 12);
+    return products.filter(
       (p) =>
         p.name.toLowerCase().includes(q) ||
         p.desc.toLowerCase().includes(q) ||
         p.cat.toLowerCase().includes(q)
     );
-  }, [query]);
+  }, [products, query]);
 
   return (
     <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-8 md:py-12">
@@ -97,7 +98,7 @@ export default function SearchPage() {
             {query.trim() ? `Results for "${query}" (${results.length})` : 'Featured Keepsakes'}
           </h2>
           <Link className="font-label-lg text-label-lg text-primary hover:underline" to="/shop">
-            Browse All 48 Products →
+            Browse All {products.length} Products →
           </Link>
         </div>
 

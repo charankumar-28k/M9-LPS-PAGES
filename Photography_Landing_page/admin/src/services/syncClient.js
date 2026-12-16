@@ -1,6 +1,10 @@
 const SYNC_EVENT = 'm9-admin-storage-sync';
 const BROADCAST_CHANNEL_NAME = 'm9_portal_sync_v1';
 
+function isSeedCatalogRow(row, prefix) {
+  return Boolean(row?.id && new RegExp(`^${prefix}-\\d+$`).test(String(row.id)) && !row.image);
+}
+
 let lastRevision = 0;
 let pendingPatch = {};
 let flushTimer = null;
@@ -31,6 +35,24 @@ function applyRemoteSnapshot(snapshot) {
     if (!key.startsWith('m9_')) continue;
     try {
       let resolvedVal = val;
+      if (
+        (key === 'm9_products_tab' || key === 'm9_services_tab') &&
+        Array.isArray(val) &&
+        snapshot.updatedBy !== 'admin_portal'
+      ) {
+        const prefix = key === 'm9_products_tab' ? 'products' : 'services';
+        const existingRaw = localStorage.getItem(key);
+        const existingArr = existingRaw ? JSON.parse(existingRaw) : [];
+        if (Array.isArray(existingArr) && existingArr.length > 0) {
+          const remoteCustom = val.filter((r) => !isSeedCatalogRow(r, prefix));
+          const localCustom = existingArr.filter((r) => !isSeedCatalogRow(r, prefix));
+          if (remoteCustom.length === 0 && localCustom.length > 0) {
+            const localIds = new Set(localCustom.map((r) => r.id));
+            resolvedVal = [...localCustom, ...val.filter((r) => !localIds.has(r.id))];
+            queueAdminSync(key, resolvedVal);
+          }
+        }
+      }
       if (key === 'm9_user_orders' && isBookingsOnly && Array.isArray(val)) {
         const existingRaw = localStorage.getItem(key);
         const existingArr = existingRaw ? JSON.parse(existingRaw) : [];
