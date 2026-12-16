@@ -344,9 +344,19 @@ export default function LandingPage({ onNavigateLogin }) {
               <h2 className="font-headline text-headline-lg-mobile sm:text-headline-lg text-dark-roast-charcoal">
                 Experience The Journey
               </h2>
-              <span className="font-body text-label-md text-gold-deep">
-                Memories 9 · Since 2001
-              </span>
+              <a
+                href="/products/#/about?section=story"
+                aria-label="Read The Story Behind Memories 9"
+                className="group inline-flex items-center gap-2 px-4 py-2 rounded-full bg-warm-champagne-beige/70 border border-soft-sand-beige font-body text-label-md text-gold-deep hover:bg-antique-ochre-gold hover:text-pure-white hover:border-antique-ochre-gold transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-antique-ochre-gold"
+              >
+                <span>Memories 9 · Since 2001</span>
+                <span
+                  className="material-symbols-outlined text-title-md transition-transform duration-200 group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                >
+                  arrow_forward
+                </span>
+              </a>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
