@@ -2,20 +2,50 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { USER_AVATAR } from '../DashboardLayout';
 import CustomerAvatar from '../components/CustomerAvatar';
 import { useSharedCustomerProfile } from '../../shared/customerProfileStore';
+import { useSyncedDashboardData } from '../syncedStore';
 
-function readSyncedList(key) {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : [];
-  } catch {
-    return [];
+const BASELINE_RECENT_ACTIVITY = [
+  {
+    id: 'bk-BK-2026-0412',
+    icon: 'event_available',
+    title: 'Wedding & Sangeet Coverage',
+    meta: 'BK-2026-0412 · Editing in Progress',
+    time: '14 Nov 2026',
+    sortTime: new Date('2026-11-14').getTime(),
+    actionTab: 'bookings',
+  },
+  {
+    id: 'ord-ORD-8821',
+    icon: 'inventory_2',
+    title: 'Heirloom Linen Album (12×12)',
+    meta: 'ORD-8821 · In Production',
+    time: '02 Nov 2026',
+    sortTime: new Date('2026-11-02').getTime(),
+    actionTab: 'orders',
+  },
+  {
+    id: 'bk-BK-2025-0914',
+    icon: 'event_available',
+    title: 'First Birthday Celebration',
+    meta: 'BK-2025-0914 · Delivered',
+    time: '18 Oct 2025',
+    sortTime: new Date('2025-10-18').getTime(),
+    actionTab: 'bookings',
+  },
+];
+
+function parseActivityTimestamp(item, fallbackIndex) {
+  const raw = item?.updatedAt || item?.createdAt || item?.date;
+  if (raw) {
+    const parsed = Date.parse(raw);
+    if (!Number.isNaN(parsed)) return parsed;
   }
+  return Date.now() - fallbackIndex * 1000;
 }
 
 export default function ProfilePage({ onNavigate }) {
   const { profile, updateProfile } = useSharedCustomerProfile();
-  const enquiries = useMemo(() => readSyncedList('m9_synced_enquiries'), []);
-  const orders = useMemo(() => readSyncedList('m9_synced_orders'), []);
+  const { enquiries, orders } = useSyncedDashboardData();
 
   const [fullName, setFullName] = useState(profile.fullName);
   const [phone, setPhone] = useState(profile.phone);
@@ -38,27 +68,31 @@ export default function ProfilePage({ onNavigate }) {
 
   const recentActivity = useMemo(() => {
     const items = [];
-    for (const ord of (orders || []).slice(0, 2)) {
+    (orders || []).forEach((ord, idx) => {
       items.push({
         id: `ord-${ord.id}`,
         icon: 'inventory_2',
         title: ord.title || 'Product Order',
         meta: `${ord.id} · ${ord.status || 'Order placed'}`,
         time: ord.date || 'Recent',
+        sortTime: parseActivityTimestamp(ord, idx),
         actionTab: 'orders',
       });
-    }
-    for (const enq of (enquiries || []).slice(0, 2)) {
+    });
+    (enquiries || []).forEach((enq, idx) => {
       items.push({
         id: `enq-${enq.id}`,
         icon: 'event_available',
         title: enq.title || 'Event Enquiry',
         meta: `${enq.id} · ${enq.status || 'Submitted'}`,
         time: enq.date || 'Recent',
+        sortTime: parseActivityTimestamp(enq, idx),
         actionTab: 'enquiries',
       });
-    }
-    return items.slice(0, 4);
+    });
+    const combined = [...items, ...BASELINE_RECENT_ACTIVITY];
+    combined.sort((a, b) => b.sortTime - a.sortTime);
+    return combined.slice(0, 4);
   }, [orders, enquiries]);
 
   const handleCopyId = async () => {
@@ -114,17 +148,25 @@ export default function ProfilePage({ onNavigate }) {
   };
 
   return (
-    <div className="bg-[#FFFFF0] p-4 sm:p-6 rounded-xl grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
       {/* Left Column: Profile Summary Card + Compact Loyalty Card */}
       <aside className="lg:col-span-4 flex flex-col gap-5">
-        <div className="bg-surface border border-border-beige rounded-xl p-6 shadow-xs flex flex-col items-center text-center gap-4 transition-shadow duration-200 hover:shadow-sm">
-          <CustomerAvatar
-            src={USER_AVATAR}
-            name={fullName}
-            sizeClass="w-28 h-28"
-            textSizeClass="text-headline-md"
-            className="border-2 border-accent/30 shadow-xs"
+        <div className="relative pt-14">
+          {/* Subtle warm champagne radial ambient glow */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-4 top-2 h-40 rounded-full bg-[radial-gradient(circle,_rgba(184,136,70,0.18)_0%,_transparent_70%)] blur-xl"
           />
+          <div className="relative bg-white/65 backdrop-blur-xl border border-white/80 rounded-3xl pt-16 pb-6 px-6 shadow-[0_8px_30px_rgba(0,0,0,0.04)] flex flex-col items-center text-center gap-4">
+            <div className="absolute -top-12 left-1/2 -translate-x-1/2">
+              <CustomerAvatar
+                src={USER_AVATAR}
+                name={fullName}
+                sizeClass="w-24 h-24"
+                textSizeClass="text-headline-md"
+                className="border-4 border-white/90 shadow-[0_8px_20px_rgba(0,0,0,0.08)]"
+              />
+            </div>
           <div className="w-full">
             <h2 className="font-headline text-[22px] leading-7 font-semibold text-heading truncate">{fullName}</h2>
             <p className="text-[13px] leading-5 font-normal text-secondary-text truncate mt-0.5">{profile.email}</p>
@@ -166,38 +208,39 @@ export default function ProfilePage({ onNavigate }) {
             </div>
           </div>
         </div>
+        </div>
 
         {/* Compact Loyalty Points Card */}
-        <div className="bg-surface border border-border-beige rounded-xl p-5 shadow-xs flex flex-col gap-3 transition-shadow duration-200 hover:shadow-sm">
+        <div className="bg-gradient-to-br from-[#3F2512] to-[#28160A] text-white border border-white/10 rounded-3xl p-6 shadow-[0_10px_30px_rgba(63,37,18,0.18)] flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-title-lg text-gold-deep" aria-hidden="true">
+              <span className="material-symbols-outlined text-title-lg text-[#E5B874]" aria-hidden="true">
                 stars
               </span>
-              <h3 className="font-headline text-[16px] leading-6 font-semibold text-heading">Gold Atelier Loyalty</h3>
+              <h3 className="font-headline text-[16px] leading-6 font-semibold text-white">Gold Atelier Loyalty</h3>
             </div>
             <button
               type="button"
               onClick={() => onNavigate('loyalty')}
-              className="text-[12px] font-medium text-gold-deep hover:underline cursor-pointer"
+              className="text-[12px] font-medium text-[#E5B874] hover:underline cursor-pointer"
             >
               View Perks
             </button>
           </div>
-          <p className="text-[13px] leading-5 font-normal text-secondary-text">
+          <p className="text-[13px] leading-5 font-normal text-white/75">
             Earn 1% of eligible order value on keepsakes and photography packages.
           </p>
-          <div className="pt-3 border-t border-border-beige flex items-center justify-between gap-3">
+          <div className="pt-3 border-t border-white/15 flex items-center justify-between gap-3">
             <div>
-              <p className="text-[12px] font-medium text-secondary-text">Available Balance</p>
-              <p className="font-headline text-[24px] leading-tight font-semibold text-heading tabular-nums mt-0.5">
+              <p className="text-[12px] font-medium text-white/70">Available Balance</p>
+              <p className="font-headline text-[24px] leading-tight font-semibold text-white tabular-nums mt-0.5">
                 245 pts
               </p>
             </div>
             <button
               type="button"
               onClick={() => onNavigate('loyalty')}
-              className="inline-flex items-center justify-center min-h-[36px] px-3.5 py-1.5 rounded-lg bg-accent text-on-accent text-[12px] font-medium hover:bg-gold-hover hover:text-pure-white transition-colors cursor-pointer shrink-0"
+              className="inline-flex items-center justify-center min-h-[36px] px-5 py-1.5 rounded-full bg-accent text-on-accent text-[12px] font-semibold hover:bg-gold-hover hover:text-pure-white transition-colors cursor-pointer shrink-0"
             >
               Redeem
             </button>
@@ -207,7 +250,7 @@ export default function ProfilePage({ onNavigate }) {
 
       {/* Right Column: Personal Information + Recent Activity */}
       <div className="lg:col-span-8 flex flex-col gap-6">
-        <section className="bg-surface border border-border-beige rounded-xl p-6 shadow-xs flex flex-col gap-5">
+        <section className="bg-surface border border-black/[0.04] rounded-3xl p-6 shadow-[0_4px_20px_rgba(0,0,0,0.03)] flex flex-col gap-5">
           <div>
             <h2 className="font-headline text-[20px] leading-7 font-semibold text-heading">Personal Information</h2>
             <p className="text-[13px] leading-5 font-normal text-secondary-text mt-0.5">
@@ -312,7 +355,7 @@ export default function ProfilePage({ onNavigate }) {
               <button
                 type="submit"
                 disabled={saving}
-                className="min-h-[44px] px-6 py-2.5 rounded-lg bg-primary text-on-primary text-[14px] font-medium hover:bg-heading transition-colors duration-200 cursor-pointer disabled:opacity-60 inline-flex items-center gap-2"
+                className="min-h-[44px] px-6 py-2.5 rounded-xl bg-primary text-on-primary text-[14px] font-medium hover:bg-heading transition-colors duration-200 cursor-pointer disabled:opacity-60 inline-flex items-center gap-2"
               >
                 {saving && (
                   <span className="w-4 h-4 rounded-full border-2 border-on-primary/30 border-t-on-primary animate-spin" aria-hidden="true" />
@@ -324,7 +367,7 @@ export default function ProfilePage({ onNavigate }) {
         </section>
 
         {/* Recent Activity Section */}
-        <section className="bg-surface border border-border-beige rounded-xl p-6 shadow-xs flex flex-col gap-4">
+        <section className="bg-surface border border-black/[0.04] rounded-3xl shadow-[0_4px_20px_rgba(0,0,0,0.03)] p-6 shadow-xs flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="font-headline text-[20px] leading-7 font-semibold text-heading">Recent Activity</h2>

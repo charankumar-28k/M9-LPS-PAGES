@@ -39,7 +39,7 @@ export default function EnquiriesPage({ onNavigate }) {
         </p>
         <a
           href="/m9/"
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent text-on-accent text-label-md hover:bg-warning-tint transition-colors shrink-0"
+          className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-accent text-on-accent text-label-md hover:bg-warning-tint transition-colors shrink-0"
         >
           <span className="material-symbols-outlined text-title-md" aria-hidden="true">photo_camera</span>
           <span>New Event Enquiry</span>
@@ -70,7 +70,7 @@ export default function EnquiriesPage({ onNavigate }) {
                 <button
                   type="button"
                   onClick={() => setSelectedId(expanded ? null : enq.id)}
-                  className="px-4 py-2 rounded border border-border-beige text-label-md text-primary hover:bg-sidebar-bg self-start sm:self-center cursor-pointer"
+                  className="px-5 py-2 rounded-full border border-border-beige text-label-md text-primary hover:bg-sidebar-bg self-start sm:self-center cursor-pointer"
                 >
                   {expanded ? 'Hide Details' : 'View Details'}
                 </button>

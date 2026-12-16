@@ -17,7 +17,7 @@ export default function OverviewPage({ onNavigate }) {
       {/* Welcome Banner */}
       <section
         style={{ '--dash-i': 0 }}
-        className="dash-stagger bg-surface border border-border-beige rounded-xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-5 shadow-xs"
+        className="dash-stagger bg-surface border border-black/[0.04] rounded-3xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-5 shadow-[0_4px_20px_rgba(0,0,0,0.03)]"
       >
         <div className="flex items-center gap-4 sm:gap-5 min-w-0">
           <CustomerAvatar
@@ -39,13 +39,13 @@ export default function OverviewPage({ onNavigate }) {
         <div className="flex flex-wrap items-center gap-3 shrink-0">
           <a
             href="/m9/"
-            className="inline-flex items-center justify-center min-h-[40px] px-4 py-2 rounded-lg bg-surface text-primary border border-border-beige text-[13px] font-medium hover:bg-accent-tint/25 hover:border-accent/50 active:scale-[0.98] transition-all duration-state-change cursor-pointer"
+            className="inline-flex items-center justify-center min-h-[40px] px-5 py-2 rounded-full bg-[#F7F6F3]/80 text-primary border border-black/[0.06] text-[13px] font-medium hover:bg-white/80 hover:border-accent/40 active:scale-[0.98] transition-all duration-state-change cursor-pointer"
           >
             Book Any Event
           </a>
           <a
             href="/products/"
-            className="inline-flex items-center justify-center min-h-[40px] px-4 py-2 rounded-lg bg-accent text-on-accent border border-accent text-[13px] font-medium hover:bg-gold-hover hover:text-pure-white active:scale-[0.98] transition-all duration-state-change cursor-pointer"
+            className="inline-flex items-center justify-center min-h-[40px] px-5 py-2 rounded-full bg-accent text-on-accent border border-accent text-[13px] font-medium hover:bg-gold-hover hover:text-pure-white active:scale-[0.98] transition-all duration-state-change cursor-pointer"
           >
             Order Products
           </a>
@@ -56,11 +56,11 @@ export default function OverviewPage({ onNavigate }) {
       <section aria-label="Account overview statistics" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 items-stretch">
         <article
           style={{ '--dash-i': 1 }}
-          className="group dash-stagger dash-card-interactive bg-surface border border-border-beige rounded-xl p-5 flex flex-col justify-between gap-4 shadow-xs"
+          className="group dash-stagger dash-card-interactive bg-surface border border-black/[0.04] rounded-3xl p-5 flex flex-col justify-between gap-4 shadow-[0_4px_20px_rgba(0,0,0,0.03)]"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-[13px] font-medium text-secondary-text">Event Enquiries</span>
-            <span className="w-9 h-9 rounded-lg bg-accent-tint/35 border border-border-beige flex items-center justify-center text-primary shrink-0 transition-transform duration-200 group-hover:scale-105">
+            <span className="w-10 h-10 rounded-full bg-accent-tint/45 border border-black/[0.04] flex items-center justify-center text-primary shrink-0 transition-transform duration-200 group-hover:scale-105">
               <span className="material-symbols-outlined text-title-md" aria-hidden="true">mail</span>
             </span>
           </div>
@@ -74,11 +74,11 @@ export default function OverviewPage({ onNavigate }) {
 
         <article
           style={{ '--dash-i': 2 }}
-          className="group dash-stagger dash-card-interactive bg-surface border border-border-beige rounded-xl p-5 flex flex-col justify-between gap-4 shadow-xs"
+          className="group dash-stagger dash-card-interactive bg-surface border border-black/[0.04] rounded-3xl p-5 flex flex-col justify-between gap-4 shadow-[0_4px_20px_rgba(0,0,0,0.03)]"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-[13px] font-medium text-secondary-text">Confirmed Bookings</span>
-            <span className="w-9 h-9 rounded-lg bg-accent-tint/35 border border-border-beige flex items-center justify-center text-primary shrink-0 transition-transform duration-200 group-hover:scale-105">
+            <span className="w-10 h-10 rounded-full bg-accent-tint/45 border border-black/[0.04] flex items-center justify-center text-primary shrink-0 transition-transform duration-200 group-hover:scale-105">
               <span className="material-symbols-outlined text-title-md" aria-hidden="true">event_available</span>
             </span>
           </div>
@@ -90,11 +90,11 @@ export default function OverviewPage({ onNavigate }) {
 
         <article
           style={{ '--dash-i': 3 }}
-          className="group dash-stagger dash-card-interactive bg-surface border border-border-beige rounded-xl p-5 flex flex-col justify-between gap-4 shadow-xs"
+          className="group dash-stagger dash-card-interactive bg-surface border border-black/[0.04] rounded-3xl p-5 flex flex-col justify-between gap-4 shadow-[0_4px_20px_rgba(0,0,0,0.03)]"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-[13px] font-medium text-secondary-text">Photo-Product Orders</span>
-            <span className="w-9 h-9 rounded-lg bg-accent-tint/35 border border-border-beige flex items-center justify-center text-primary shrink-0 transition-transform duration-200 group-hover:scale-105">
+            <span className="w-10 h-10 rounded-full bg-accent-tint/45 border border-black/[0.04] flex items-center justify-center text-primary shrink-0 transition-transform duration-200 group-hover:scale-105">
               <span className="material-symbols-outlined text-title-md" aria-hidden="true">inventory_2</span>
             </span>
           </div>
@@ -108,11 +108,11 @@ export default function OverviewPage({ onNavigate }) {
 
         <article
           style={{ '--dash-i': 4 }}
-          className="group dash-stagger dash-card-interactive bg-surface border border-border-beige rounded-xl p-5 flex flex-col justify-between gap-4 shadow-xs"
+          className="group dash-stagger dash-card-interactive bg-surface border border-black/[0.04] rounded-3xl p-5 flex flex-col justify-between gap-4 shadow-[0_4px_20px_rgba(0,0,0,0.03)]"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-[13px] font-medium text-secondary-text">Available Loyalty</span>
-            <span className="w-9 h-9 rounded-lg bg-accent-tint border border-accent/25 flex items-center justify-center text-on-accent-tint shrink-0 transition-transform duration-200 group-hover:scale-105">
+            <span className="w-10 h-10 rounded-full bg-accent-tint border border-accent/25 flex items-center justify-center text-on-accent-tint shrink-0 transition-transform duration-200 group-hover:scale-105">
               <span className="material-symbols-outlined text-title-md" aria-hidden="true">stars</span>
             </span>
           </div>
@@ -130,7 +130,7 @@ export default function OverviewPage({ onNavigate }) {
         {/* Left 8 Columns */}
         <div className="lg:col-span-8 flex flex-col gap-5 sm:gap-6">
           {/* Confirmed Bookings */}
-          <section className="bg-surface border border-border-beige rounded-xl p-5 sm:p-6 flex flex-col gap-4 shadow-xs">
+          <section className="bg-surface border border-black/[0.04] rounded-3xl shadow-[0_4px_20px_rgba(0,0,0,0.03)] p-5 sm:p-6 flex flex-col gap-4 shadow-xs">
             <div className="flex items-start sm:items-center justify-between gap-3">
               <div>
                 <h2 className="font-headline text-[19px] sm:text-[20px] leading-7 font-semibold text-heading">Confirmed Event Bookings</h2>
@@ -163,7 +163,7 @@ export default function OverviewPage({ onNavigate }) {
                 <button
                   type="button"
                   onClick={() => onNavigate('bookings')}
-                  className="inline-flex items-center justify-center min-h-[38px] px-4 py-2 rounded-lg bg-surface text-primary border border-border-beige text-[13px] font-medium hover:bg-accent-tint/25 hover:border-accent/50 shrink-0 transition-colors duration-state-change cursor-pointer self-start sm:self-center"
+                  className="inline-flex items-center justify-center min-h-[38px] px-5 py-2 rounded-full bg-[#F7F6F3]/80 text-primary border border-black/[0.06] text-[13px] font-medium hover:bg-white/80 hover:border-accent/40 shrink-0 transition-colors duration-state-change cursor-pointer self-start sm:self-center"
                 >
                   View Booking
                 </button>
@@ -184,7 +184,7 @@ export default function OverviewPage({ onNavigate }) {
                 <button
                   type="button"
                   onClick={() => onNavigate('bookings')}
-                  className="inline-flex items-center justify-center min-h-[38px] px-4 py-2 rounded-lg bg-surface text-primary border border-border-beige text-[13px] font-medium hover:bg-accent-tint/25 hover:border-accent/50 shrink-0 transition-colors duration-state-change cursor-pointer self-start sm:self-center"
+                  className="inline-flex items-center justify-center min-h-[38px] px-5 py-2 rounded-full bg-[#F7F6F3]/80 text-primary border border-black/[0.06] text-[13px] font-medium hover:bg-white/80 hover:border-accent/40 shrink-0 transition-colors duration-state-change cursor-pointer self-start sm:self-center"
                 >
                   View Booking
                 </button>
@@ -193,7 +193,7 @@ export default function OverviewPage({ onNavigate }) {
           </section>
 
           {/* Active Product Orders */}
-          <section className="bg-surface border border-border-beige rounded-xl p-5 sm:p-6 flex flex-col gap-4 shadow-xs">
+          <section className="bg-surface border border-black/[0.04] rounded-3xl shadow-[0_4px_20px_rgba(0,0,0,0.03)] p-5 sm:p-6 flex flex-col gap-4 shadow-xs">
             <div className="flex items-start sm:items-center justify-between gap-3">
               <div>
                 <h2 className="font-headline text-[19px] sm:text-[20px] leading-7 font-semibold text-heading">Active Photo-Product Orders</h2>
@@ -261,7 +261,7 @@ export default function OverviewPage({ onNavigate }) {
                 <button
                   type="button"
                   onClick={() => onNavigate('orders')}
-                  className="inline-flex items-center justify-center min-h-[38px] px-4 py-2 rounded-lg bg-surface text-primary border border-border-beige text-[13px] font-medium hover:bg-accent-tint/25 hover:border-accent/50 shrink-0 transition-colors duration-state-change cursor-pointer self-start sm:self-center"
+                  className="inline-flex items-center justify-center min-h-[38px] px-5 py-2 rounded-full bg-[#F7F6F3]/80 text-primary border border-black/[0.06] text-[13px] font-medium hover:bg-white/80 hover:border-accent/40 shrink-0 transition-colors duration-state-change cursor-pointer self-start sm:self-center"
                 >
                   View Order
                 </button>
@@ -270,7 +270,7 @@ export default function OverviewPage({ onNavigate }) {
           </section>
 
           {/* Memories Preview */}
-          <section className="bg-surface border border-border-beige rounded-xl p-5 sm:p-6 flex flex-col gap-4 shadow-xs">
+          <section className="bg-surface border border-black/[0.04] rounded-3xl shadow-[0_4px_20px_rgba(0,0,0,0.03)] p-5 sm:p-6 flex flex-col gap-4 shadow-xs">
             <div className="flex items-start sm:items-center justify-between gap-3">
               <div>
                 <h2 className="font-headline text-[19px] sm:text-[20px] leading-7 font-semibold text-heading">Completed Memories</h2>
@@ -331,7 +331,7 @@ export default function OverviewPage({ onNavigate }) {
           {/* Loyalty Summary */}
           <section
             style={{ '--dash-i': 4 }}
-            className="dash-stagger dash-card-interactive bg-surface border border-border-beige rounded-xl p-5 sm:p-6 flex flex-col gap-4 shadow-xs"
+            className="dash-stagger dash-card-interactive bg-surface border border-black/[0.04] rounded-3xl shadow-[0_4px_20px_rgba(0,0,0,0.03)] p-5 sm:p-6 flex flex-col gap-4 shadow-xs"
           >
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-headline text-[19px] leading-7 font-semibold text-heading">Loyalty &amp; Rewards</h2>
@@ -360,7 +360,7 @@ export default function OverviewPage({ onNavigate }) {
           {/* Recent Activity */}
           <section
             style={{ '--dash-i': 5 }}
-            className="dash-stagger dash-card-interactive bg-surface border border-border-beige rounded-xl p-5 sm:p-6 flex flex-col gap-4 shadow-xs"
+            className="dash-stagger dash-card-interactive bg-surface border border-black/[0.04] rounded-3xl shadow-[0_4px_20px_rgba(0,0,0,0.03)] p-5 sm:p-6 flex flex-col gap-4 shadow-xs"
           >
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-headline text-[19px] leading-7 font-semibold text-heading">Recent Activity</h2>

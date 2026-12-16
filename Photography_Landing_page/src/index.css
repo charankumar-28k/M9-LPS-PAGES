@@ -24,9 +24,9 @@
   --color-on-success-container: #0A5226;
 
   /* Dashboard tokens */
-  --color-sidebar-bg: #FFFFFF;
-  --color-canvas-bg: #FFFFFF;
-  --color-surface: #FFFFFF;
+  --color-sidebar-bg: #F7F6F3;
+  --color-canvas-bg: #F7F6F3;
+  --color-surface: #EFECE6;
   --color-on-surface: #1E1712;
   --color-accent: #B88846;
   --color-on-accent: #1E1712;
@@ -36,8 +36,8 @@
   --color-on-primary: #FFFFFF;
   --color-heading: #1E1712;
   --color-secondary-text: #4A3320;
-  --color-border-beige: #E5E7EB;
-  --color-surface-warm: #FFFFFF;
+  --color-border-beige: rgba(0, 0, 0, 0.05);
+  --color-surface-warm: #F2EFE9;
   --color-on-surface-warm: #3F2512;
   --color-success-tint: #EDF3EC;
   --color-on-success-tint: #233822;

@@ -179,7 +179,7 @@ export default function DashboardLayout({
       </aside>
 
       {/* Mobile Top Header */}
-      <header className="lg:hidden sticky top-0 z-30 bg-sidebar-bg border-b border-border-beige px-4 py-3 flex items-center justify-between gap-3">
+      <header className="lg:hidden sticky top-0 z-30 bg-[#F7F6F3]/75 backdrop-blur-md border-b border-white/60 px-4 py-3 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
@@ -334,7 +334,7 @@ export default function DashboardLayout({
       {/* Main Workspace */}
       <div className="flex-1 min-w-0 flex flex-col pb-20 lg:pb-0">
         {/* Desktop Top Header */}
-        <header className="hidden lg:flex bg-canvas-bg border-b border-border-beige px-gutter-xl py-4 items-center justify-between gap-gutter-lg">
+        <header className="hidden lg:flex sticky top-0 z-30 bg-[#F7F6F3]/75 backdrop-blur-md border-b border-white/60 px-gutter-xl py-4 items-center justify-between gap-gutter-lg">
           <div>
             <h1 className="font-headline text-[28px] leading-[36px] font-semibold text-heading tracking-[-0.2px]">{pageTitle}</h1>
             <p className="text-[13px] leading-5 font-normal text-secondary-text mt-0.5">{pageSubtitle}</p>
