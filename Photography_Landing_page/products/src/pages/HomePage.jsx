@@ -16,7 +16,7 @@ const HERO_SLIDES = [
     description:
       'Discover our premium handcrafted photo albums, designed to turn your most precious moments into timeless keepsakes.',
     cta: 'Explore Premium Albums',
-    to: '/shop',
+    to: '/shop?cat=Albums',
   },
   {
     src: './images/hero-slide-2-print-quality.jpg',
@@ -29,7 +29,7 @@ const HERO_SLIDES = [
     description:
       'Experience exceptional printing, rich colours and beautifully finished photographic sheets that bring every detail to life.',
     cta: 'Discover Our Prints',
-    to: '/shop',
+    to: '/shop?q=prints',
   },
   {
     src: './images/hero-slide-3-polaroids.jpg',
@@ -42,7 +42,7 @@ const HERO_SLIDES = [
     description:
       'Turn your favourite photographs into beautiful Polaroids. Perfect for decorating your space, sharing memories and creating personal collections.',
     cta: 'Shop Polaroids',
-    to: '/shop',
+    to: '/shop?cat=Polaroids',
   },
   {
     src: './images/hero-slide-4-customized-collection.jpg',
@@ -62,54 +62,63 @@ const HERO_SLIDES = [
 const OCCASIONS = [
   {
     title: 'Wedding Memories',
+    slug: 'wedding',
     desc: 'Celebrate love and preserve every beautiful wedding moment.',
     img: './images/occasion-wedding.jpg',
     alt: 'Indian wedding couple candid photography',
   },
   {
     title: 'Puberty Memories',
+    slug: 'puberty',
     desc: 'Capture and treasure this meaningful traditional milestone.',
     img: './images/occasion-puberty.jpg',
     alt: 'Traditional Indian ceremony photography',
   },
   {
     title: 'Maternity Memories',
+    slug: 'maternity',
     desc: 'Preserve the beautiful journey of motherhood.',
     img: './images/occasion-maternity.jpg',
     alt: 'Elegant maternity photoshoot',
   },
   {
     title: 'Newborn Memories',
+    slug: 'newborn',
     desc: 'Treasure the precious first moments of a newborn.',
     img: './images/occasion-newborn.jpg',
     alt: 'Professional newborn baby photography',
   },
   {
     title: 'Family Memories',
+    slug: 'family',
     desc: "Keep your family's happiest moments close forever.",
     img: './images/occasion-family.jpg',
     alt: 'Multigenerational family portrait',
   },
   {
     title: 'Celebration Memories',
+    slug: 'celebration',
     desc: 'Make birthdays, anniversaries and special celebrations unforgettable.',
     img: './images/occasion-celebration.jpg',
     alt: 'Birthday and anniversary celebration',
   },
   {
     title: 'Academic Memories',
+    slug: 'academic',
     desc: 'Celebrate achievements, graduations and academic milestones.',
     img: './images/occasion-academic.jpg',
     alt: 'Graduation and convocation photography',
   },
   {
     title: 'Corporate Memories',
+    slug: 'corporate',
     desc: 'Capture professional events, conferences and company achievements.',
     img: './images/occasion-corporate.jpg',
     alt: 'Corporate event photography',
   },
   {
     title: 'Festival Memories',
+    slug: 'festival',
     desc: 'Preserve the joy, traditions and colours of every festival.',
     img: './images/occasion-festival.jpg',
     alt: 'Indian traditional festival celebration',
@@ -170,6 +179,7 @@ const SLIDE_MS = 6000;
 export default function HomePage() {
   const [current, setCurrent] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [activeAboutCard, setActiveAboutCard] = useState(null);
 
   useEffect(() => {
     if (paused) return;
@@ -383,22 +393,44 @@ export default function HomePage() {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {[
-              { icon: 'calendar_month', title: 'Since 2001', desc: 'Experience in the photography and printing industry.' },
-              { icon: 'groups', title: '2 Lakh+', desc: 'Customers worldwide.' },
-              { icon: 'diamond', title: 'Premium Collections', desc: 'Carefully presented photo products.' },
-              { icon: 'local_shipping', title: 'Faster Delivery', desc: 'Customer-focused delivery experience.' },
-            ].map((item) => (
-              <div
-                key={item.title}
-                className="rounded-xl bg-[#FBF8F3]/75 backdrop-blur-md border border-[#B88846]/50 p-6 flex flex-col items-start shadow-[0_8px_32px_rgba(184,136,70,0.18)] hover:shadow-[0_14px_38px_rgba(184,136,70,0.34)] hover:-translate-y-1.5 transition-all duration-300"
-              >
-                <div className="w-12 h-12 rounded-full bg-[#F3E6D3]/90 border border-[#B88846]/60 flex items-center justify-center text-[#B88846] mb-4 shadow-sm">
-                  <Icon name={item.icon} />
+              { icon: 'support_agent', title: '24/7 Customer Care', desc: 'Always Here When You Need Us.' },
+              { icon: 'workspace_premium', title: 'Premium Quality', desc: 'Luxury Products, Exceptional Standards.' },
+              { icon: 'wood_frame', title: 'Fine Wood Craft', desc: 'Beautiful Frames, Built to Last.' },
+              { icon: 'brush', title: 'Perfect Paint Finish', desc: 'Elegant Coating, Lasting Beauty.' },
+            ].map((item) => {
+              const isOpen = activeAboutCard === item.title;
+              return (
+                <div
+                  key={item.title}
+                  role="button"
+                  tabIndex={0}
+                  aria-expanded={isOpen}
+                  onClick={() => setActiveAboutCard((prev) => (prev === item.title ? null : item.title))}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setActiveAboutCard((prev) => (prev === item.title ? null : item.title));
+                    }
+                  }}
+                  className={`rounded-xl bg-[#FBF8F3]/75 backdrop-blur-md border border-[#B88846]/50 p-6 flex flex-col items-start shadow-[0_8px_32px_rgba(184,136,70,0.18)] hover:shadow-[0_14px_38px_rgba(184,136,70,0.34)] transition-all duration-300 ${
+                    isOpen ? 'is-open' : ''
+                  }`}
+                >
+                  <div className="w-12 h-12 rounded-full bg-[#F3E6D3]/90 border border-[#B88846]/60 flex items-center justify-center text-[#B88846] mb-4 shadow-sm">
+                    <Icon name={item.icon} />
+                  </div>
+                  <span className="about-card-cue" aria-hidden="true">
+                    <Icon name="expand_more" className="w-4 h-4" />
+                  </span>
+                  <h3 className="font-headline-sm text-headline-sm text-[#3F2512]">{item.title}</h3>
+                  <div className="about-card-content">
+                    <div>
+                      <p className="font-body-sm text-body-sm text-[#6B4B2E]">{item.desc}</p>
+                    </div>
+                  </div>
                 </div>
-                <h3 className="font-headline-sm text-headline-sm text-[#3F2512] mb-1.5">{item.title}</h3>
-                <p className="font-body-sm text-body-sm text-[#6B4B2E]">{item.desc}</p>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </section>
@@ -416,7 +448,7 @@ export default function HomePage() {
             <Link
               key={occ.title}
               className="group relative overflow-hidden rounded-xl border border-[#E8DAC7] block aspect-[16/10]"
-              to="/shop"
+              to={`/shop?occasion=${occ.slug}`}
             >
               <img
                 src={occ.img}
@@ -461,30 +493,34 @@ export default function HomePage() {
               desc: 'Frame the moments that mean the most.',
               img: './images/hq-product-03-12-x-18-wooden-photo-frame.jpg',
               pos: '50% 50%',
+              to: '/shop?cat=Frames',
             },
             {
               title: 'PHOTO CALENDARS',
               desc: 'Make every month a memory worth remembering.',
               img: './images/hq-product-10-6-page-calendar.jpg',
               pos: '50% 72%',
+              to: '/shop?cat=Calendars',
             },
             {
               title: 'PREMIUM ALBUMS',
               desc: 'Turn your favourite photographs into timeless albums.',
               img: './images/hq-product-13-a3-premium-album.jpg',
               pos: '50% 42%',
+              to: '/shop?cat=Albums',
             },
             {
               title: 'PHOTO PRINTS',
               desc: 'Bring your photographs to life with premium-quality prints.',
               img: './images/hq-product-07-20-polaroid-photos.jpg',
               pos: '50% 35%',
+              to: '/shop?q=prints',
             },
           ].map((col) => (
             <Link
               key={col.title}
               className="group bg-[#FFFFFF] border border-[#E8DAC7] rounded-xl p-5 flex flex-col hover:border-[#B88846] transition-colors"
-              to="/shop"
+              to={col.to}
             >
               <div className="overflow-hidden rounded-lg mb-4 aspect-[4/3] bg-surface-container-low">
                 <img

@@ -36,7 +36,7 @@ function DashboardRedirect({ tab = 'overview' }) {
 }
 
 function ScrollHandler() {
-  const { pathname, hash } = useLocation();
+  const { pathname, search, hash } = useLocation();
 
   useEffect(() => {
     if (hash) {
@@ -48,7 +48,7 @@ function ScrollHandler() {
       return () => clearTimeout(timer);
     }
     window.scrollTo(0, 0);
-  }, [pathname, hash]);
+  }, [pathname, search, hash]);
 
   return null;
 }

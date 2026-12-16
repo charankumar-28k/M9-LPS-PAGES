@@ -1,19 +1,73 @@
-import React, { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { PRODUCTS, PRODUCT_CATEGORIES } from '../data/products';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { OCCASION_FILTERS, PRODUCTS, PRODUCT_CATEGORIES } from '../data/products';
 import ProductCard from '../components/ProductCard';
 import Icon from '../components/Icon';
 
+function resolveCategoryParam(rawCat) {
+  if (!rawCat) return 'All';
+  const match = PRODUCT_CATEGORIES.find(
+    (cat) => cat.toLowerCase() === String(rawCat).trim().toLowerCase()
+  );
+  return match || 'All';
+}
+
+function resolveOccasionParam(rawOccasion) {
+  if (!rawOccasion) return '';
+  const key = String(rawOccasion).trim().toLowerCase();
+  return OCCASION_FILTERS[key] ? key : '';
+}
+
 export default function ShopPage() {
-  const [activeChip, setActiveChip] = useState('All');
-  const [query, setQuery] = useState('');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [activeChip, setActiveChip] = useState(() => resolveCategoryParam(searchParams.get('cat')));
+  const [activeOccasion, setActiveOccasion] = useState(() =>
+    resolveOccasionParam(searchParams.get('occasion'))
+  );
+  const [query, setQuery] = useState(() => searchParams.get('q') || '');
   const [maxPrice, setMaxPrice] = useState(5500);
   const [sortBy, setSortBy] = useState('featured');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
+  const searchString = searchParams.toString();
+  useEffect(() => {
+    const params = new URLSearchParams(searchString);
+    setActiveChip(resolveCategoryParam(params.get('cat')));
+    setActiveOccasion(resolveOccasionParam(params.get('occasion')));
+    setQuery(params.get('q') || '');
+    setMaxPrice(5500);
+  }, [searchString]);
+
+  const syncUrlParams = (nextCat, nextQuery, nextOccasion) => {
+    const next = new URLSearchParams();
+    if (nextCat && nextCat !== 'All') next.set('cat', nextCat);
+    if (nextQuery && nextQuery.trim()) next.set('q', nextQuery.trim());
+    if (nextOccasion && OCCASION_FILTERS[nextOccasion]) next.set('occasion', nextOccasion);
+    setSearchParams(next, { replace: true });
+  };
+
+  const handleCategoryChange = (cat) => {
+    setActiveChip(cat);
+    syncUrlParams(cat, query, activeOccasion);
+  };
+
+  const handleQueryChange = (val) => {
+    setQuery(val);
+    syncUrlParams(activeChip, val, activeOccasion);
+  };
+
+  const handleClearOccasion = () => {
+    setActiveOccasion('');
+    syncUrlParams(activeChip, query, '');
+  };
+
+  const occasionConfig = activeOccasion ? OCCASION_FILTERS[activeOccasion] : null;
+
   const filteredProducts = useMemo(() => {
     const q = query.trim().toLowerCase();
+    const occasionIds = occasionConfig ? new Set(occasionConfig.ids) : null;
     let list = PRODUCTS.filter((p) => {
+      if (occasionIds && !occasionIds.has(p.id)) return false;
       if (activeChip !== 'All' && p.cat !== activeChip) return false;
       if (p.price != null && p.price > maxPrice) return false;
       if (q && !p.name.toLowerCase().includes(q) && !p.desc.toLowerCase().includes(q) && !p.cat.toLowerCase().includes(q)) {
@@ -30,13 +84,15 @@ export default function ShopPage() {
       list = [...list].reverse();
     }
     return list;
-  }, [activeChip, query, maxPrice, sortBy]);
+  }, [activeChip, occasionConfig, query, maxPrice, sortBy]);
 
   const clearAll = () => {
     setActiveChip('All');
+    setActiveOccasion('');
     setQuery('');
     setMaxPrice(5500);
     setSortBy('featured');
+    setSearchParams({}, { replace: true });
   };
 
   return (
@@ -104,7 +160,7 @@ export default function ShopPage() {
                         className="rounded border-outline-variant text-primary-container focus:ring-primary-container"
                         type="checkbox"
                         checked={checked}
-                        onChange={() => setActiveChip(cat)}
+                        onChange={() => handleCategoryChange(cat)}
                       />
                       <span
                         className={`font-body-md text-body-md ${
@@ -162,7 +218,7 @@ export default function ShopPage() {
                   placeholder="Search within products..."
                   type="text"
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+                  onChange={(e) => handleQueryChange(e.target.value)}
                 />
               </div>
 
@@ -189,6 +245,26 @@ export default function ShopPage() {
               <span className="inline-flex items-center gap-1.5 bg-surface-container-low border border-outline-variant text-on-surface font-label-sm text-label-sm px-2.5 py-1 rounded-full">
                 {activeChip === 'All' ? 'All Products' : activeChip}
               </span>
+              {occasionConfig && (
+                <button
+                  type="button"
+                  onClick={handleClearOccasion}
+                  className="inline-flex items-center gap-1.5 bg-[#F3E6D3] border border-[#B88846]/50 text-[#3F2512] font-label-sm text-label-sm px-2.5 py-1 rounded-full hover:bg-[#B88846] hover:text-white transition-colors"
+                >
+                  <span>Occasion: {occasionConfig.label}</span>
+                  <span aria-hidden="true">×</span>
+                </button>
+              )}
+              {query.trim() && (
+                <button
+                  type="button"
+                  onClick={() => handleQueryChange('')}
+                  className="inline-flex items-center gap-1.5 bg-[#F3E6D3] border border-[#B88846]/50 text-[#3F2512] font-label-sm text-label-sm px-2.5 py-1 rounded-full hover:bg-[#B88846] hover:text-white transition-colors"
+                >
+                  <span>Search: {query.trim()}</span>
+                  <span aria-hidden="true">×</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -198,7 +274,7 @@ export default function ShopPage() {
                 key={cat}
                 type="button"
                 className={activeChip === cat ? 'on' : ''}
-                onClick={() => setActiveChip(cat)}
+                onClick={() => handleCategoryChange(cat)}
               >
                 {cat}
               </button>

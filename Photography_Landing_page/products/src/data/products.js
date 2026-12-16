@@ -395,6 +395,51 @@ export const PRODUCT_CATEGORIES = [
   "Combos"
 ];
 
+export const OCCASION_FILTERS = {
+  wedding: {
+    label: 'Wedding Memories',
+    ids: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9', 'p37', 'p38', 'p39', 'p40', 'p41', 'p42'],
+  },
+  maternity: {
+    label: 'Maternity & Baby Milestones',
+    ids: ['p1', 'p2', 'p7', 'p13', 'p14', 'p15', 'p16', 'p20', 'p21', 'p22', 'p23', 'p24', 'p25'],
+  },
+  newborn: {
+    label: 'Newborn Memories',
+    ids: ['p1', 'p2', 'p13', 'p14', 'p15', 'p16', 'p17', 'p20', 'p21', 'p22', 'p23', 'p24', 'p25'],
+  },
+  family: {
+    label: 'Family & Anniversary',
+    ids: ['p1', 'p2', 'p3', 'p10', 'p11', 'p12', 'p13', 'p14', 'p18', 'p19', 'p20', 'p21', 'p22', 'p23', 'p31', 'p32'],
+  },
+  puberty: {
+    label: 'Puberty Memories',
+    ids: ['p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p9', 'p13', 'p14', 'p37', 'p38', 'p39', 'p40'],
+  },
+  festival: {
+    label: 'Festival Memories',
+    ids: ['p1', 'p2', 'p10', 'p11', 'p12', 'p13', 'p14', 'p15', 'p16', 'p17', 'p18', 'p19', 'p31', 'p32'],
+  },
+  celebration: {
+    label: 'Celebration Memories',
+    ids: ['p1', 'p2', 'p3', 'p13', 'p14', 'p15', 'p16', 'p17', 'p18', 'p19', 'p24', 'p25', 'p31', 'p32'],
+  },
+  academic: {
+    label: 'Academic Memories',
+    ids: ['p28', 'p29', 'p30', 'p33', 'p34', 'p35', 'p36', 'p43', 'p44', 'p45', 'p46', 'p47', 'p48', 'p7', 'p15', 'p16', 'p17'],
+  },
+  corporate: {
+    label: 'Corporate Memories',
+    ids: ['p5', 'p6', 'p10', 'p11', 'p12', 'p13', 'p14', 'p37', 'p38', 'p39', 'p40', 'p41', 'p42'],
+  },
+};
+
+export function isFrameRelatedProduct(product) {
+  if (!product) return false;
+  if (product.cat === 'Frames') return true;
+  return /\bframes?\b/i.test(`${product.name || ''} ${product.desc || ''}`);
+}
+
 export function formatPrice(price) {
   return price ? `₹${price.toLocaleString('en-IN')}` : 'Contact for Price';
 }

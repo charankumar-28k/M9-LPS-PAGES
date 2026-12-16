@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useStore } from '../context/StoreContext';
-import { formatPrice } from '../data/products';
+import { formatPrice, isFrameRelatedProduct } from '../data/products';
 import Icon from '../components/Icon';
 
 function formatFileSize(bytes) {
@@ -61,6 +61,7 @@ export default function ProductCustomizePage() {
   };
 
   const activePhoto = uploadedPhotos[activePhotoIdx] || uploadedPhotos[0] || null;
+  const isFrameProduct = isFrameRelatedProduct(selectedProduct);
   const previewSrc = activePhoto?.dataUrl || selectedProduct?.img || './images/hq-product-03-12-x-18-wooden-photo-frame.jpg';
 
   return (
@@ -89,7 +90,9 @@ export default function ProductCustomizePage() {
             Customize {selectedProduct?.name || 'Personalized Photo Frame'}
           </h1>
           <p className="font-body-md text-body-md text-[#6B4B2E] mt-1">
-            Upload your photographs, choose materials and templates, and preview your bespoke keepsake.
+            {isFrameProduct
+              ? 'Upload your photographs, choose materials and templates, and preview your bespoke frame.'
+              : 'Upload your photographs and choose materials, finishes, and configuration details for your order.'}
           </p>
         </div>
         <Link
@@ -101,58 +104,64 @@ export default function ProductCustomizePage() {
         </Link>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        <section className="lg:col-span-6 bg-white border border-[#E8DAC7] rounded-xl p-6 space-y-5">
-          <div className="flex items-center justify-between">
-            <h2 className="font-headline-sm text-headline-sm text-[#1E1712]">
-              Live Keepsake Proof
-            </h2>
-            <span className="px-3 py-1 rounded-full bg-[#F3E6D3] text-[#3F2512] font-label-sm text-label-sm">
-              {customization.template}
-            </span>
-          </div>
-
-          <div className="rounded-xl bg-[#F3E6D3]/50 border border-[#E8DAC7] p-6 sm:p-10 flex flex-col items-center justify-center">
-            <div className="w-full max-w-md bg-white p-4 sm:p-6 rounded-lg border-4 border-[#3F2512]/80 shadow-md">
-              <div className="aspect-[4/3] overflow-hidden rounded border border-[#E8DAC7] bg-surface-container-low">
-                <img
-                  src={previewSrc}
-                  alt={activePhoto?.name || selectedProduct?.name || 'Custom preview'}
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              <p className="mt-2 text-center font-body-sm text-body-sm text-[#6B4B2E]">
-                {customization.size} • {customization.material} • {customization.finish}
-              </p>
-              {customization.engraving && (
-                <p className="mt-1 text-center font-body-sm text-body-sm text-[#3F2512] font-medium">
-                  “{customization.engraving}”
-                </p>
-              )}
+      <div className={isFrameProduct ? 'grid grid-cols-1 lg:grid-cols-12 gap-8 items-start' : 'w-full'}>
+        {isFrameProduct && (
+          <section className="lg:col-span-6 bg-white border border-[#E8DAC7] rounded-xl p-6 space-y-5">
+            <div className="flex items-center justify-between">
+              <h2 className="font-headline-sm text-headline-sm text-[#1E1712]">
+                Live Keepsake Proof
+              </h2>
+              <span className="px-3 py-1 rounded-full bg-[#F3E6D3] text-[#3F2512] font-label-sm text-label-sm">
+                {customization.template}
+              </span>
             </div>
-          </div>
 
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-            <p className="font-body-sm text-body-sm text-[#6B4B2E]">
-              {uploadedPhotos.length > 0
-                ? `Showing ${activePhoto?.name || 'uploaded photo'} (${activePhotoIdx + 1} of ${uploadedPhotos.length})`
-                : 'No photo uploaded yet — default sample shown in frame.'}
-            </p>
-            <label className="cursor-pointer inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-[#B88846] text-white font-label-md text-label-md hover:bg-[#3F2512] transition-colors shrink-0">
-              <Icon name="cloud_upload" className="text-[18px]" />
-              <span>{isUploading ? 'Uploading…' : 'Upload Photos'}</span>
-              <input
-                type="file"
-                accept="image/*"
-                multiple
-                onChange={handlePhotoUpload}
-                className="hidden"
-              />
-            </label>
-          </div>
-        </section>
+            <div className="rounded-xl bg-[#F3E6D3]/50 border border-[#E8DAC7] p-6 sm:p-10 flex flex-col items-center justify-center">
+              <div className="w-full max-w-md bg-white p-4 sm:p-6 rounded-lg border-4 border-[#3F2512]/80 shadow-md">
+                <div className="aspect-[4/3] overflow-hidden rounded border border-[#E8DAC7] bg-surface-container-low">
+                  <img
+                    src={previewSrc}
+                    alt={activePhoto?.name || selectedProduct?.name || 'Custom preview'}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <p className="mt-2 text-center font-body-sm text-body-sm text-[#6B4B2E]">
+                  {customization.size} • {customization.material} • {customization.finish}
+                </p>
+                {customization.engraving && (
+                  <p className="mt-1 text-center font-body-sm text-body-sm text-[#3F2512] font-medium">
+                    “{customization.engraving}”
+                  </p>
+                )}
+              </div>
+            </div>
 
-        <section className="lg:col-span-6 bg-white border border-[#E8DAC7] rounded-xl p-6 sm:p-8 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+              <p className="font-body-sm text-body-sm text-[#6B4B2E]">
+                {uploadedPhotos.length > 0
+                  ? `Showing ${activePhoto?.name || 'uploaded photo'} (${activePhotoIdx + 1} of ${uploadedPhotos.length})`
+                  : 'No photo uploaded yet — default sample shown in frame.'}
+              </p>
+              <label className="cursor-pointer inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-[#B88846] text-white font-label-md text-label-md hover:bg-[#3F2512] transition-colors shrink-0">
+                <Icon name="cloud_upload" className="text-[18px]" />
+                <span>{isUploading ? 'Uploading…' : 'Upload Photos'}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={handlePhotoUpload}
+                  className="hidden"
+                />
+              </label>
+            </div>
+          </section>
+        )}
+
+        <section
+          className={`${
+            isFrameProduct ? 'lg:col-span-6' : 'w-full'
+          } bg-white border border-[#E8DAC7] rounded-xl p-6 sm:p-8 space-y-5`}
+        >
           <div className="flex items-center justify-between pb-4 border-b border-[#E8DAC7]">
             <h2 className="font-headline-sm text-headline-sm text-[#1E1712]">
               Configuration Details

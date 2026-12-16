@@ -64,6 +64,13 @@ const ICON_PATHS = {
       <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
     </>
   ),
+  wood_frame: (
+    <>
+      <rect x="3" y="3" width="18" height="18" rx="1.5" />
+      <rect x="7" y="7" width="10" height="10" rx="0.5" />
+      <path d="m3 3 4 4m14-4-4 4M3 21l4-4m14 4-4-4" />
+    </>
+  ),
   diamond: (
     <>
       <path d="M6 3h12l4 6-10 13L2 9Z" />

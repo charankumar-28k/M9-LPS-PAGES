@@ -9,22 +9,22 @@ const MEGA_MENUS = {
       {
         heading: 'Shop by Product',
         items: [
-          ['Photo Frames', '/shop'],
-          ['Photo Calendars', '/shop'],
-          ['Premium Albums', '/shop'],
-          ['Photo Prints', '/shop'],
-          ['Polaroids', '/shop'],
+          ['Photo Frames', '/shop?cat=Frames'],
+          ['Photo Calendars', '/shop?cat=Calendars'],
+          ['Premium Albums', '/shop?cat=Albums'],
+          ['Photo Prints', '/shop?q=prints'],
+          ['Polaroids', '/shop?cat=Polaroids'],
           ['Shop All Products', '/shop', true],
         ],
       },
       {
         heading: 'Combos & Sets',
         items: [
-          ['Family Memories Combo', '/shop'],
-          ['Memory Starter Combos', '/shop'],
-          ["Teacher's Memories Combos", '/shop'],
-          ['Signature Collection Combos', '/shop'],
-          ['My Gang Combos', '/shop'],
+          ['Family Memories Combo', '/shop?cat=Combos&q=Family%20Memories'],
+          ['Memory Starter Combos', '/shop?cat=Combos&q=Memory%20Starter'],
+          ["Teacher's Memories Combos", "/shop?cat=Combos&q=Teacher's%20Memories"],
+          ['Signature Collection Combos', '/shop?cat=Combos&q=Signature%20Collection'],
+          ['My Gang Combos', '/shop?cat=Combos&q=My%20Gang'],
         ],
       },
       {
@@ -42,7 +42,7 @@ const MEGA_MENUS = {
       title: 'Premium Albums',
       desc: 'Turn your favourite photographs into timeless albums.',
       cta: 'Shop Now',
-      to: '/shop',
+      to: '/shop?cat=Albums',
     },
   },
   Collections: {
@@ -50,20 +50,20 @@ const MEGA_MENUS = {
       {
         heading: 'By Occasion',
         items: [
-          ['Wedding Memories', '/shop'],
-          ['Maternity & Baby Milestones', '/shop'],
-          ['Newborn Memories', '/shop'],
-          ['Family & Anniversary', '/shop'],
-          ['Puberty Memories', '/shop'],
+          ['Wedding Memories', '/shop?occasion=wedding'],
+          ['Maternity & Baby Milestones', '/shop?occasion=maternity'],
+          ['Newborn Memories', '/shop?occasion=newborn'],
+          ['Family & Anniversary', '/shop?occasion=family'],
+          ['Puberty Memories', '/shop?occasion=puberty'],
         ],
       },
       {
         heading: 'Celebrate & Learn',
         items: [
-          ['Festival Memories', '/shop'],
-          ['Celebration Memories', '/shop'],
-          ['Academic Memories', '/shop'],
-          ['Corporate Memories', '/shop'],
+          ['Festival Memories', '/shop?occasion=festival'],
+          ['Celebration Memories', '/shop?occasion=celebration'],
+          ['Academic Memories', '/shop?occasion=academic'],
+          ['Corporate Memories', '/shop?occasion=corporate'],
           ['All Collections', '/collections', true],
         ],
       },
@@ -72,8 +72,8 @@ const MEGA_MENUS = {
       img: './images/occasion-wedding.jpg',
       title: 'Wedding Memories',
       desc: 'Preserve every ritual, rhythm and smile.',
-      cta: 'Explore Collections',
-      to: '/collections',
+      cta: 'Explore Wedding Collection',
+      to: '/shop?occasion=wedding',
     },
   },
   'About Us': {
@@ -81,16 +81,16 @@ const MEGA_MENUS = {
       {
         heading: 'Who We Are',
         items: [
-          ['Our Story & Craftsmanship', '/about'],
-          ['Milestones Since 2001', '/about'],
-          ['Our Promise', '/about'],
-          ['Customer Stories', '/about'],
+          ['Our Story & Craftsmanship', '/about#story'],
+          ['Milestones Since 2001', '/about#milestones'],
+          ['Our Promise', '/about#promise'],
+          ['Customer Stories', '/about#stories'],
         ],
       },
       {
         heading: 'Help & Policies',
         items: [
-          ['Shipping, Returns & Privacy', '/policies'],
+          ['Shipping, Returns & Privacy', '/policies#privacy'],
           ['Frequently Asked Questions', '/contact#faq'],
           ['Contact Us', '/contact'],
         ],
@@ -101,7 +101,7 @@ const MEGA_MENUS = {
       title: 'Since 2001',
       desc: 'Quality, creativity and thoughtful craftsmanship.',
       cta: 'Discover Our Story',
-      to: '/about',
+      to: '/about#milestones',
     },
   },
 };
@@ -149,7 +149,7 @@ export default function Header() {
   useEffect(() => {
     setOpenMenu(null);
     setMobileMenuOpen(false);
-  }, [location.pathname]);
+  }, [location.pathname, location.search]);
 
   useEffect(() => {
     const onDocClick = (e) => {

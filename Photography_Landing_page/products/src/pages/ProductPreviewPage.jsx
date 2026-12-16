@@ -1,12 +1,13 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useStore } from '../context/StoreContext';
-import { formatPrice } from '../data/products';
+import { formatPrice, isFrameRelatedProduct } from '../data/products';
 import Icon from '../components/Icon';
 
 export default function ProductPreviewPage() {
   const navigate = useNavigate();
   const { selectedProduct, addToCart, uploadedPhotos, customization } = useStore();
+  const isFrameProduct = isFrameRelatedProduct(selectedProduct);
   const primaryPhoto = uploadedPhotos[0]?.dataUrl || selectedProduct?.img || './images/hq-product-03-12-x-18-wooden-photo-frame.jpg';
 
   return (
@@ -28,7 +29,13 @@ export default function ProductPreviewPage() {
 
       <div className="bg-white border border-[#E8DAC7] rounded-xl p-6 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
         <div className="lg:col-span-7 bg-[#F3E6D3]/50 border border-[#E8DAC7] rounded-xl p-6 sm:p-10 flex flex-col items-center">
-          <div className="w-full max-w-lg bg-white p-5 sm:p-8 rounded-lg border-4 border-[#3F2512] ambient-shadow">
+          <div
+            className={`w-full max-w-lg bg-white rounded-lg ambient-shadow ${
+              isFrameProduct
+                ? 'p-5 sm:p-8 border-4 border-[#3F2512]'
+                : 'p-4 border border-[#E8DAC7]'
+            }`}
+          >
             <div className="aspect-[4/3] overflow-hidden rounded border border-[#E8DAC7]">
               <img
                 src={primaryPhoto}
