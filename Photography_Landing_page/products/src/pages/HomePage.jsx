@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PRODUCTS } from '../data/products';
-import ProductCard from '../components/ProductCard';
+import ProductGrid from '../components/ProductGrid';
 import Icon from '../components/Icon';
 
 const HERO_SLIDES = [
@@ -561,11 +561,10 @@ export default function HomePage() {
             View All New Arrivals →
           </Link>
         </div>
-        <div className="m9-product-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5">
-          {NEWEST_ARRIVALS.map((product) => (
-            <ProductCard key={product.id} product={product} />
-          ))}
-        </div>
+        <ProductGrid
+          products={NEWEST_ARRIVALS}
+          className="m9-product-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5"
+        />
       </section>
 
       {/* Experience the Art of Preserving Memories */}

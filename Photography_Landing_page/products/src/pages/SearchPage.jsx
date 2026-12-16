@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PRODUCTS } from '../data/products';
-import ProductCard from '../components/ProductCard';
+import ProductGrid from '../components/ProductGrid';
 import Icon from '../components/Icon';
 
 const RECENT_SEARCHES = ['Walnut Frame', 'Wedding Album', 'Desk Calendar'];
@@ -101,11 +101,10 @@ export default function SearchPage() {
           </Link>
         </div>
 
-        <div className="m9-product-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {results.map((product) => (
-            <ProductCard key={product.id} product={product} />
-          ))}
-        </div>
+        <ProductGrid
+          products={results}
+          className="m9-product-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5"
+        />
       </section>
     </main>
   );

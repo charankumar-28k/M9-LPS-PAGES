@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { PRODUCTS, formatPrice } from '../data/products';
 import { getUserDashboardUrl, isCustomerAuthenticated, redirectToLogin } from '../utils/dashboardUrl';
 import { useStore } from '../context/StoreContext';
-import ProductCard from '../components/ProductCard';
+import ProductGrid from '../components/ProductGrid';
 import Icon from '../components/Icon';
 
 const SIZES = ['8 × 10 in', '12 × 16 in (+₹450)', '16 × 20 in (+₹850)'];
@@ -320,11 +320,10 @@ export default function ProductDetailsPage() {
             View All →
           </Link>
         </div>
-        <div className="m9-product-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {relatedProducts.map((p) => (
-            <ProductCard key={p.id} product={p} />
-          ))}
-        </div>
+        <ProductGrid
+          products={relatedProducts}
+          className="m9-product-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5"
+        />
       </section>
     </main>
   );

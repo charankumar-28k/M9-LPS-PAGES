@@ -5,13 +5,14 @@ import { useStore } from '../context/StoreContext';
 import { isCustomerAuthenticated, redirectToLogin } from '../utils/dashboardUrl';
 import Icon from './Icon';
 
-export default function ProductCard({ product }) {
+export default function ProductCard({ product, mobileVariant = '' }) {
   const { selectProduct, wishlistIds, toggleWishlist } = useStore();
   const isWishlisted = isCustomerAuthenticated() && wishlistIds.includes(product.id);
+  const variantClass = mobileVariant ? `m9-fk-card m9-fk-${mobileVariant}` : '';
 
   return (
     <article
-      className="product-card group bg-[#FFFFFF] border border-[#E8DAC7] rounded-xl p-3.5 flex flex-col justify-between transition-all duration-200 hover:border-[#B88846] hover:ambient-shadow"
+      className={`product-card group bg-[#FFFFFF] border border-[#E8DAC7] rounded-xl p-3.5 flex flex-col justify-between transition-all duration-200 hover:border-[#B88846] hover:ambient-shadow ${variantClass}`}
       data-cat={product.cat}
     >
       <div>
@@ -52,29 +53,40 @@ export default function ProductCard({ product }) {
         </div>
 
         <Link to="/product-details" onClick={() => selectProduct(product.id)}>
-          <h3 className="m9-pc-title font-title-md text-title-md text-[#1E1712] tracking-[-0.01em] leading-[1.35] mb-1 line-clamp-1 group-hover:text-primary transition-colors">
-            {product.name}
-          </h3>
+          {mobileVariant ? (
+            <p className="m9-fk-caption font-body-sm text-[#6B4B2E] line-clamp-1 mb-0.5">
+              <strong className="font-semibold text-[#1E1712]">{product.name}</strong>{' '}
+              <span>{product.desc}</span>
+            </p>
+          ) : (
+            <h3 className="m9-pc-title font-title-md text-title-md text-[#1E1712] tracking-[-0.01em] leading-[1.35] mb-1 line-clamp-1 group-hover:text-primary transition-colors">
+              {product.name}
+            </h3>
+          )}
         </Link>
-        <p className="m9-pc-desc font-body-sm text-body-sm text-[#6B4B2E] line-clamp-2 mb-3">
-          {product.desc}
-        </p>
+        {!mobileVariant && (
+          <p className="m9-pc-desc font-body-sm text-body-sm text-[#6B4B2E] line-clamp-2 mb-3">
+            {product.desc}
+          </p>
+        )}
       </div>
 
       <div className="m9-pc-footer flex items-center justify-between pt-2.5 border-t border-[#E8DAC7]/50">
         <span className="m9-pc-price font-primaryFont text-[length:var(--fs-price-card)] font-bold tracking-[-0.015em] text-[#3F2512] tabular-nums">
           {formatPrice(product.price)}
         </span>
-        <div className="flex items-center gap-2">
-          <Link
-            aria-label={`View ${product.name}`}
-            to="/product-details"
-            onClick={() => selectProduct(product.id)}
-            className="m9-pc-cta w-9 h-9 rounded-full bg-[#B88846] border border-[#B88846] text-white flex items-center justify-center hover:bg-[#3F2512] hover:border-[#3F2512] hover:scale-105 transition-all duration-200"
-          >
-            <Icon name="arrow_forward" className="text-[18px]" />
-          </Link>
-        </div>
+        {!mobileVariant && (
+          <div className="flex items-center gap-2">
+            <Link
+              aria-label={`View ${product.name}`}
+              to="/product-details"
+              onClick={() => selectProduct(product.id)}
+              className="m9-pc-cta w-9 h-9 rounded-full bg-[#B88846] border border-[#B88846] text-white flex items-center justify-center hover:bg-[#3F2512] hover:border-[#3F2512] hover:scale-105 transition-all duration-200"
+            >
+              <Icon name="arrow_forward" className="text-[18px]" />
+            </Link>
+          </div>
+        )}
       </div>
     </article>
   );

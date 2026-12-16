@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { OCCASION_FILTERS, PRODUCTS, PRODUCT_CATEGORIES } from '../data/products';
-import ProductCard from '../components/ProductCard';
+import ProductGrid from '../components/ProductGrid';
 import Icon from '../components/Icon';
 
 function resolveCategoryParam(rawCat) {
@@ -354,11 +354,10 @@ export default function ShopPage() {
             ))}
           </div>
 
-          <div className="m9-product-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-            {filteredProducts.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </div>
+          <ProductGrid
+            products={filteredProducts}
+            className="m9-product-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5"
+          />
 
           {filteredProducts.length === 0 && (
             <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-10 text-center mt-4">
