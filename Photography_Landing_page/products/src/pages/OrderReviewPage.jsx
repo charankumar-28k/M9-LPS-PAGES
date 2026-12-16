@@ -1,14 +1,15 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useStore } from '../context/StoreContext';
 import { formatPrice } from '../data/products';
 import Icon from '../components/Icon';
 
 export default function OrderReviewPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const {
     cartItems,
-    cartCount,
+    buyNowItem,
     selectedProduct,
     uploadedPhotos,
     customization,
@@ -17,11 +18,20 @@ export default function OrderReviewPage() {
     checkoutPrefs,
     updateCheckoutPrefs,
     checkoutTotals,
+    computeTotals,
     selectProduct,
   } = useStore();
 
+  const isBuyNow = searchParams.get('mode') === 'buy-now' && Boolean(buyNowItem);
+  const checkoutItems = isBuyNow ? [buyNowItem] : cartItems;
+  const checkoutCount = checkoutItems.reduce(
+    (sum, item) => sum + Math.max(1, Number(item.qty) || 1),
+    0
+  );
+  const activeTotals = isBuyNow ? computeTotals(checkoutItems) : checkoutTotals;
+
   const [pointsInput, setPointsInput] = useState(
-    checkoutTotals.appliedPoints > 0 ? String(checkoutTotals.appliedPoints) : ''
+    activeTotals.appliedPoints > 0 ? String(activeTotals.appliedPoints) : ''
   );
   const [agreedTerms, setAgreedTerms] = useState(true);
   const [termsError, setTermsError] = useState('');
@@ -33,7 +43,7 @@ export default function OrderReviewPage() {
       setPointsInput('');
       return;
     }
-    const maxAllowed = Math.min(checkoutTotals.availablePoints, Math.max(0, checkoutTotals.subtotal));
+    const maxAllowed = Math.min(activeTotals.availablePoints, Math.max(0, activeTotals.subtotal));
     const applied = Math.min(maxAllowed, num);
     updateCheckoutPrefs({ appliedPoints: applied });
     setPointsInput(String(applied));
@@ -44,7 +54,7 @@ export default function OrderReviewPage() {
       setTermsError('Please accept the Terms & Conditions to continue.');
       return;
     }
-    navigate('/payment');
+    navigate(isBuyNow ? '/payment?mode=buy-now' : '/payment');
   };
 
   return (
@@ -66,7 +76,7 @@ export default function OrderReviewPage() {
           </li>
           <li aria-hidden="true" className="flex-1 h-px mx-3 bg-primary-container" />
           <li className="flex items-center gap-2.5 shrink-0">
-            <Link className="flex items-center gap-2.5 group" to="/checkout">
+            <Link className="flex items-center gap-2.5 group" to={isBuyNow ? '/checkout?mode=buy-now' : '/checkout'}>
               <span className="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0">
                 <Icon name="check" className="text-[18px]" />
               </span>
@@ -116,14 +126,14 @@ export default function OrderReviewPage() {
         <div className="lg:col-span-7 space-y-6">
           <div className="flex items-center justify-between">
             <h2 className="font-headline-md text-headline-md text-on-surface">
-              Selected Products ({cartCount} {cartCount === 1 ? 'Item' : 'Items'})
+              Selected Products ({checkoutCount} {checkoutCount === 1 ? 'Item' : 'Items'})
             </h2>
             <span className="font-body-sm text-body-sm text-on-surface-variant">
               All customizations &amp; uploads
             </span>
           </div>
 
-          {cartItems.map((item) => {
+          {checkoutItems.map((item) => {
             const qty = Math.max(1, Number(item.qty) || 1);
             const lineTotal = (Number(item.unitPrice) || 0) * qty;
             return (
@@ -263,7 +273,7 @@ export default function OrderReviewPage() {
                   Ready for Production
                 </div>
                 <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">
-                  {cartItems.length} item(s) verified
+                  {checkoutItems.length} item(s) verified
                 </p>
               </div>
             </div>
@@ -279,40 +289,40 @@ export default function OrderReviewPage() {
               <div className="flex justify-between">
                 <dt className="text-on-surface-variant">Product Item Price</dt>
                 <dd className="text-on-surface font-medium">
-                  ₹{checkoutTotals.subtotal.toLocaleString('en-IN')}
+                  ₹{activeTotals.subtotal.toLocaleString('en-IN')}
                 </dd>
               </div>
               <div className="flex justify-between">
                 <dt className="text-on-surface-variant">Quantity</dt>
                 <dd className="text-on-surface font-medium">
-                  {cartCount} Item(s) ({uploadedPhotos.length} Photos)
+                  {checkoutCount} Item(s) ({uploadedPhotos.length} Photos)
                 </dd>
               </div>
               <div className="flex justify-between">
                 <dt className="text-on-surface-variant">Delivery Charges</dt>
                 <dd className="text-primary font-medium">
-                  {checkoutTotals.deliveryCharge === 0
+                  {activeTotals.deliveryCharge === 0
                     ? 'Complimentary'
-                    : `₹${checkoutTotals.deliveryCharge.toLocaleString('en-IN')}`}
+                    : `₹${activeTotals.deliveryCharge.toLocaleString('en-IN')}`}
                 </dd>
               </div>
               <div className="flex justify-between">
                 <dt className="text-on-surface-variant">Applicable Taxes (Estimated)</dt>
                 <dd className="text-on-surface font-medium">
-                  ₹{checkoutTotals.taxes.toLocaleString('en-IN')}
+                  ₹{activeTotals.taxes.toLocaleString('en-IN')}
                 </dd>
               </div>
               <div className="flex justify-between">
                 <dt className="text-on-surface-variant">Loyalty Points Discount</dt>
                 <dd className="text-primary font-medium">
-                  −₹{checkoutTotals.appliedPoints.toLocaleString('en-IN')}
+                  −₹{activeTotals.appliedPoints.toLocaleString('en-IN')}
                 </dd>
               </div>
             </dl>
             <div className="mt-5 pt-4 border-t border-outline-variant flex items-baseline justify-between">
               <span className="font-title-md text-title-md text-on-surface">Final Payable Amount</span>
               <span className="font-headline-lg text-headline-lg text-on-surface tabular-nums">
-                ₹{checkoutTotals.total.toLocaleString('en-IN')}
+                ₹{activeTotals.total.toLocaleString('en-IN')}
               </span>
             </div>
           </section>
@@ -330,13 +340,13 @@ export default function OrderReviewPage() {
               <div className="bg-surface-container-lowest border border-outline-variant rounded-lg p-3">
                 <span className="text-on-surface-variant block">Available Points</span>
                 <span className="font-title-md text-title-md text-on-surface">
-                  {checkoutTotals.availablePoints} pts
+                  {activeTotals.availablePoints} pts
                 </span>
               </div>
               <div className="bg-surface-container-lowest border border-outline-variant rounded-lg p-3">
                 <span className="text-on-surface-variant block">Applied on Order</span>
                 <span className="font-title-md text-title-md text-primary">
-                  {checkoutTotals.appliedPoints} pts
+                  {activeTotals.appliedPoints} pts
                 </span>
               </div>
             </div>
@@ -348,7 +358,7 @@ export default function OrderReviewPage() {
                 id="points-input"
                 type="number"
                 min="0"
-                max={checkoutTotals.availablePoints}
+                max={activeTotals.availablePoints}
                 value={pointsInput}
                 onChange={(e) => setPointsInput(e.target.value)}
                 placeholder="Enter points (max 450)"

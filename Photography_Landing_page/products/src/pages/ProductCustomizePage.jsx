@@ -17,6 +17,7 @@ export default function ProductCustomizePage() {
   const {
     selectedProduct,
     addToCart,
+    startBuyNow,
     uploadedPhotos,
     addUploadedPhotos,
     removeUploadedPhoto,
@@ -268,8 +269,8 @@ export default function ProductCustomizePage() {
                   redirectToLogin('/product-customize');
                   return;
                 }
-                addToCart(1);
-                navigate('/checkout');
+                startBuyNow(1);
+                navigate('/checkout?mode=buy-now');
               }}
             >
               <Icon name="shopping_bag" className="text-[18px]" />

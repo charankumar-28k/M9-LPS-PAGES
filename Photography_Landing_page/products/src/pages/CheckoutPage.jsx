@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useStore } from '../context/StoreContext';
 import { formatPrice } from '../data/products';
 import Icon from '../components/Icon';
@@ -20,10 +20,11 @@ const EMPTY_ADDRESS_FORM = {
 
 export default function CheckoutPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { profile, updateProfile } = useSharedCustomerProfile();
   const {
     cartItems,
-    cartCount,
+    buyNowItem,
     addresses,
     selectedAddress,
     selectAddress,
@@ -36,7 +37,16 @@ export default function CheckoutPage() {
     checkoutPrefs,
     updateCheckoutPrefs,
     checkoutTotals,
+    computeTotals,
   } = useStore();
+
+  const isBuyNow = searchParams.get('mode') === 'buy-now' && Boolean(buyNowItem);
+  const checkoutItems = isBuyNow ? [buyNowItem] : cartItems;
+  const checkoutCount = checkoutItems.reduce(
+    (sum, item) => sum + Math.max(1, Number(item.qty) || 1),
+    0
+  );
+  const activeTotals = isBuyNow ? computeTotals(checkoutItems) : checkoutTotals;
 
   const resolvedCustomer = {
     name: profile?.fullName || customerInfo?.name || 'Ananya Sharma',
@@ -54,7 +64,7 @@ export default function CheckoutPage() {
   const [addressError, setAddressError] = useState('');
 
   const [pointsInput, setPointsInput] = useState(
-    checkoutTotals.appliedPoints > 0 ? String(checkoutTotals.appliedPoints) : ''
+    activeTotals.appliedPoints > 0 ? String(activeTotals.appliedPoints) : ''
   );
   const [pointsNotice, setPointsNotice] = useState('');
   const [checkoutError, setCheckoutError] = useState('');
@@ -158,7 +168,7 @@ export default function CheckoutPage() {
       setPointsNotice('Cleared applied loyalty points.');
       return;
     }
-    const maxAllowed = Math.min(checkoutTotals.availablePoints, Math.max(0, checkoutTotals.subtotal));
+    const maxAllowed = Math.min(activeTotals.availablePoints, Math.max(0, activeTotals.subtotal));
     const applied = Math.min(maxAllowed, num);
     updateCheckoutPrefs({ appliedPoints: applied });
     setPointsInput(String(applied));
@@ -174,7 +184,7 @@ export default function CheckoutPage() {
       setCheckoutError('Please add and select a delivery address before continuing.');
       return;
     }
-    navigate('/order-review');
+    navigate(isBuyNow ? '/order-review?mode=buy-now' : '/order-review');
   };
 
   return (
@@ -682,12 +692,12 @@ export default function CheckoutPage() {
             <div className="flex items-center justify-between pb-3 border-b border-outline-variant mb-4">
               <h2 className="font-headline-sm text-headline-sm text-on-surface">Order Summary</h2>
               <span className="px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">
-                {cartCount} {cartCount === 1 ? 'ITEM' : 'ITEMS'}
+                {checkoutCount} {checkoutCount === 1 ? 'ITEM' : 'ITEMS'}
               </span>
             </div>
 
             <div className="space-y-3 mb-4 pb-4 border-b border-outline-variant">
-              {cartItems.length === 0 ? (
+              {checkoutItems.length === 0 ? (
                 <p className="font-body-sm text-body-sm text-on-surface-variant">
                   Your cart is currently empty.{' '}
                   <Link to="/shop" className="text-primary underline">
@@ -695,7 +705,7 @@ export default function CheckoutPage() {
                   </Link>
                 </p>
               ) : (
-                cartItems.map((item) => {
+                checkoutItems.map((item) => {
                   const qty = Math.max(1, Number(item.qty) || 1);
                   const lineTotal = (Number(item.unitPrice) || 0) * qty;
                   return (
@@ -723,9 +733,9 @@ export default function CheckoutPage() {
               <div className="flex items-center justify-between">
                 <span className="font-label-sm text-label-sm text-[#3F2512] flex items-center gap-1">
                   <Icon name="stars" className="text-[16px] text-[#B88846]" />
-                  Loyalty Points ({checkoutTotals.availablePoints} available)
+                  Loyalty Points ({activeTotals.availablePoints} available)
                 </span>
-                {checkoutTotals.appliedPoints > 0 && (
+                {activeTotals.appliedPoints > 0 && (
                   <button
                     type="button"
                     onClick={() => {
@@ -743,7 +753,7 @@ export default function CheckoutPage() {
                 <input
                   type="number"
                   min="0"
-                  max={checkoutTotals.availablePoints}
+                  max={activeTotals.availablePoints}
                   value={pointsInput}
                   onChange={(e) => setPointsInput(e.target.value)}
                   onKeyDown={(e) => {
@@ -767,7 +777,7 @@ export default function CheckoutPage() {
                 <p className="font-body-sm text-xs text-primary font-medium">{pointsNotice}</p>
               )}
               <p className="font-body-sm text-[11px] text-[#6B4B2E]">
-                Redeem up to {checkoutTotals.availablePoints} points (1 pt = ₹1 discount).
+                Redeem up to {activeTotals.availablePoints} points (1 pt = ₹1 discount).
               </p>
             </div>
 
@@ -775,35 +785,35 @@ export default function CheckoutPage() {
               <div className="flex items-center justify-between font-body-md text-body-md text-on-surface-variant">
                 <span>Subtotal</span>
                 <span className="text-on-surface font-medium">
-                  ₹{checkoutTotals.subtotal.toLocaleString('en-IN')}
+                  ₹{activeTotals.subtotal.toLocaleString('en-IN')}
                 </span>
               </div>
               <div className="flex items-center justify-between font-body-md text-body-md text-on-surface-variant">
                 <span>Delivery Charge</span>
                 <span className="text-primary font-medium">
-                  {checkoutTotals.deliveryCharge === 0
+                  {activeTotals.deliveryCharge === 0
                     ? 'Free'
-                    : `₹${checkoutTotals.deliveryCharge.toLocaleString('en-IN')}`}
+                    : `₹${activeTotals.deliveryCharge.toLocaleString('en-IN')}`}
                 </span>
               </div>
               <div className="flex items-center justify-between font-body-md text-body-md text-on-surface-variant">
                 <span>Estimated Taxes</span>
                 <span className="text-on-surface font-medium">
-                  ₹{checkoutTotals.taxes.toLocaleString('en-IN')}
+                  ₹{activeTotals.taxes.toLocaleString('en-IN')}
                 </span>
               </div>
-              {checkoutTotals.appliedPoints > 0 && (
+              {activeTotals.appliedPoints > 0 && (
                 <div className="flex items-center justify-between font-body-md text-body-md text-primary">
-                  <span>Loyalty Discount ({checkoutTotals.appliedPoints} pts)</span>
+                  <span>Loyalty Discount ({activeTotals.appliedPoints} pts)</span>
                   <span className="font-medium">
-                    −₹{checkoutTotals.appliedPoints.toLocaleString('en-IN')}
+                    −₹{activeTotals.appliedPoints.toLocaleString('en-IN')}
                   </span>
                 </div>
               )}
               <div className="pt-2 border-t border-outline-variant flex items-center justify-between">
                 <span className="font-title-md text-title-md text-on-surface">Estimated Total</span>
                 <span className="font-headline-sm text-headline-sm text-on-surface">
-                  ₹{checkoutTotals.total.toLocaleString('en-IN')}
+                  ₹{activeTotals.total.toLocaleString('en-IN')}
                 </span>
               </div>
             </div>

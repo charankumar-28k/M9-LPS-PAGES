@@ -185,9 +185,63 @@ function readFileAsOptimizedDataUrl(file) {
   });
 }
 
+const BUY_NOW_STORAGE_KEY = 'm9_product_buy_now_v1';
+
+function readStoredSessionJson(key, fallback) {
+  try {
+    const raw = sessionStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function buildCheckoutItem(source, qty = 1, customItem = null, customization = {}) {
+  const safeQty = Math.max(1, Number(qty) || 1);
+  const itemId = source?.id || 'p14';
+  const itemSpecs =
+    customItem?.specs ||
+    [customization?.size, customization?.material, customization?.finish].filter(Boolean).join(' • ');
+  const itemEngraving = customItem?.engraving ?? customization?.engraving ?? '';
+  const unitPrice = Number(customItem?.unitPrice ?? source?.price) || 1299;
+
+  return {
+    key: `item-${itemId}-${Date.now()}`,
+    id: itemId,
+    cat: source?.cat || 'Photo Keepsakes',
+    name: source?.name || 'Personalized Keepsake',
+    specs: itemSpecs || source?.desc || '',
+    engraving: itemEngraving,
+    unitPrice,
+    qty: safeQty,
+    img: source?.img || './images/thumb-frame.jpg',
+  };
+}
+
+function computeTotalsForItems(items, deliveryMethod, appliedPointsPref) {
+  const subtotal = (items || []).reduce(
+    (sum, item) => sum + (Number(item.unitPrice) || 0) * Math.max(1, Number(item.qty) || 1),
+    0
+  );
+  const deliveryCharge = deliveryMethod === 'express' && subtotal > 0 ? 149 : 0;
+  const taxes = subtotal > 0 ? Math.round(subtotal * 0.09) : 0;
+  const maxPoints = Math.min(450, Math.max(0, subtotal));
+  const appliedPoints = Math.min(maxPoints, Math.max(0, Number(appliedPointsPref) || 0));
+  const total = Math.max(0, subtotal + deliveryCharge + taxes - appliedPoints);
+  return {
+    subtotal,
+    deliveryCharge,
+    taxes,
+    availablePoints: 450,
+    appliedPoints,
+    total,
+  };
+}
+
 export function StoreProvider({ children }) {
   const [selectedProductId, setSelectedProductId] = useState(readStoredPid);
   const [wishlistIds, setWishlistIds] = useState(readStoredWishlist);
+  const [buyNowItem, setBuyNowItem] = useState(() => readStoredSessionJson(BUY_NOW_STORAGE_KEY, null));
   const [cartItems, setCartItems] = useState(() => {
     const stored = readStoredJson(CART_ITEMS_STORAGE_KEY, null);
     return Array.isArray(stored) ? stored : DEFAULT_CART_ITEMS;
@@ -342,33 +396,28 @@ export function StoreProvider({ children }) {
 
   const addToCart = useCallback(
     (qty = 1, customItem = null) => {
-      const safeQty = Math.max(1, Number(qty) || 1);
-      const source = customItem || selectedProduct;
-      const itemId = source?.id || 'p14';
-      const itemSpecs =
-        customItem?.specs ||
-        [customization?.size, customization?.material, customization?.finish].filter(Boolean).join(' • ');
-      const itemEngraving = customItem?.engraving ?? customization?.engraving ?? '';
-      const unitPrice = Number(customItem?.unitPrice ?? source?.price) || 1299;
+      const nextItem = buildCheckoutItem(
+        customItem || selectedProduct,
+        qty,
+        customItem,
+        customization
+      );
 
       setCartItems((prev) => {
-        const existingIdx = prev.findIndex((it) => it.id === itemId && it.specs === itemSpecs);
+        const existingIdx = prev.findIndex(
+          (it) => it.id === nextItem.id && it.specs === nextItem.specs
+        );
         if (existingIdx >= 0) {
           return prev.map((it, idx) =>
-            idx === existingIdx ? { ...it, qty: Math.min(99, (Number(it.qty) || 1) + safeQty) } : it
+            idx === existingIdx
+              ? { ...it, qty: Math.min(99, (Number(it.qty) || 1) + nextItem.qty) }
+              : it
           );
         }
         return [
           {
-            key: `cart-${itemId}-${Date.now()}`,
-            id: itemId,
-            cat: source?.cat || 'Photo Keepsakes',
-            name: source?.name || 'Personalized Keepsake',
-            specs: itemSpecs || source?.desc || '',
-            engraving: itemEngraving,
-            unitPrice,
-            qty: safeQty,
-            img: source?.img || './images/thumb-frame.jpg',
+            ...nextItem,
+            key: `cart-${nextItem.id}-${Date.now()}`,
           },
           ...prev,
         ];
@@ -376,6 +425,32 @@ export function StoreProvider({ children }) {
     },
     [selectedProduct, customization]
   );
+
+  const startBuyNow = useCallback(
+    (qty = 1, customItem = null) => {
+      const nextItem = {
+        ...buildCheckoutItem(customItem || selectedProduct, qty, customItem, customization),
+        key: `buynow-${(customItem || selectedProduct)?.id || 'p14'}-${Date.now()}`,
+      };
+      setBuyNowItem(nextItem);
+      try {
+        sessionStorage.setItem(BUY_NOW_STORAGE_KEY, JSON.stringify(nextItem));
+      } catch {
+        // Ignore storage errors
+      }
+      return nextItem;
+    },
+    [selectedProduct, customization]
+  );
+
+  const clearBuyNow = useCallback(() => {
+    setBuyNowItem(null);
+    try {
+      sessionStorage.removeItem(BUY_NOW_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
 
   const updateCartItemQty = useCallback((itemKey, nextQty) => {
     const parsed = Math.max(1, Math.min(99, Math.floor(Number(nextQty) || 1)));
@@ -488,25 +563,25 @@ export function StoreProvider({ children }) {
     setCheckoutPrefs((prev) => ({ ...prev, ...patch }));
   }, []);
 
-  const checkoutTotals = useMemo(() => {
-    const subtotal = cartItems.reduce(
-      (sum, item) => sum + (Number(item.unitPrice) || 0) * Math.max(1, Number(item.qty) || 1),
-      0
-    );
-    const deliveryCharge = checkoutPrefs.deliveryMethod === 'express' && subtotal > 0 ? 149 : 0;
-    const taxes = subtotal > 0 ? Math.round(subtotal * 0.09) : 0;
-    const maxPoints = Math.min(450, Math.max(0, subtotal));
-    const appliedPoints = Math.min(maxPoints, Math.max(0, Number(checkoutPrefs.appliedPoints) || 0));
-    const total = Math.max(0, subtotal + deliveryCharge + taxes - appliedPoints);
-    return {
-      subtotal,
-      deliveryCharge,
-      taxes,
-      availablePoints: 450,
-      appliedPoints,
-      total,
-    };
-  }, [cartItems, checkoutPrefs.deliveryMethod, checkoutPrefs.appliedPoints]);
+  const checkoutTotals = useMemo(
+    () =>
+      computeTotalsForItems(
+        cartItems,
+        checkoutPrefs.deliveryMethod,
+        checkoutPrefs.appliedPoints
+      ),
+    [cartItems, checkoutPrefs.deliveryMethod, checkoutPrefs.appliedPoints]
+  );
+
+  const computeTotals = useCallback(
+    (items) =>
+      computeTotalsForItems(
+        items,
+        checkoutPrefs.deliveryMethod,
+        checkoutPrefs.appliedPoints
+      ),
+    [checkoutPrefs.deliveryMethod, checkoutPrefs.appliedPoints]
+  );
 
   const value = useMemo(
     () => ({
@@ -519,6 +594,9 @@ export function StoreProvider({ children }) {
       cartCount,
       setCartCount,
       addToCart,
+      buyNowItem,
+      startBuyNow,
+      clearBuyNow,
       updateCartItemQty,
       removeCartItem,
       uploadedPhotos,
@@ -540,6 +618,7 @@ export function StoreProvider({ children }) {
       checkoutPrefs,
       updateCheckoutPrefs,
       checkoutTotals,
+      computeTotals,
       lastOrderSummary,
       setLastOrderSummary,
     }),
@@ -553,6 +632,9 @@ export function StoreProvider({ children }) {
       cartCount,
       setCartCount,
       addToCart,
+      buyNowItem,
+      startBuyNow,
+      clearBuyNow,
       updateCartItemQty,
       removeCartItem,
       uploadedPhotos,
@@ -574,6 +656,7 @@ export function StoreProvider({ children }) {
       checkoutPrefs,
       updateCheckoutPrefs,
       checkoutTotals,
+      computeTotals,
       lastOrderSummary,
     ]
   );

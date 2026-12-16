@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useStore } from '../context/StoreContext';
 import { createOrderZipBundle } from '../utils/zipBuilder';
 import Icon from '../components/Icon';
@@ -29,9 +29,12 @@ const PAYMENT_METHODS = [
 
 export default function PaymentPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { profile } = useSharedCustomerProfile();
   const {
     cartItems,
+    buyNowItem,
+    clearBuyNow,
     selectedProduct,
     uploadedPhotos,
     customization,
@@ -39,6 +42,7 @@ export default function PaymentPage() {
     customerInfo,
     checkoutPrefs,
     checkoutTotals,
+    computeTotals,
     setLastOrderSummary,
   } = useStore();
   const [submitting, setSubmitting] = useState(false);
@@ -47,11 +51,15 @@ export default function PaymentPage() {
   const [cardDraft, setCardDraft] = useState({ number: '', expiry: '', cvv: '', name: '' });
   const [selectedBank, setSelectedBank] = useState('HDFC Bank');
 
+  const isBuyNow = searchParams.get('mode') === 'buy-now' && Boolean(buyNowItem);
+  const checkoutItems = isBuyNow ? [buyNowItem] : cartItems;
+  const activeTotals = isBuyNow ? computeTotals(checkoutItems) : checkoutTotals;
+
   const productTitle =
-    cartItems.length > 1
-      ? `${cartItems[0].name} (+${cartItems.length - 1} more)`
-      : cartItems[0]?.name || selectedProduct?.name || 'Luxury Wedding Album & Keepsakes';
-  const productPrice = `₹${checkoutTotals.total.toLocaleString('en-IN')}`;
+    checkoutItems.length > 1
+      ? `${checkoutItems[0].name} (+${checkoutItems.length - 1} more)`
+      : checkoutItems[0]?.name || selectedProduct?.name || 'Luxury Wedding Album & Keepsakes';
+  const productPrice = `₹${activeTotals.total.toLocaleString('en-IN')}`;
   const formattedAddress = selectedAddress
     ? [
         selectedAddress.line1,
@@ -185,6 +193,9 @@ export default function PaymentPage() {
       }
     }
 
+    if (isBuyNow) {
+      clearBuyNow();
+    }
     setSubmitting(false);
     navigate('/order-confirmation');
   }
@@ -195,9 +206,9 @@ export default function PaymentPage() {
         <ol className="flex items-center justify-between min-w-[540px] max-w-4xl mx-auto">
           <li className="flex items-center gap-2.5 shrink-0"><Link className="flex items-center gap-2.5 group" to="/cart"><span className="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0"><Icon name="check" className="text-[18px]" /></span><span className="font-label-lg text-label-lg text-[#1E1712] group-hover:text-primary transition-colors">Cart</span></Link></li>
           <li aria-hidden="true" className="flex-1 h-px mx-3 bg-primary-container"></li>
-          <li className="flex items-center gap-2.5 shrink-0"><Link className="flex items-center gap-2.5 group" to="/checkout"><span className="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0"><Icon name="check" className="text-[18px]" /></span><span className="font-label-lg text-label-lg text-[#1E1712] group-hover:text-primary transition-colors">Address</span></Link></li>
+          <li className="flex items-center gap-2.5 shrink-0"><Link className="flex items-center gap-2.5 group" to={isBuyNow ? '/checkout?mode=buy-now' : '/checkout'}><span className="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0"><Icon name="check" className="text-[18px]" /></span><span className="font-label-lg text-label-lg text-[#1E1712] group-hover:text-primary transition-colors">Address</span></Link></li>
           <li aria-hidden="true" className="flex-1 h-px mx-3 bg-primary-container"></li>
-          <li className="flex items-center gap-2.5 shrink-0"><Link className="flex items-center gap-2.5 group" to="/order-review"><span className="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0"><Icon name="check" className="text-[18px]" /></span><span className="font-label-lg text-label-lg text-[#1E1712] group-hover:text-primary transition-colors">Review</span></Link></li>
+          <li className="flex items-center gap-2.5 shrink-0"><Link className="flex items-center gap-2.5 group" to={isBuyNow ? '/order-review?mode=buy-now' : '/order-review'}><span className="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0"><Icon name="check" className="text-[18px]" /></span><span className="font-label-lg text-label-lg text-[#1E1712] group-hover:text-primary transition-colors">Review</span></Link></li>
           <li aria-hidden="true" className="flex-1 h-px mx-3 bg-primary-container"></li>
           <li aria-current="step" className="flex items-center gap-2.5 shrink-0"><div className="flex items-center gap-2.5"><span className="w-8 h-8 rounded-full flex items-center justify-center font-label-sm text-label-sm shrink-0 bg-primary-container text-on-primary ring-4 ring-primary-fixed">4</span><span className="font-label-lg text-label-lg text-primary font-semibold">Payment</span></div></li>
           <li aria-hidden="true" className="flex-1 h-px mx-3 bg-[#E8DAC7]"></li>
@@ -368,7 +379,7 @@ export default function PaymentPage() {
             <div className="p-4 rounded-lg bg-surface-container-low border border-outline-variant">
               <div className="flex items-center justify-between mb-1.5">
                 <span className="font-label-sm text-label-sm text-on-surface-variant uppercase">Delivering To</span>
-                <Link className="font-label-sm text-label-sm text-primary hover:underline" to="/checkout">Change</Link>
+                <Link className="font-label-sm text-label-sm text-primary hover:underline" to={isBuyNow ? '/checkout?mode=buy-now' : '/checkout'}>Change</Link>
               </div>
               <p className="font-title-md text-title-md text-on-surface">
                 {selectedAddress?.name || profile?.fullName || customerInfo?.name || 'Ananya Sharma'}
