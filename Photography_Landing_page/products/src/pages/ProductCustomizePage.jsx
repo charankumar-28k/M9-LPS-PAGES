@@ -63,6 +63,7 @@ export default function ProductCustomizePage() {
   };
 
   const activePhoto = uploadedPhotos[activePhotoIdx] || uploadedPhotos[0] || null;
+  const hasUploadedPhotos = uploadedPhotos.length > 0;
   const isFrameProduct = isFrameRelatedProduct(selectedProduct);
   const previewSrc = activePhoto?.dataUrl || selectedProduct?.img || './images/hq-product-03-12-x-18-wooden-photo-frame.jpg';
 
@@ -260,37 +261,57 @@ export default function ProductCustomizePage() {
             />
           </div>
 
-          <div className="pt-4 border-t border-[#E8DAC7] flex flex-col sm:flex-row gap-3">
-            <button
-              type="button"
-              className="flex-1 py-3 px-5 rounded-lg border border-[#3F2512] text-[#3F2512] font-label-lg text-label-lg hover:bg-[#3F2512] hover:text-white transition-colors inline-flex items-center justify-center gap-2"
-              onClick={() => {
-                if (!isCustomerAuthenticated()) {
-                  redirectToLogin('/product-customize');
-                  return;
-                }
-                startBuyNow(1);
-                navigate('/checkout?mode=buy-now');
-              }}
-            >
-              <Icon name="shopping_bag" className="text-[18px]" />
-              <span>Buy Now</span>
-            </button>
-            <button
-              type="button"
-              className="flex-1 py-3 px-5 rounded-lg bg-[#B88846] text-white font-label-lg text-label-lg hover:bg-[#3F2512] transition-colors inline-flex items-center justify-center gap-2"
-              onClick={() => {
-                if (!isCustomerAuthenticated()) {
-                  redirectToLogin('/product-customize');
-                  return;
-                }
-                addToCart(1);
-                navigate('/cart');
-              }}
-            >
-              <Icon name="shopping_cart" className="text-[18px]" />
-              <span>Add to Cart</span>
-            </button>
+          <div className="pt-4 border-t border-[#E8DAC7] space-y-3">
+            {!hasUploadedPhotos && (
+              <div
+                role="alert"
+                className="rounded-lg bg-error-container/50 border border-error/20 px-4 py-3 flex items-center gap-2.5 font-body-sm text-body-sm text-on-error-container"
+              >
+                <Icon name="warning" className="text-[18px] text-error shrink-0" />
+                <span>
+                  <strong className="font-semibold">No Photo Yet</strong> — Upload at least one photograph below to enable Buy Now.
+                </span>
+              </div>
+            )}
+            <div className="flex flex-col sm:flex-row gap-3">
+              <button
+                type="button"
+                disabled={!hasUploadedPhotos}
+                aria-disabled={!hasUploadedPhotos}
+                className={`flex-1 py-3 px-5 rounded-lg border font-label-lg text-label-lg transition-colors inline-flex items-center justify-center gap-2 ${
+                  hasUploadedPhotos
+                    ? 'border-[#3F2512] text-[#3F2512] hover:bg-[#3F2512] hover:text-white cursor-pointer'
+                    : 'border-[#E8DAC7] bg-surface-container text-on-surface-variant opacity-60 cursor-not-allowed'
+                }`}
+                onClick={() => {
+                  if (!hasUploadedPhotos) return;
+                  if (!isCustomerAuthenticated()) {
+                    redirectToLogin('/product-customize');
+                    return;
+                  }
+                  startBuyNow(1);
+                  navigate('/checkout?mode=buy-now');
+                }}
+              >
+                <Icon name="shopping_bag" className="text-[18px]" />
+                <span>Buy Now</span>
+              </button>
+              <button
+                type="button"
+                className="flex-1 py-3 px-5 rounded-lg bg-[#B88846] text-white font-label-lg text-label-lg hover:bg-[#3F2512] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
+                onClick={() => {
+                  if (!isCustomerAuthenticated()) {
+                    redirectToLogin('/product-customize');
+                    return;
+                  }
+                  addToCart(1);
+                  navigate('/cart');
+                }}
+              >
+                <Icon name="shopping_cart" className="text-[18px]" />
+                <span>Add to Cart</span>
+              </button>
+            </div>
           </div>
         </section>
       </div>
