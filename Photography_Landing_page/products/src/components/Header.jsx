@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useStore } from '../context/StoreContext';
-import { getUserDashboardUrl } from '../utils/dashboardUrl';
+import { getUserDashboardUrl, isCustomerAuthenticated, redirectToLogin } from '../utils/dashboardUrl';
 
 const MEGA_MENUS = {
   Shop: {
@@ -110,6 +110,7 @@ export default function Header() {
   const location = useLocation();
   const navigate = useNavigate();
   const { wishlistIds, cartCount } = useStore();
+  const isSignedIn = isCustomerAuthenticated();
 
   const [openMenu, setOpenMenu] = useState(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -342,7 +343,13 @@ export default function Header() {
 
             <button
               aria-label="Wishlist"
-              onClick={() => navigate('/wishlist')}
+              onClick={() => {
+                if (!isCustomerAuthenticated()) {
+                  redirectToLogin('/wishlist');
+                  return;
+                }
+                navigate('/wishlist');
+              }}
               className="m9-prod-iconbtn p-1.5 rounded-full hover:text-primary hover:bg-surface-container transition-colors duration-200 relative"
               type="button"
             >
@@ -359,14 +366,22 @@ export default function Header() {
               >
                 <path d="M12 20S3.500 15 3.500 8.800C3.500 6.100 5.500 4.200 8 4.200c1.700 0 3.200.9 4 2.300.8-1.400 2.300-2.300 4-2.300 2.500 0 4.500 1.900 4.500 4.600C20.500 15 12 20 12 20Z" />
               </svg>
-              <span className="absolute -top-1 -right-1 bg-[#3F2512] text-white font-label-sm text-[10px] w-4 h-4 rounded-full flex items-center justify-center">
-                {wishlistIds.length}
-              </span>
+              {isSignedIn && (
+                <span className="absolute -top-1 -right-1 bg-[#3F2512] text-white font-label-sm text-[10px] w-4 h-4 rounded-full flex items-center justify-center">
+                  {wishlistIds.length}
+                </span>
+              )}
             </button>
 
             <button
               aria-label="Shopping Cart"
-              onClick={() => navigate('/cart')}
+              onClick={() => {
+                if (!isCustomerAuthenticated()) {
+                  redirectToLogin('/cart');
+                  return;
+                }
+                navigate('/cart');
+              }}
               className="m9-prod-iconbtn p-1.5 rounded-full hover:text-primary hover:bg-surface-container transition-colors duration-200 relative"
               type="button"
             >
@@ -384,12 +399,14 @@ export default function Header() {
                 <path d="M5 8h14l-1 12.500H6L5 8Z" />
                 <path d="M8.500 10.500V7a3.500 3.500 0 0 1 7 0v3.500" />
               </svg>
-              <span
-                id="cart-badge"
-                className="absolute -top-1 -right-1 bg-primary-container text-on-primary font-label-sm text-label-sm w-4 h-4 rounded-full flex items-center justify-center"
-              >
-                {cartCount}
-              </span>
+              {isSignedIn && (
+                <span
+                  id="cart-badge"
+                  className="absolute -top-1 -right-1 bg-primary-container text-on-primary font-label-sm text-label-sm w-4 h-4 rounded-full flex items-center justify-center"
+                >
+                  {cartCount}
+                </span>
+              )}
             </button>
           </div>
 

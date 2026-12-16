@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { StoreProvider } from './context/StoreContext';
 import Layout from './components/Layout';
-import { getUserDashboardUrl } from './utils/dashboardUrl';
+import { getUserDashboardUrl, isCustomerAuthenticated, redirectToLogin } from './utils/dashboardUrl';
 
 import HomePage from './pages/HomePage';
 import ShopPage from './pages/ShopPage';
@@ -20,6 +20,29 @@ import OrderConfirmationPage from './pages/OrderConfirmationPage';
 import AboutPage from './pages/AboutPage';
 import ContactPage from './pages/ContactPage';
 import PoliciesPage from './pages/PoliciesPage';
+
+function RequireAuth({ children }) {
+  const location = useLocation();
+  const isAuthed = isCustomerAuthenticated();
+
+  useEffect(() => {
+    if (!isAuthed) {
+      redirectToLogin(`${location.pathname}${location.search}${location.hash}`);
+    }
+  }, [isAuthed, location.pathname, location.search, location.hash]);
+
+  if (!isAuthed) {
+    return (
+      <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 py-16 text-center">
+        <p className="font-body-md text-body-md text-on-surface-variant">
+          Please sign in to view your Wishlist, Cart, or proceed to buy. Redirecting to Sign In…
+        </p>
+      </main>
+    );
+  }
+
+  return children;
+}
 
 function DashboardRedirect({ tab = 'overview' }) {
   useEffect(() => {
@@ -81,12 +104,12 @@ export default function App() {
             <Route path="/product-details" element={<ProductDetailsPage />} />
             <Route path="/product-customize" element={<ProductCustomizePage />} />
             <Route path="/product-preview" element={<ProductPreviewPage />} />
-            <Route path="/cart" element={<CartPage />} />
-            <Route path="/wishlist" element={<WishlistPage />} />
-            <Route path="/checkout" element={<CheckoutPage />} />
-            <Route path="/payment" element={<PaymentPage />} />
-            <Route path="/order-review" element={<OrderReviewPage />} />
-            <Route path="/order-confirmation" element={<OrderConfirmationPage />} />
+            <Route path="/cart" element={<RequireAuth><CartPage /></RequireAuth>} />
+            <Route path="/wishlist" element={<RequireAuth><WishlistPage /></RequireAuth>} />
+            <Route path="/checkout" element={<RequireAuth><CheckoutPage /></RequireAuth>} />
+            <Route path="/payment" element={<RequireAuth><PaymentPage /></RequireAuth>} />
+            <Route path="/order-review" element={<RequireAuth><OrderReviewPage /></RequireAuth>} />
+            <Route path="/order-confirmation" element={<RequireAuth><OrderConfirmationPage /></RequireAuth>} />
             <Route path="/orders" element={<DashboardRedirect tab="orders" />} />
             <Route path="/order-details" element={<DashboardRedirect tab="orders" />} />
             <Route path="/order-tracking" element={<DashboardRedirect tab="orders" />} />

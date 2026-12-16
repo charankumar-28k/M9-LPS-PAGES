@@ -36,10 +36,30 @@ function readDashboardParam() {
   }
 }
 
+function readAuthParams() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const auth = params.get('auth');
+    const returnTo = params.get('returnTo');
+    const safeReturnTo =
+      returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : null;
+    return { auth, returnTo: safeReturnTo };
+  } catch {
+    return { auth: null, returnTo: null };
+  }
+}
+
 function readStoredSession() {
   try {
     const raw = localStorage.getItem(AUTH_STORAGE_KEY) || sessionStorage.getItem(AUTH_STORAGE_KEY);
-    return raw ? JSON.parse(raw) : null;
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed?.email || parsed?.authenticated !== true) {
+      localStorage.removeItem(AUTH_STORAGE_KEY);
+      sessionStorage.removeItem(AUTH_STORAGE_KEY);
+      return null;
+    }
+    return parsed;
   } catch {
     return null;
   }
@@ -47,35 +67,51 @@ function readStoredSession() {
 
 export default function App() {
   const initialDashboardParam = readDashboardParam();
+  const initialAuthParams = readAuthParams();
   const initialSession = readStoredSession();
+  const isInitiallyAuthenticated = Boolean(initialSession?.email);
 
-  const [screen, setScreen] = useState(
-    initialDashboardParam ? 'dashboard' : initialSession ? 'select-experience' : 'landing'
+  const [pendingDashboardTab, setPendingDashboardTab] = useState(
+    !isInitiallyAuthenticated && initialDashboardParam ? initialDashboardParam : null
   );
+  const [pendingReturnUrl, setPendingReturnUrl] = useState(
+    !isInitiallyAuthenticated && initialAuthParams.auth === 'login'
+      ? initialAuthParams.returnTo
+      : null
+  );
+  const [screen, setScreen] = useState(() => {
+    if (initialDashboardParam) {
+      return isInitiallyAuthenticated ? 'dashboard' : 'login';
+    }
+    if (initialAuthParams.auth === 'login') {
+      return 'login';
+    }
+    return isInitiallyAuthenticated ? 'select-experience' : 'landing';
+  });
   const [journey, setJourney] = useState(initialSession?.journey ?? null);
   const [resetEmail, setResetEmail] = useState('');
-  const [signedInEmail, setSignedInEmail] = useState(
-    initialSession?.email ?? (initialDashboardParam ? 'ananya.sharma@memories9.com' : '')
-  );
+  const [signedInEmail, setSignedInEmail] = useState(initialSession?.email ?? '');
   const [dashboardTab, setDashboardTab] = useState(initialDashboardParam || 'overview');
   const [selectionKey, setSelectionKey] = useState(0);
 
   useEffect(() => {
-    if (initialDashboardParam) {
+    if (initialDashboardParam || initialAuthParams.auth) {
       try {
         const url = new URL(window.location.href);
         url.searchParams.delete('dashboard');
+        url.searchParams.delete('auth');
+        url.searchParams.delete('returnTo');
         window.history.replaceState({}, '', url.pathname + url.hash);
       } catch {
         // Ignore history errors
       }
     }
-  }, [initialDashboardParam]);
+  }, [initialDashboardParam, initialAuthParams.auth]);
 
   useEffect(() => {
     try {
       if (signedInEmail) {
-        const payload = JSON.stringify({ email: signedInEmail, journey });
+        const payload = JSON.stringify({ email: signedInEmail, journey, authenticated: true });
         localStorage.setItem(AUTH_STORAGE_KEY, payload);
         sessionStorage.setItem(AUTH_STORAGE_KEY, payload);
       }
@@ -92,6 +128,8 @@ export default function App() {
       // Ignore storage errors
     }
     setSignedInEmail('');
+    setPendingDashboardTab(null);
+    setPendingReturnUrl(null);
     setJourney(null);
     setDashboardTab('overview');
     setScreen('landing');
@@ -110,11 +148,28 @@ export default function App() {
     customerProfileRepository.syncSessionEmail(activeEmail);
 
     try {
-      const payload = JSON.stringify({ email: activeEmail, journey });
+      const payload = JSON.stringify({ email: activeEmail, journey, authenticated: true });
       localStorage.setItem(AUTH_STORAGE_KEY, payload);
       sessionStorage.setItem(AUTH_STORAGE_KEY, payload);
     } catch {
       // Ignore storage errors in restricted browsers
+    }
+
+    if (pendingDashboardTab) {
+      const targetTab = pendingDashboardTab;
+      setPendingDashboardTab(null);
+      setPendingReturnUrl(null);
+      setDashboardTab(targetTab);
+      setSelectionKey((k) => k + 1);
+      setScreen('dashboard');
+      return;
+    }
+
+    if (pendingReturnUrl) {
+      const targetUrl = pendingReturnUrl;
+      setPendingReturnUrl(null);
+      window.location.assign(targetUrl);
+      return;
     }
 
     if (journey === 'event') {

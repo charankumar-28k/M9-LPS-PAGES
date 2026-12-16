@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { PRODUCTS, formatPrice } from '../data/products';
-import { getUserDashboardUrl } from '../utils/dashboardUrl';
+import { getUserDashboardUrl, isCustomerAuthenticated, redirectToLogin } from '../utils/dashboardUrl';
 import { useStore } from '../context/StoreContext';
 import ProductCard from '../components/ProductCard';
 import Icon from '../components/Icon';
@@ -46,10 +46,14 @@ export default function ProductDetailsPage() {
     return [...sameCat, ...others].slice(0, 4);
   }, [selectedProduct]);
 
-  const isWishlisted = wishlistIds.includes(selectedProduct.id);
+  const isWishlisted = isCustomerAuthenticated() && wishlistIds.includes(selectedProduct.id);
   const isFrame = selectedProduct.cat === 'Frames';
 
   const handleAddToCart = () => {
+    if (!isCustomerAuthenticated()) {
+      redirectToLogin('/product-details');
+      return;
+    }
     addToCart(qty);
     setAddedNotice(true);
   };
@@ -258,7 +262,13 @@ export default function ProductDetailsPage() {
               </button>
               <button
                 type="button"
-                onClick={() => toggleWishlist(selectedProduct.id)}
+                onClick={() => {
+                  if (!isCustomerAuthenticated()) {
+                    redirectToLogin('/product-details');
+                    return;
+                  }
+                  toggleWishlist(selectedProduct.id);
+                }}
                 className="px-5 py-3 rounded-lg border font-label-lg text-label-lg inline-flex items-center justify-center gap-2 transition-colors border-[#B88846] bg-[#F3E6D3]/60 text-[#3F2512]"
               >
                 <Icon

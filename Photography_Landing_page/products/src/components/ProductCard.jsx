@@ -2,11 +2,12 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { formatPrice } from '../data/products';
 import { useStore } from '../context/StoreContext';
+import { isCustomerAuthenticated, redirectToLogin } from '../utils/dashboardUrl';
 import Icon from './Icon';
 
 export default function ProductCard({ product }) {
   const { selectProduct, wishlistIds, toggleWishlist } = useStore();
-  const isWishlisted = wishlistIds.includes(product.id);
+  const isWishlisted = isCustomerAuthenticated() && wishlistIds.includes(product.id);
 
   return (
     <article
@@ -36,6 +37,10 @@ export default function ProductCard({ product }) {
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
+              if (!isCustomerAuthenticated()) {
+                redirectToLogin();
+                return;
+              }
               toggleWishlist(product.id);
             }}
             className={`absolute top-2.5 left-2.5 w-8 h-8 rounded-full bg-white/90 border border-[#E8DAC7]/60 flex items-center justify-center transition-colors ${

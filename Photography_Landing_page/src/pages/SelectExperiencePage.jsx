@@ -43,23 +43,6 @@ export default function SelectExperiencePage({
         </div>
 
         <div className="flex items-center gap-2.5 sm:gap-3">
-          {/* Direct User Dashboard Icon Button */}
-          <button
-            type="button"
-            onClick={() => onOpenDashboard('overview')}
-            title="User Dashboard"
-            aria-label="Open User Dashboard"
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-pure-white border border-soft-sand-beige font-body text-label-md text-deep-espresso-brown hover:bg-gold-tint/40 hover:border-antique-ochre-gold transition-colors duration-state-change cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-antique-ochre-gold"
-          >
-            <span
-              className="material-symbols-outlined text-title-md text-antique-ochre-gold"
-              aria-hidden="true"
-            >
-              space_dashboard
-            </span>
-            <span className="hidden sm:inline">User Dashboard</span>
-          </button>
-
           {/* User Account Icon & Dropdown */}
           <div className="relative" ref={menuRef}>
             <button

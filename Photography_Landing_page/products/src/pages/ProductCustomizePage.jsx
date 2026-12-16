@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useStore } from '../context/StoreContext';
 import { formatPrice, isFrameRelatedProduct } from '../data/products';
+import { isCustomerAuthenticated, redirectToLogin } from '../utils/dashboardUrl';
 import Icon from '../components/Icon';
 
 function formatFileSize(bytes) {
@@ -263,6 +264,10 @@ export default function ProductCustomizePage() {
               type="button"
               className="flex-1 py-3 px-5 rounded-lg border border-[#3F2512] text-[#3F2512] font-label-lg text-label-lg hover:bg-[#3F2512] hover:text-white transition-colors inline-flex items-center justify-center gap-2"
               onClick={() => {
+                if (!isCustomerAuthenticated()) {
+                  redirectToLogin('/product-customize');
+                  return;
+                }
                 addToCart(1);
                 navigate('/checkout');
               }}
@@ -274,6 +279,10 @@ export default function ProductCustomizePage() {
               type="button"
               className="flex-1 py-3 px-5 rounded-lg bg-[#B88846] text-white font-label-lg text-label-lg hover:bg-[#3F2512] transition-colors inline-flex items-center justify-center gap-2"
               onClick={() => {
+                if (!isCustomerAuthenticated()) {
+                  redirectToLogin('/product-customize');
+                  return;
+                }
                 addToCart(1);
                 navigate('/cart');
               }}

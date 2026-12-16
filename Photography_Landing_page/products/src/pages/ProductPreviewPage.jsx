@@ -2,6 +2,7 @@ import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useStore } from '../context/StoreContext';
 import { formatPrice, isFrameRelatedProduct } from '../data/products';
+import { isCustomerAuthenticated, redirectToLogin } from '../utils/dashboardUrl';
 import Icon from '../components/Icon';
 
 export default function ProductPreviewPage() {
@@ -107,6 +108,10 @@ export default function ProductPreviewPage() {
               type="button"
               className="w-full py-3.5 px-6 rounded-lg bg-[#B88846] text-white font-label-lg text-label-lg hover:bg-[#3F2512] transition-colors inline-flex items-center justify-center gap-2"
               onClick={() => {
+                if (!isCustomerAuthenticated()) {
+                  redirectToLogin('/product-preview');
+                  return;
+                }
                 addToCart(1);
                 navigate('/cart');
               }}
