@@ -6,13 +6,13 @@ import { getUserDashboardUrl } from '../utils/dashboardUrl';
 export default function Footer() {
   return (
     <footer className="bg-[#6B4B2E] text-[#FBF8F3] border-t border-[#B88846]/40 mt-10" id="footer">
-      <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-14 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10">
+      <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10">
         <div>
           <Link
-            className="font-primaryFont text-[21px] text-[#FBF8F3] font-extrabold uppercase tracking-[0.16em] block mb-2 whitespace-nowrap"
+            className="m9-prod-brand text-[#FBF8F3] block mb-2 whitespace-nowrap"
             to="/"
           >
-            MEMORIES 9
+            Memories 9
           </Link>
           <p className="font-body-sm text-body-sm text-[#B88846] font-medium mb-3">
             Every Picture Holds a Story. Every Story Deserves to Last.
@@ -123,42 +123,55 @@ export default function Footer() {
           <h3 className="font-sans text-[12px] font-semibold uppercase tracking-[0.14em] text-[#FBF8F3] mb-5 pb-2 border-b border-[#B88846]/40">
             QUICK LINKS
           </h3>
-          <ul className="space-y-2.5 font-body-sm text-body-sm text-[#F3E6D3]">
-            {[
+          {(() => {
+            const leftLinks = [
               ['About Memories 9', '/about', false],
-              ['Our Story', '/about#story', false],
+              ['Our Story', '/about?section=story', false],
               ['Shop Products', '/shop', false],
               ['Shop by Occasions', '/collections', false],
               ['My Orders', getUserDashboardUrl('orders'), true],
               ['Track Your Order', getUserDashboardUrl('orders'), true],
+            ];
+            const rightLinks = [
               ['Loyalty Rewards', getUserDashboardUrl('loyalty'), true],
               ['Contact Us', '/contact', false],
-              ['FAQs', '/contact#faq', false],
-              ['Privacy Policy', '/policies#privacy', false],
-              ['Terms & Conditions', '/policies#terms', false],
-              ['Cancellation Policy', '/policies#cancellation', false],
-            ].map(([label, to, isExternal]) => (
-              <li key={label}>
-                {isExternal ? (
-                  <a
-                    className="inline-flex items-center gap-2 hover:text-[#B88846] transition-colors"
-                    href={to}
-                  >
-                    <Icon name="chevron_right" className="text-[#B88846] text-base" />
-                    {label}
-                  </a>
-                ) : (
-                  <Link
-                    className="inline-flex items-center gap-2 hover:text-[#B88846] transition-colors"
-                    to={to}
-                  >
-                    <Icon name="chevron_right" className="text-[#B88846] text-base" />
-                    {label}
-                  </Link>
-                )}
-              </li>
-            ))}
-          </ul>
+              ['FAQs', '/contact?section=faq', false],
+              ['Privacy Policy', '/policies?section=privacy', false],
+              ['Terms & Conditions', '/policies?section=terms', false],
+              ['Cancellation Policy', '/policies?section=cancellation', false],
+            ];
+            const renderList = (items) => (
+              <ul className="space-y-2.5 font-body-sm text-body-sm text-[#F3E6D3]">
+                {items.map(([label, to, isExternal]) => (
+                  <li key={label}>
+                    {isExternal ? (
+                      <a
+                        className="inline-flex items-center gap-2 hover:text-[#B88846] transition-colors"
+                        href={to}
+                      >
+                        <Icon name="chevron_right" className="text-[#B88846] text-base shrink-0" />
+                        <span>{label}</span>
+                      </a>
+                    ) : (
+                      <Link
+                        className="inline-flex items-center gap-2 hover:text-[#B88846] transition-colors"
+                        to={to}
+                      >
+                        <Icon name="chevron_right" className="text-[#B88846] text-base shrink-0" />
+                        <span>{label}</span>
+                      </Link>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            );
+            return (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2.5">
+                {renderList(leftLinks)}
+                {renderList(rightLinks)}
+              </div>
+            );
+          })()}
         </div>
       </div>
 

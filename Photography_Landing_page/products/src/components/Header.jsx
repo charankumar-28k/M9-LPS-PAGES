@@ -81,17 +81,17 @@ const MEGA_MENUS = {
       {
         heading: 'Who We Are',
         items: [
-          ['Our Story & Craftsmanship', '/about#story'],
-          ['Milestones Since 2001', '/about#milestones'],
-          ['Our Promise', '/about#promise'],
-          ['Customer Stories', '/about#stories'],
+          ['Our Story & Craftsmanship', '/about?section=story'],
+          ['Milestones Since 2001', '/about?section=milestones'],
+          ['Our Promise', '/about?section=promise'],
+          ['Customer Stories', '/about?section=stories'],
         ],
       },
       {
         heading: 'Help & Policies',
         items: [
-          ['Shipping, Returns & Privacy', '/policies#privacy'],
-          ['Frequently Asked Questions', '/contact#faq'],
+          ['Shipping, Returns & Privacy', '/policies?section=shipping'],
+          ['Frequently Asked Questions', '/contact?section=faq'],
           ['Contact Us', '/contact'],
         ],
       },
@@ -101,7 +101,7 @@ const MEGA_MENUS = {
       title: 'Since 2001',
       desc: 'Quality, creativity and thoughtful craftsmanship.',
       cta: 'Discover Our Story',
-      to: '/about#milestones',
+      to: '/about?section=milestones',
     },
   },
 };
@@ -208,10 +208,10 @@ export default function Header() {
       <div className="flex justify-between items-center w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-4">
         <div className="flex items-center gap-6 lg:gap-10">
           <Link
-            className="m9-prod-brand font-primaryFont text-[20px] sm:text-[22px] font-extrabold uppercase tracking-[0.16em] whitespace-nowrap transition-colors duration-200"
+            className="m9-prod-brand whitespace-nowrap transition-colors duration-200"
             to="/"
           >
-            MEMORIES 9
+            Memories 9
           </Link>
 
           <nav className="relative hidden md:flex items-center gap-6 lg:gap-7 font-label-lg text-label-lg">
@@ -488,11 +488,10 @@ export default function Header() {
             ['Home', '/', false],
             ['Shop All Products', '/shop', false],
             ['Collections', '/collections', false],
-            ['About Us', '/about', false],
-            ['Contact Us', '/contact', false],
             ['User Dashboard', getUserDashboardUrl('overview'), true],
             ['My Orders', getUserDashboardUrl('orders'), true],
-            ['Search', '/search', false],
+            ['About Us', '/about', false],
+            ['Contact Us', '/contact', false],
           ].map(([label, to, isExternal]) =>
             isExternal ? (
               <a

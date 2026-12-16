@@ -36,19 +36,32 @@ function DashboardRedirect({ tab = 'overview' }) {
 }
 
 function ScrollHandler() {
-  const { pathname, search, hash } = useLocation();
+  const { key, pathname, search, hash } = useLocation();
 
   useEffect(() => {
-    if (hash) {
-      const id = hash.slice(1);
-      const timer = setTimeout(() => {
-        const el = document.getElementById(id);
-        if (el) el.scrollIntoView({ behavior: 'smooth' });
-      }, 60);
-      return () => clearTimeout(timer);
+    const sectionParam = new URLSearchParams(search).get('section');
+    const targetId = sectionParam || (hash ? hash.slice(1) : '');
+
+    if (!targetId) {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      return;
     }
-    window.scrollTo(0, 0);
-  }, [pathname, search, hash]);
+
+    const scrollToTarget = (behavior) => {
+      const el = document.getElementById(targetId);
+      if (!el) return false;
+      const top = el.getBoundingClientRect().top + window.scrollY - 88;
+      window.scrollTo({ top: Math.max(0, top), behavior });
+      return true;
+    };
+
+    const t1 = setTimeout(() => scrollToTarget('smooth'), 60);
+    const t2 = setTimeout(() => scrollToTarget('auto'), 320);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  }, [key, pathname, search, hash]);
 
   return null;
 }

@@ -2,17 +2,17 @@ import React from 'react';
 
 const QUICK_LINKS = [
   ['About Memories 9', '/products/#/about'],
-  ['Our Story', '/products/#/about#story'],
+  ['Our Story', '/products/#/about?section=story'],
   ['Shop Products', '/products/#/shop'],
   ['Shop by Occasions', '/products/#/collections'],
   ['My Orders', '/?dashboard=orders'],
   ['Track Your Order', '/?dashboard=orders'],
   ['Loyalty Rewards', '/?dashboard=loyalty'],
   ['Contact Us', '/products/#/contact'],
-  ['FAQs', '/products/#/contact#faq'],
-  ['Privacy Policy', '/products/#/policies#privacy'],
-  ['Terms & Conditions', '/products/#/policies#terms'],
-  ['Cancellation Policy', '/products/#/policies#cancellation'],
+  ['FAQs', '/products/#/contact?section=faq'],
+  ['Privacy Policy', '/products/#/policies?section=privacy'],
+  ['Terms & Conditions', '/products/#/policies?section=terms'],
+  ['Cancellation Policy', '/products/#/policies?section=cancellation'],
 ];
 
 const FACILITIES = [
@@ -36,7 +36,7 @@ const FACILITIES = [
 export default function SiteFooter() {
   return (
     <footer className="bg-[#6B4B2E] text-[#FBF8F3] border-t border-[#B88846]/40" id="footer">
-      <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-14 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10">
+      <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10">
         <div>
           <a
             href="#top"
@@ -136,18 +136,22 @@ export default function SiteFooter() {
           <h3 className="font-body text-[12px] font-semibold uppercase tracking-[0.14em] text-[#FBF8F3] mb-5 pb-2 border-b border-[#B88846]/40">
             QUICK LINKS
           </h3>
-          <ul className="space-y-2.5 text-body-sm text-[#F3E6D3]">
-            {QUICK_LINKS.map(([label, href]) => (
-              <li key={label}>
-                <a className="inline-flex items-center gap-2 hover:text-[#B88846] transition-colors" href={href}>
-                  <span className="material-symbols-outlined text-[#B88846] text-[16px]" aria-hidden="true">
-                    chevron_right
-                  </span>
-                  {label}
-                </a>
-              </li>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2.5">
+            {[QUICK_LINKS.slice(0, 6), QUICK_LINKS.slice(6)].map((group, idx) => (
+              <ul key={idx} className="space-y-2.5 text-body-sm text-[#F3E6D3]">
+                {group.map(([label, href]) => (
+                  <li key={label}>
+                    <a className="inline-flex items-center gap-2 hover:text-[#B88846] transition-colors" href={href}>
+                      <span className="material-symbols-outlined text-[#B88846] text-[16px] shrink-0" aria-hidden="true">
+                        chevron_right
+                      </span>
+                      <span>{label}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
             ))}
-          </ul>
+          </div>
         </div>
       </div>
 

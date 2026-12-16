@@ -1,41 +1,61 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
-const BRAND_PANEL_IMAGE = '/images/auth-bg.jpg';
-const AUTH_VIDEO_DESKTOP = '/videos/auth-desktop.mp4';
-const AUTH_VIDEO_MOBILE = '/videos/auth-mobile.mp4';
+export const AUTH_VIDEO_DESKTOP = '/videos/auth-desktop.mp4';
+export const AUTH_VIDEO_MOBILE = '/videos/auth-mobile.mp4';
+
+let prefetchedSrc = null;
+export function prefetchAuthVideo() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  const isDesktop = window.matchMedia('(min-width: 768px)').matches;
+  const src = isDesktop ? AUTH_VIDEO_DESKTOP : AUTH_VIDEO_MOBILE;
+  if (prefetchedSrc === src) return;
+  prefetchedSrc = src;
+  const link = document.createElement('link');
+  link.rel = 'prefetch';
+  link.as = 'video';
+  link.href = src;
+  document.head.appendChild(link);
+}
 
 export function AuthBackgroundMedia() {
+  const videoRef = useRef(null);
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 768px)').matches : true
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 768px)');
+    const onChange = (e) => setIsDesktop(e.matches);
+    setIsDesktop(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  const src = isDesktop ? AUTH_VIDEO_DESKTOP : AUTH_VIDEO_MOBILE;
+
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el) return;
+    el.muted = true;
+    const playPromise = el.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(() => {});
+    }
+  }, [src]);
+
   return (
-    <>
-      {/* Web / Desktop Widescreen Background Video (16:9) */}
-      <video
-        src={AUTH_VIDEO_DESKTOP}
-        poster={BRAND_PANEL_IMAGE}
-        autoPlay
-        loop
-        muted
-        playsInline
-        preload="metadata"
-        aria-hidden="true"
-        className="hidden md:block fixed inset-0 w-full h-full object-cover object-center pointer-events-none"
-      />
-      {/* Mobile Portrait Background Video (1080x1920) */}
-      <video
-        src={AUTH_VIDEO_MOBILE}
-        poster={BRAND_PANEL_IMAGE}
-        autoPlay
-        loop
-        muted
-        playsInline
-        preload="metadata"
-        aria-hidden="true"
-        className="block md:hidden fixed inset-0 w-full h-full object-cover object-center pointer-events-none"
-      />
-      <div
-        aria-hidden="true"
-        className="fixed inset-0 bg-transparent pointer-events-none"
-      />
-    </>
+    <video
+      ref={videoRef}
+      key={src}
+      src={src}
+      autoPlay
+      loop
+      muted
+      playsInline
+      preload="auto"
+      aria-hidden="true"
+      className="fixed inset-0 w-full h-full object-cover object-center pointer-events-none"
+    />
   );
 }
 

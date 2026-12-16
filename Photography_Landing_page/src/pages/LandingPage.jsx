@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import ExperienceSelectionCards from '../components/ExperienceSelectionCards';
 import SiteFooter from '../components/SiteFooter';
+import { prefetchAuthVideo } from '../components/AuthLayout';
 
 const HERO_SLIDES = [
   {
@@ -116,7 +117,7 @@ const PLACEHOLDER_TESTIMONIALS = [
 export default function LandingPage({ onNavigateLogin }) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [firstImageLoaded, setFirstImageLoaded] = useState(false);
-  const [testimonialIndex, setTestimonialIndex] = useState(0);
+  const [testimonialDirection, setTestimonialDirection] = useState('left');
   const [testimonialPaused, setTestimonialPaused] = useState(false);
   const testimonialTouchX = React.useRef(null);
 
@@ -127,18 +128,9 @@ export default function LandingPage({ onNavigateLogin }) {
     return () => clearInterval(timer);
   }, [currentIndex]);
 
-  useEffect(() => {
-    if (testimonialPaused) return;
-    const tTimer = setInterval(() => {
-      setTestimonialIndex((prev) => (prev + 1) % PLACEHOLDER_TESTIMONIALS.length);
-    }, 5500);
-    return () => clearInterval(tTimer);
-  }, [testimonialPaused]);
-
-  const stepTestimonial = (dir) => {
-    setTestimonialIndex(
-      (prev) => (prev + dir + PLACEHOLDER_TESTIMONIALS.length) % PLACEHOLDER_TESTIMONIALS.length
-    );
+  const handleTestimonialDirection = (dir) => {
+    setTestimonialPaused(false);
+    setTestimonialDirection(dir);
   };
 
   return (
@@ -171,12 +163,14 @@ export default function LandingPage({ onNavigateLogin }) {
               <a
                 href="#top"
                 onClick={(e) => e.preventDefault()}
-                className="inline-flex items-baseline gap-2.5 sm:gap-3 outline-none"
+                className="flex flex-col items-start sm:inline-flex sm:flex-row sm:items-baseline gap-0.5 sm:gap-3 outline-none shrink-0"
               >
-                <span className="font-brand text-brand-script-mobile sm:text-[42px] sm:leading-[48px] text-antique-ochre-gold drop-shadow-sm">
+                <span className="font-brand text-brand-script-mobile sm:text-[42px] sm:leading-[48px] text-antique-ochre-gold drop-shadow-sm whitespace-nowrap leading-none">
                   Memories 9
                 </span>
-                <span className="font-body text-label-md text-warm-champagne-beige/90">Since 2001</span>
+                <span className="font-body text-[11px] sm:text-label-md text-warm-champagne-beige/90 whitespace-nowrap">
+                  Since 2001
+                </span>
               </a>
 
               <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
@@ -210,14 +204,12 @@ export default function LandingPage({ onNavigateLogin }) {
 
                 <button
                   type="button"
+                  onMouseEnter={prefetchAuthVideo}
+                  onFocus={prefetchAuthVideo}
                   onClick={() => onNavigateLogin && onNavigateLogin(null)}
-                  aria-label="Sign In"
-                  title="Sign In"
-                  className="w-10 h-10 rounded-full bg-dark-roast-charcoal/65 backdrop-blur-md border border-antique-ochre-gold/65 text-pure-white hover:bg-antique-ochre-gold hover:text-dark-roast-charcoal hover:border-antique-ochre-gold flex items-center justify-center transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-antique-ochre-gold"
+                  className="h-10 px-4 sm:px-5 rounded-full bg-dark-roast-charcoal/65 backdrop-blur-md border border-antique-ochre-gold/65 text-pure-white hover:bg-antique-ochre-gold hover:text-dark-roast-charcoal hover:border-antique-ochre-gold font-body text-[13px] font-semibold tracking-wide whitespace-nowrap flex items-center justify-center transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-antique-ochre-gold"
                 >
-                  <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
-                    person
-                  </span>
+                  Sign In
                 </button>
               </div>
             </div>
@@ -377,31 +369,28 @@ export default function LandingPage({ onNavigateLogin }) {
                   From full-scale event photography to handcrafted linen albums, custom frames, and archival prints, every keepsake is crafted with care for families worldwide.
                 </p>
 
-                <div className="grid grid-cols-3 gap-3 sm:gap-4 pt-2">
-                  <div className="bg-warm-champagne-beige/60 border border-soft-sand-beige rounded-md p-4 text-center">
-                    <p className="font-headline text-headline-sm sm:text-headline-md text-deep-espresso-brown tabular-nums">
-                      2001
-                    </p>
-                    <p className="font-body text-label-sm text-warm-chestnut-brown mt-1">
-                      Established
-                    </p>
-                  </div>
-                  <div className="bg-warm-champagne-beige/60 border border-soft-sand-beige rounded-md p-4 text-center">
-                    <p className="font-headline text-headline-sm sm:text-headline-md text-deep-espresso-brown tabular-nums">
-                      2 Lakh+
-                    </p>
-                    <p className="font-body text-label-sm text-warm-chestnut-brown mt-1">
-                      Customers Worldwide
-                    </p>
-                  </div>
-                  <div className="bg-warm-champagne-beige/60 border border-soft-sand-beige rounded-md p-4 text-center">
-                    <p className="font-headline text-headline-sm sm:text-headline-md text-deep-espresso-brown tabular-nums">
-                      25+
-                    </p>
-                    <p className="font-body text-label-sm text-warm-chestnut-brown mt-1">
-                      Years of Craft
-                    </p>
-                  </div>
+                <div className="grid grid-cols-3 gap-2.5 sm:gap-4 pt-2 items-stretch">
+                  {[
+                    { value: '2001', label: 'Established' },
+                    { value: '2 Lakh+', label: 'Customers Worldwide' },
+                    { value: '25+', label: 'Years of Craft' },
+                  ].map((stat) => (
+                    <div
+                      key={stat.label}
+                      className="group relative overflow-hidden flex flex-col items-center justify-center rounded-xl sm:rounded-lg px-2 py-3.5 sm:p-4 text-center border border-antique-ochre-gold/45 sm:border-soft-sand-beige bg-gradient-to-b from-warm-champagne-beige/95 via-warm-champagne-beige/65 to-pure-white sm:bg-none sm:bg-warm-champagne-beige/60 shadow-[0_8px_20px_-8px_rgba(184,136,70,0.32)] sm:shadow-none transition-all duration-300 ease-out sm:hover:-translate-y-1.5 hover:border-antique-ochre-gold hover:bg-warm-champagne-beige hover:shadow-[0_14px_30px_-10px_rgba(184,136,70,0.35)] active:scale-[0.98] sm:active:scale-100"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-antique-ochre-gold via-warm-champagne-beige to-antique-ochre-gold scale-x-100 sm:scale-x-0 sm:group-hover:scale-x-100 origin-center transition-transform duration-300 ease-out"
+                      />
+                      <p className="font-headline text-[19px] leading-tight whitespace-nowrap sm:text-headline-md font-bold sm:font-semibold text-deep-espresso-brown tabular-nums transition-all duration-300 sm:group-hover:scale-105 group-hover:text-gold-deep">
+                        {stat.value}
+                      </p>
+                      <p className="font-body text-[11px] leading-[1.3] sm:text-label-sm text-warm-chestnut-brown mt-1.5 sm:mt-1 transition-colors duration-300 group-hover:text-deep-espresso-brown">
+                        {stat.label}
+                      </p>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
@@ -411,10 +400,6 @@ export default function LandingPage({ onNavigateLogin }) {
         {/* 4. Testimonials Section */}
         <section
           aria-label="Testimonials"
-          onMouseEnter={() => setTestimonialPaused(true)}
-          onMouseLeave={() => setTestimonialPaused(false)}
-          onFocus={() => setTestimonialPaused(true)}
-          onBlur={() => setTestimonialPaused(false)}
           className="max-w-7xl lg:max-w-none mx-auto lg:mx-0 px-4 sm:px-8 lg:px-12 py-12 sm:py-16 flex flex-col gap-8"
         >
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -430,9 +415,14 @@ export default function LandingPage({ onNavigateLogin }) {
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
-                aria-label="Previous testimonial"
-                onClick={() => stepTestimonial(-1)}
-                className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-pure-white border border-soft-sand-beige text-deep-espresso-brown hover:bg-warm-champagne-beige focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-antique-ochre-gold transition-colors cursor-pointer"
+                aria-label="Scroll testimonials left"
+                aria-pressed={testimonialDirection === 'left'}
+                onClick={() => handleTestimonialDirection('left')}
+                className={`inline-flex items-center justify-center w-10 h-10 rounded-full border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-antique-ochre-gold ${
+                  testimonialDirection === 'left'
+                    ? 'bg-antique-ochre-gold border-antique-ochre-gold text-pure-white'
+                    : 'bg-pure-white border-soft-sand-beige text-deep-espresso-brown hover:bg-warm-champagne-beige'
+                }`}
               >
                 <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                   chevron_left
@@ -440,9 +430,14 @@ export default function LandingPage({ onNavigateLogin }) {
               </button>
               <button
                 type="button"
-                aria-label="Next testimonial"
-                onClick={() => stepTestimonial(1)}
-                className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-pure-white border border-soft-sand-beige text-deep-espresso-brown hover:bg-warm-champagne-beige focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-antique-ochre-gold transition-colors cursor-pointer"
+                aria-label="Scroll testimonials right"
+                aria-pressed={testimonialDirection === 'right'}
+                onClick={() => handleTestimonialDirection('right')}
+                className={`inline-flex items-center justify-center w-10 h-10 rounded-full border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-antique-ochre-gold ${
+                  testimonialDirection === 'right'
+                    ? 'bg-antique-ochre-gold border-antique-ochre-gold text-pure-white'
+                    : 'bg-pure-white border-soft-sand-beige text-deep-espresso-brown hover:bg-warm-champagne-beige'
+                }`}
               >
                 <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                   chevron_right
@@ -453,6 +448,8 @@ export default function LandingPage({ onNavigateLogin }) {
 
           <div
             className="bg-pure-white border border-soft-sand-beige rounded-lg overflow-hidden"
+            onMouseEnter={() => setTestimonialPaused(true)}
+            onMouseLeave={() => setTestimonialPaused(false)}
             onTouchStart={(e) => {
               testimonialTouchX.current = e.touches[0]?.clientX ?? null;
             }}
@@ -461,7 +458,7 @@ export default function LandingPage({ onNavigateLogin }) {
               const endX = e.changedTouches[0]?.clientX ?? testimonialTouchX.current;
               const diff = testimonialTouchX.current - endX;
               if (Math.abs(diff) > 40) {
-                stepTestimonial(diff > 0 ? 1 : -1);
+                handleTestimonialDirection(diff > 0 ? 'left' : 'right');
               }
               testimonialTouchX.current = null;
             }}
@@ -470,6 +467,7 @@ export default function LandingPage({ onNavigateLogin }) {
               className="testimonial-marquee"
               style={{
                 animationPlayState: testimonialPaused ? 'paused' : 'running',
+                animationDirection: testimonialDirection === 'left' ? 'reverse' : 'normal',
               }}
             >
               {[...PLACEHOLDER_TESTIMONIALS, ...PLACEHOLDER_TESTIMONIALS].map((item, idx) => (

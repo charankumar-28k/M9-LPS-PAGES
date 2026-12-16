@@ -112,7 +112,7 @@
 .m9-pd-meta p{margin:6px 0 4px;color:#6B4B2E;font-size:15px;line-height:1.6}.m9-pd-meta b{display:block;font-size:26px;color:#3F2512;margin-bottom:8px}
 #catalogue-grid{display:contents}
 
-#story,#milestones,#craftsmanship,#promise,#stories,#faq,#privacy,#terms,#cancellation{scroll-margin-top:88px}
+#story,#milestones,#craftsmanship,#promise,#stories,#faq,#shipping,#returns,#privacy,#terms,#cancellation{scroll-margin-top:88px}
 /* About band: blended image carousel + highlighted stat boxes */
 .about-band{position:relative;overflow:hidden;background:#1E1712;border-color:rgba(184,136,70,.5)}
 .about-bg,.about-scrim{position:absolute;inset:0;pointer-events:none}
@@ -329,6 +329,14 @@ section#collections .m9-perfect-grid>a>p{align-self:start}
   border-bottom-color: rgba(232, 218, 199, 0.65);
   box-shadow: 0 6px 24px -12px rgba(63, 37, 18, 0.14);
 }
+.m9-prod-brand {
+  font-family: "Great Vibes", cursive;
+  font-weight: 400;
+  font-size: clamp(28px, 2.8vw, 36px);
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
 .m9-prod-header.is-hero .m9-prod-brand {
   color: #FFFFFF;
   text-shadow: 0 1px 10px rgba(0, 0, 0, 0.45);
@@ -419,8 +427,8 @@ body {
     padding: 10px 12px !important;
   }
   .m9-prod-brand {
-    font-size: 16px !important;
-    letter-spacing: 0.1em !important;
+    font-size: 26px !important;
+    letter-spacing: 0.01em !important;
   }
   .m9-prod-icons {
     gap: 2px !important;
