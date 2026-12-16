@@ -1,6 +1,43 @@
 import React from 'react';
 
 const BRAND_PANEL_IMAGE = '/images/auth-bg.jpg';
+const AUTH_VIDEO_DESKTOP = '/videos/auth-desktop.mp4';
+const AUTH_VIDEO_MOBILE = '/videos/auth-mobile.mp4';
+
+export function AuthBackgroundMedia() {
+  return (
+    <>
+      {/* Web / Desktop Widescreen Background Video (16:9) */}
+      <video
+        src={AUTH_VIDEO_DESKTOP}
+        poster={BRAND_PANEL_IMAGE}
+        autoPlay
+        loop
+        muted
+        playsInline
+        preload="metadata"
+        aria-hidden="true"
+        className="hidden md:block fixed inset-0 w-full h-full object-cover object-center pointer-events-none"
+      />
+      {/* Mobile Portrait Background Video (1080x1920) */}
+      <video
+        src={AUTH_VIDEO_MOBILE}
+        poster={BRAND_PANEL_IMAGE}
+        autoPlay
+        loop
+        muted
+        playsInline
+        preload="metadata"
+        aria-hidden="true"
+        className="block md:hidden fixed inset-0 w-full h-full object-cover object-center pointer-events-none"
+      />
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 bg-transparent pointer-events-none"
+      />
+    </>
+  );
+}
 
 export function JourneyContextPill({ journey, onChangeJourney }) {
   if (journey !== 'event' && journey !== 'products') return null;
@@ -29,20 +66,10 @@ export function JourneyContextPill({ journey, onChangeJourney }) {
 export default function AuthLayout({ onBackHome, journey, children }) {
   return (
     <div className="relative min-h-screen flex flex-col justify-between text-dark-roast-charcoal font-body overflow-x-hidden">
-      {/* Full-Screen Background Image */}
-      <img
-        src={BRAND_PANEL_IMAGE}
-        alt=""
-        aria-hidden="true"
-        className="fixed inset-0 w-full h-full object-cover object-center pointer-events-none"
-      />
-      <div
-        aria-hidden="true"
-        className="fixed inset-0 bg-dark-roast-charcoal/15 pointer-events-none"
-      />
+      <AuthBackgroundMedia />
 
       {/* Top Bar (Reference Positioning: Brand Left, Established 2001 / Photography & Print Craft Right) */}
-      <header className="relative z-10 w-full px-5 sm:px-10 py-4 flex items-center justify-between gap-4 bg-soft-cream-ivory/65 backdrop-blur-sm border-b border-soft-sand-beige/40">
+      <header className="relative z-10 w-full px-5 sm:px-10 py-4 flex items-center justify-between gap-4 bg-white/[0.04] border-b border-white/20">
         <button
           type="button"
           onClick={onBackHome}

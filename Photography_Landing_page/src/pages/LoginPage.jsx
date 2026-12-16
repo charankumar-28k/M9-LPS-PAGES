@@ -1,8 +1,6 @@
 import React, { useState } from 'react';
-import { JourneyContextPill } from '../components/AuthLayout';
+import { AuthBackgroundMedia, JourneyContextPill } from '../components/AuthLayout';
 import { EmailField, ErrorBanner, PasswordField, PrimaryButton } from '../components/FormFields';
-
-const BRAND_PANEL_IMAGE = '/images/auth-bg.jpg';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -37,20 +35,10 @@ export default function LoginPage({ journey, onBackHome, onNavigateSignup, onNav
 
   return (
     <div className="relative min-h-screen flex flex-col justify-between text-dark-roast-charcoal font-body overflow-x-hidden">
-      {/* Full-Screen Background Image */}
-      <img
-        src={BRAND_PANEL_IMAGE}
-        alt=""
-        aria-hidden="true"
-        className="fixed inset-0 w-full h-full object-cover object-center pointer-events-none"
-      />
-      <div
-        aria-hidden="true"
-        className="fixed inset-0 bg-dark-roast-charcoal/15 pointer-events-none"
-      />
+      <AuthBackgroundMedia />
 
       {/* Top Bar */}
-      <header className="relative z-10 w-full px-5 sm:px-10 py-4 flex items-center justify-between gap-4 bg-soft-cream-ivory/65 backdrop-blur-sm border-b border-soft-sand-beige/40">
+      <header className="relative z-10 w-full px-5 sm:px-10 py-4 flex items-center justify-between gap-4 bg-white/[0.04] border-b border-white/20">
         <button
           type="button"
           onClick={onBackHome}
@@ -84,12 +72,12 @@ export default function LoginPage({ journey, onBackHome, onNavigateSignup, onNav
       <main className="relative z-10 flex-1 flex items-center justify-center px-4 py-6 sm:p-8">
         <div className="w-full max-w-md flex flex-col gap-4">
           <JourneyContextPill journey={journey} onChangeJourney={onBackHome} />
-          <article className="bg-white/[0.86] backdrop-blur-md border border-white/70 rounded-2xl shadow-xl p-6 sm:p-8 flex flex-col gap-5 sm:gap-6">
+          <article className="bg-white/[0.06] backdrop-blur-[2px] border border-white/35 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.2),inset_0_1px_0_rgba(255,255,255,0.45)] p-6 sm:p-8 flex flex-col gap-5 sm:gap-6">
         <header className="flex flex-col gap-1.5">
           <h1 className="font-headline text-headline-lg-mobile sm:text-headline-lg text-dark-roast-charcoal">
             Welcome Back
           </h1>
-          <p className="font-body text-body-sm sm:text-body-md text-warm-chestnut-brown">
+          <p className="font-body text-body-sm sm:text-body-md text-deep-espresso-brown">
             Sign in to continue your Memories 9 experience.
           </p>
         </header>

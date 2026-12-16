@@ -101,7 +101,7 @@ export default function OtpVerificationPage({
 
   return (
     <AuthLayout onBackHome={onBackHome} journey={journey}>
-      <article className="bg-white/[0.86] backdrop-blur-md border border-white/70 rounded-2xl shadow-xl p-6 sm:p-8 flex flex-col gap-5 sm:gap-6">
+      <article className="bg-white/[0.06] backdrop-blur-[2px] border border-white/35 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.2),inset_0_1px_0_rgba(255,255,255,0.45)] p-6 sm:p-8 flex flex-col gap-5 sm:gap-6">
         <header className="flex flex-col gap-2">
           <h1 className="font-headline text-headline-lg-mobile sm:text-headline-lg text-dark-roast-charcoal">
             Verify Your Email
