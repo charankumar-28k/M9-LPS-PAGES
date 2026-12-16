@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Briefcase, Download, Eye, ImagePlus, Package, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { MODULES, STATUS_FLIP } from '../../data/modules.js';
 import useLocalStorage from '../../hooks/useLocalStorage.js';
@@ -72,6 +72,7 @@ export default function ProductsPage() {
   const [modal, setModal] = useState(null); // { type: 'add' | 'edit' | 'view' | 'delete', row? }
   const [form, setForm] = useState({ name: '', category: '', price: '', status: 'Available', image: '', images: [], description: '' });
   const [urlInput, setUrlInput] = useState('');
+  const fileInputRef = useRef(null);
 
   const tabCfg = TABS.find((t) => t.key === activeTab);
   const rows = activeTab === 'services' ? services : products;
@@ -116,19 +117,26 @@ export default function ProductsPage() {
     setModal({ type: 'edit', row });
   };
 
-  const handleImageFile = async (e) => {
-    const files = Array.from(e.target.files || []);
-    e.target.value = '';
+  const processFiles = async (fileList) => {
+    const files = Array.from(fileList || []).filter((f) => f && f.type?.startsWith('image/'));
     if (files.length === 0) return;
-    const processed = (await Promise.all(files.map(readOptimizedImageFile))).filter(Boolean);
-    if (processed.length === 0) return;
-    setForm((prev) => {
-      const merged = [...(prev.images || [])];
-      for (const src of processed) {
-        if (!merged.includes(src)) merged.push(src);
-      }
-      return { ...prev, images: merged, image: merged[0] || '' };
-    });
+    try {
+      const processed = (await Promise.all(files.map(readOptimizedImageFile))).filter(Boolean);
+      if (processed.length === 0) return;
+      setForm((prev) => {
+        const merged = [...(prev.images || [])];
+        for (const src of processed) {
+          if (!merged.includes(src)) merged.push(src);
+        }
+        return { ...prev, images: merged, image: merged[0] || '' };
+      });
+    } finally {
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  const handleImageFile = async (e) => {
+    await processFiles(e.target.files);
   };
 
   const addImageUrl = () => {
@@ -349,7 +357,14 @@ export default function ProductsPage() {
         }
       >
         <form id="catalog-item-form" onSubmit={saveForm} className="space-y-3">
-          <div className="rounded-xl border border-cardBorder bg-beige/60 p-3">
+          <div
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              processFiles(e.dataTransfer?.files);
+            }}
+            className="rounded-xl border border-cardBorder bg-beige/60 p-3"
+          >
             <div className="mb-2 flex items-center justify-between">
               <p className="text-xs font-medium text-muted">
                 Display Images ({(form.images || []).length})
@@ -398,17 +413,27 @@ export default function ProductsPage() {
               </>
             )}
             <div className="space-y-2">
-              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-cardBorder bg-white px-3 py-1.5 text-xs font-medium text-ink hover:bg-beige">
-                <ImagePlus size={14} />
-                <span>{(form.images || []).length > 0 ? 'Add More Images' : 'Choose Images'}</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-2 rounded-lg border border-cardBorder bg-white px-3 py-1.5 text-xs font-medium text-ink hover:bg-beige"
+                >
+                  <ImagePlus size={14} />
+                  <span>{(form.images || []).length > 0 ? 'Add More Images' : 'Choose Multiple Images'}</span>
+                </button>
                 <input
+                  ref={fileInputRef}
                   type="file"
                   accept="image/*"
                   multiple
                   onChange={handleImageFile}
                   className="hidden"
                 />
-              </label>
+                <span className="text-[11px] text-muted">
+                  Select multiple files or drag &amp; drop here
+                </span>
+              </div>
               <div className="flex gap-2">
                 <input
                   type="url"
