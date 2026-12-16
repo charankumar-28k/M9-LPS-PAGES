@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Briefcase, Download, Eye, ImagePlus, Package, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Briefcase, Download, Eye, ImagePlus, Package, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { MODULES, STATUS_FLIP } from '../../data/modules.js';
 import useLocalStorage from '../../hooks/useLocalStorage.js';
 import { downloadCsv, toCsv } from '../../utils/csv.js';
@@ -13,6 +13,55 @@ const TABS = [
   { key: 'products', label: 'Products', icon: Package, itemField: 'Product', addLabel: 'Add Product' },
 ];
 
+function getRowImages(row) {
+  if (!row || typeof row !== 'object') return [];
+  const list = Array.isArray(row.images)
+    ? row.images.map((src) => String(src || '').trim()).filter(Boolean)
+    : [];
+  const primary = String(row.image || '').trim();
+  if (primary && !list.includes(primary)) {
+    return [primary, ...list];
+  }
+  return list.length > 0 ? list : primary ? [primary] : [];
+}
+
+function readOptimizedImageFile(file) {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onerror = () => resolve('');
+    reader.onload = () => {
+      if (typeof reader.result !== 'string') {
+        resolve('');
+        return;
+      }
+      const rawDataUrl = reader.result;
+      if (typeof Image === 'undefined' || rawDataUrl.length < 120000) {
+        resolve(rawDataUrl);
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxDim = 880;
+          const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const optimized = canvas.toDataURL('image/jpeg', 0.78);
+          resolve(optimized.length < rawDataUrl.length ? optimized : rawDataUrl);
+        } catch {
+          resolve(rawDataUrl);
+        }
+      };
+      img.onerror = () => resolve(rawDataUrl);
+      img.src = rawDataUrl;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 export default function ProductsPage() {
   const [activeTab, setActiveTab] = useState('services');
   const [services, setServices] = useLocalStorage(MODULES.services.storageKey, MODULES.services.rows);
@@ -21,7 +70,8 @@ export default function ProductsPage() {
   const [q, setQ] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [modal, setModal] = useState(null); // { type: 'add' | 'edit' | 'view' | 'delete', row? }
-  const [form, setForm] = useState({ name: '', category: '', price: '', status: 'Available', image: '', description: '' });
+  const [form, setForm] = useState({ name: '', category: '', price: '', status: 'Available', image: '', images: [], description: '' });
+  const [urlInput, setUrlInput] = useState('');
 
   const tabCfg = TABS.find((t) => t.key === activeTab);
   const rows = activeTab === 'services' ? services : products;
@@ -46,68 +96,88 @@ export default function ProductsPage() {
   const close = () => setModal(null);
 
   const openAdd = () => {
-    setForm({ name: '', category: '', price: '', status: 'Available', image: '', description: '' });
+    setForm({ name: '', category: '', price: '', status: 'Available', image: '', images: [], description: '' });
+    setUrlInput('');
     setModal({ type: 'add' });
   };
 
   const openEdit = (row) => {
+    const initialImages = getRowImages(row);
     setForm({
       name: row[itemField] || '',
       category: row.Category || '',
       price: row.Price || '',
       status: row.Status || 'Available',
-      image: row.image || '',
+      image: initialImages[0] || '',
+      images: initialImages,
       description: row.description || '',
     });
+    setUrlInput('');
     setModal({ type: 'edit', row });
   };
 
-  const handleImageFile = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result !== 'string') return;
-      const rawDataUrl = reader.result;
-      if (typeof Image === 'undefined' || rawDataUrl.length < 180000) {
-        setForm((prev) => ({ ...prev, image: rawDataUrl }));
-        return;
+  const handleImageFile = async (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (files.length === 0) return;
+    const processed = (await Promise.all(files.map(readOptimizedImageFile))).filter(Boolean);
+    if (processed.length === 0) return;
+    setForm((prev) => {
+      const merged = [...(prev.images || [])];
+      for (const src of processed) {
+        if (!merged.includes(src)) merged.push(src);
       }
-      const img = new Image();
-      img.onload = () => {
-        try {
-          const maxDim = 960;
-          const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
-          const canvas = document.createElement('canvas');
-          canvas.width = Math.max(1, Math.round(img.width * scale));
-          canvas.height = Math.max(1, Math.round(img.height * scale));
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          const optimized = canvas.toDataURL('image/jpeg', 0.82);
-          setForm((prev) => ({
-            ...prev,
-            image: optimized.length < rawDataUrl.length ? optimized : rawDataUrl,
-          }));
-        } catch {
-          setForm((prev) => ({ ...prev, image: rawDataUrl }));
-        }
-      };
-      img.onerror = () => setForm((prev) => ({ ...prev, image: rawDataUrl }));
-      img.src = rawDataUrl;
-    };
-    reader.readAsDataURL(file);
+      return { ...prev, images: merged, image: merged[0] || '' };
+    });
+  };
+
+  const addImageUrl = () => {
+    const cleaned = urlInput.trim();
+    if (!cleaned) return;
+    setForm((prev) => {
+      const merged = [...(prev.images || [])];
+      if (!merged.includes(cleaned)) merged.push(cleaned);
+      return { ...prev, images: merged, image: merged[0] || '' };
+    });
+    setUrlInput('');
+  };
+
+  const removeFormImage = (idx) => {
+    setForm((prev) => {
+      const nextImages = (prev.images || []).filter((_, i) => i !== idx);
+      return { ...prev, images: nextImages, image: nextImages[0] || '' };
+    });
+  };
+
+  const setCoverImage = (idx) => {
+    setForm((prev) => {
+      const current = prev.images || [];
+      if (idx <= 0 || idx >= current.length) return prev;
+      const target = current[idx];
+      const nextImages = [target, ...current.filter((_, i) => i !== idx)];
+      return { ...prev, images: nextImages, image: nextImages[0] || '' };
+    });
   };
 
   const saveForm = (e) => {
     e.preventDefault();
     if (!form.name.trim()) return;
 
+    const pendingUrl = urlInput.trim();
+    const rawList = [...(form.images || [])];
+    if (pendingUrl && !rawList.includes(pendingUrl)) {
+      rawList.push(pendingUrl);
+    }
+    const cleanImages = rawList.map((s) => String(s || '').trim()).filter(Boolean);
+    const primaryImage = cleanImages[0] || form.image.trim();
+
     const payload = {
       [itemField]: form.name.trim(),
       Category: form.category.trim() || 'General',
       Price: form.price.trim() || '₹0',
       Status: form.status,
-      image: form.image.trim(),
+      image: primaryImage,
+      images: cleanImages.length > 0 ? cleanImages : primaryImage ? [primaryImage] : [],
       description: form.description.trim(),
     };
 
@@ -220,6 +290,11 @@ export default function ProductsPage() {
                   <div className="absolute right-2.5 top-2.5">
                     <StatusBadge status={row.Status} />
                   </div>
+                  {getRowImages(row).length > 1 && (
+                    <span className="absolute bottom-2.5 left-2.5 rounded-full bg-black/70 px-2.5 py-0.5 text-[11px] font-medium text-white">
+                      {getRowImages(row).length} photos
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex items-start justify-between gap-2">
@@ -275,26 +350,87 @@ export default function ProductsPage() {
       >
         <form id="catalog-item-form" onSubmit={saveForm} className="space-y-3">
           <div className="rounded-xl border border-cardBorder bg-beige/60 p-3">
-            <p className="mb-2 text-xs font-medium text-muted">Display Image (for User Dashboard)</p>
-            {form.image && (
-              <div className="mb-2.5 h-36 w-full overflow-hidden rounded-lg border border-cardBorder bg-white">
-                <img src={form.image} alt="Preview" className="h-full w-full object-cover" />
-              </div>
+            <div className="mb-2 flex items-center justify-between">
+              <p className="text-xs font-medium text-muted">
+                Display Images ({(form.images || []).length})
+              </p>
+              {(form.images || []).length > 1 && (
+                <span className="text-[11px] text-muted">Click any thumbnail to set Cover</span>
+              )}
+            </div>
+            {(form.images || []).length > 0 && (
+              <>
+                <div className="mb-2.5 h-36 w-full overflow-hidden rounded-lg border border-cardBorder bg-white">
+                  <img src={form.images[0]} alt="Cover preview" className="h-full w-full object-cover" />
+                </div>
+                <div className="mb-2.5 flex flex-wrap gap-2">
+                  {form.images.map((src, idx) => (
+                    <div
+                      key={`${src.slice(0, 32)}-${idx}`}
+                      className={`group relative h-14 w-14 overflow-hidden rounded-lg border-2 bg-white ${
+                        idx === 0 ? 'border-gold' : 'border-cardBorder'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setCoverImage(idx)}
+                        title={idx === 0 ? 'Cover image' : 'Set as cover image'}
+                        className="h-full w-full"
+                      >
+                        <img src={src} alt={`Product ${idx + 1}`} className="h-full w-full object-cover" />
+                      </button>
+                      {idx === 0 && (
+                        <span className="pointer-events-none absolute bottom-0 left-0 right-0 bg-gold/90 text-center text-[9px] font-semibold text-white">
+                          Cover
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        aria-label={`Remove image ${idx + 1}`}
+                        onClick={() => removeFormImage(idx)}
+                        className="absolute right-0.5 top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-black/75 text-white hover:bg-danger"
+                      >
+                        <X size={10} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </>
             )}
             <div className="space-y-2">
-              <input
-                type="file"
-                accept="image/*"
-                onChange={handleImageFile}
-                className="block w-full text-xs text-muted file:mr-3 file:rounded-lg file:border file:border-cardBorder file:bg-white file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-ink hover:file:bg-beige"
-              />
-              <input
-                type="url"
-                className="input text-xs"
-                value={form.image.startsWith('data:') ? '' : form.image}
-                onChange={(e) => setForm({ ...form, image: e.target.value })}
-                placeholder="Or paste an image URL…"
-              />
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-cardBorder bg-white px-3 py-1.5 text-xs font-medium text-ink hover:bg-beige">
+                <ImagePlus size={14} />
+                <span>{(form.images || []).length > 0 ? 'Add More Images' : 'Choose Images'}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={handleImageFile}
+                  className="hidden"
+                />
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="url"
+                  className="input flex-1 text-xs"
+                  value={urlInput}
+                  onChange={(e) => setUrlInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      addImageUrl();
+                    }
+                  }}
+                  placeholder="Or paste an image URL…"
+                />
+                <button
+                  type="button"
+                  onClick={addImageUrl}
+                  className="btn btn-sm whitespace-nowrap"
+                >
+                  Add URL
+                </button>
+              </div>
             </div>
           </div>
 
@@ -380,9 +516,20 @@ export default function ProductsPage() {
       >
         {modal?.row && (
           <div className="space-y-3 text-sm">
-            {modal.row.image && (
-              <div className="h-48 w-full overflow-hidden rounded-xl border border-cardBorder">
-                <img src={modal.row.image} alt={modal.row[itemField]} className="h-full w-full object-cover" />
+            {getRowImages(modal.row).length > 0 && (
+              <div className="space-y-2">
+                <div className="h-48 w-full overflow-hidden rounded-xl border border-cardBorder">
+                  <img src={getRowImages(modal.row)[0]} alt={modal.row[itemField]} className="h-full w-full object-cover" />
+                </div>
+                {getRowImages(modal.row).length > 1 && (
+                  <div className="flex flex-wrap gap-2">
+                    {getRowImages(modal.row).map((src, idx) => (
+                      <div key={idx} className="h-14 w-14 overflow-hidden rounded-lg border border-cardBorder">
+                        <img src={src} alt={`${modal.row[itemField]} ${idx + 1}`} className="h-full w-full object-cover" />
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
             {[

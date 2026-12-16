@@ -21,14 +21,16 @@ export default function ProductDetailsPage() {
   const [qty, setQty] = useState(1);
   const [addedNotice, setAddedNotice] = useState(false);
 
-  const gallery = useMemo(
-    () => [
+  const gallery = useMemo(() => {
+    if (Array.isArray(selectedProduct.images) && selectedProduct.images.length > 0) {
+      return selectedProduct.images;
+    }
+    return [
       selectedProduct.img,
       './images/product-04-12-x-8-wooden-photo-frame.jpg',
       './images/hq-product-09-3-page-wall-calendar.jpg',
-    ],
-    [selectedProduct.img]
-  );
+    ];
+  }, [selectedProduct.images, selectedProduct.img]);
 
   useEffect(() => {
     setActiveImageIdx(0);

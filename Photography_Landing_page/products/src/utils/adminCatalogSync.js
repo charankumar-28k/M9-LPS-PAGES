@@ -64,7 +64,12 @@ export function mapAdminRowsToProducts(rows) {
     const cat = normalizeAdminCategory(row.Category || row.cat);
     const numericPrice = Number(String(row.Price ?? row.price ?? '').replace(/[^0-9.]/g, ''));
     const price = Number.isFinite(numericPrice) && numericPrice > 0 ? numericPrice : null;
-    const img = String(row.image || row.img || '').trim() || FALLBACK_IMAGE_BY_CATEGORY[cat] || './images/product-03-12-x-18-wooden-photo-frame.jpg';
+    const rawImages = Array.isArray(row.images)
+      ? row.images.map((src) => String(src || '').trim()).filter(Boolean)
+      : [];
+    const fallbackImg = FALLBACK_IMAGE_BY_CATEGORY[cat] || './images/product-03-12-x-18-wooden-photo-frame.jpg';
+    const img = String(row.image || row.img || rawImages[0] || '').trim() || fallbackImg;
+    const images = rawImages.length > 0 ? (rawImages.includes(img) ? rawImages : [img, ...rawImages]) : [img];
     const desc = String(row.description || row.desc || `${name} — Handcrafted Memories 9 keepsake`).trim();
 
     mapped.push({
@@ -73,6 +78,7 @@ export function mapAdminRowsToProducts(rows) {
       cat,
       price,
       img,
+      images,
       desc,
       isAdminProduct: true,
     });
