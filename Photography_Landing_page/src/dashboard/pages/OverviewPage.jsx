@@ -2,7 +2,7 @@ import React from 'react';
 import { USER_AVATAR } from '../DashboardLayout';
 import CustomerAvatar from '../components/CustomerAvatar';
 import { useSharedCustomerProfile } from '../../shared/customerProfileStore';
-import { useSyncedDashboardData } from '../syncedStore';
+import { useSyncedDashboardData, getRecentActivity } from '../syncedStore';
 
 export default function OverviewPage({ onNavigate }) {
   const { profile } = useSharedCustomerProfile();
@@ -373,33 +373,29 @@ export default function OverviewPage({ onNavigate }) {
               </button>
             </div>
             <ul className="flex flex-col gap-3">
-              <li className="flex items-start gap-3 pb-3 border-b border-border-beige">
-                <span className="material-symbols-outlined text-title-md text-accent mt-0.5 shrink-0" aria-hidden="true">
-                  auto_awesome
-                </span>
-                <div className="min-w-0">
-                  <p className="text-[13px] leading-5 font-normal text-heading">Udaipur Wedding photos moved to Colour Grading</p>
-                  <p className="text-[12px] font-medium text-secondary-text mt-0.5">2 hours ago</p>
-                </div>
-              </li>
-              <li className="flex items-start gap-3 pb-3 border-b border-border-beige">
-                <span className="material-symbols-outlined text-title-md text-primary mt-0.5 shrink-0" aria-hidden="true">
-                  local_shipping
-                </span>
-                <div className="min-w-0">
-                  <p className="text-[13px] leading-5 font-normal text-heading">Framed Fine-Art Print dispatched via BlueDart</p>
-                  <p className="text-[12px] font-medium text-secondary-text mt-0.5">Yesterday</p>
-                </div>
-              </li>
-              <li className="flex items-start gap-3">
-                <span className="material-symbols-outlined text-title-md text-success mt-0.5 shrink-0" aria-hidden="true">
-                  stars
-                </span>
-                <div className="min-w-0">
-                  <p className="text-[13px] leading-5 font-normal text-heading">Earned +60 Loyalty Points from ORD-2026-0841</p>
-                  <p className="text-[12px] font-medium text-secondary-text mt-0.5">28 Nov 2026</p>
-                </div>
-              </li>
+              {getRecentActivity(syncedOrders, syncedEnquiries, 4).map((item, idx, arr) => (
+                <li
+                  key={item.id}
+                  className={idx < arr.length - 1 ? 'pb-3 border-b border-border-beige' : ''}
+                >
+                  <button
+                    type="button"
+                    onClick={() => onNavigate(item.actionTab)}
+                    className="w-full flex items-start justify-between gap-3 text-left hover:bg-accent-tint/15 p-1.5 -m-1.5 rounded-xl transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-start gap-3 min-w-0">
+                      <span className="material-symbols-outlined text-title-md text-accent mt-0.5 shrink-0" aria-hidden="true">
+                        {item.icon}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-[13px] leading-5 font-medium text-heading truncate">{item.title}</p>
+                        <p className="text-[12px] font-normal text-secondary-text truncate">{item.meta}</p>
+                      </div>
+                    </div>
+                    <span className="text-[12px] font-medium text-secondary-text shrink-0 mt-0.5">{item.time}</span>
+                  </button>
+                </li>
+              ))}
             </ul>
           </section>
         </div>

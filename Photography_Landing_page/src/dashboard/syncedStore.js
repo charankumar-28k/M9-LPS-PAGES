@@ -210,3 +210,71 @@ export function useSyncedDashboardData() {
 
   return snapshot;
 }
+
+const BASELINE_RECENT_ACTIVITY = [
+  {
+    id: 'bk-BK-2026-0412',
+    icon: 'event_available',
+    title: 'Wedding & Sangeet Coverage',
+    meta: 'BK-2026-0412 · Editing in Progress',
+    time: '14 Nov 2026',
+    sortTime: new Date('2026-11-14').getTime(),
+    actionTab: 'bookings',
+  },
+  {
+    id: 'ord-ORD-8821',
+    icon: 'inventory_2',
+    title: 'Heirloom Linen Album (12×12)',
+    meta: 'ORD-8821 · In Production',
+    time: '02 Nov 2026',
+    sortTime: new Date('2026-11-02').getTime(),
+    actionTab: 'orders',
+  },
+  {
+    id: 'bk-BK-2025-0914',
+    icon: 'event_available',
+    title: 'First Birthday Celebration',
+    meta: 'BK-2025-0914 · Delivered',
+    time: '18 Oct 2025',
+    sortTime: new Date('2025-10-18').getTime(),
+    actionTab: 'bookings',
+  },
+];
+
+function parseActivityTimestamp(item, fallbackIndex) {
+  const raw = item?.updatedAt || item?.createdAt || item?.date;
+  if (raw) {
+    const parsed = Date.parse(raw);
+    if (!Number.isNaN(parsed)) return parsed;
+  }
+  return Date.now() - fallbackIndex * 1000;
+}
+
+export function getRecentActivity(orders = [], enquiries = [], limit = 4) {
+  const items = [];
+  (orders || []).forEach((ord, idx) => {
+    items.push({
+      id: `ord-${ord.id}`,
+      icon: 'inventory_2',
+      title: ord.title || 'Product Order',
+      meta: `${ord.id} · ${ord.status || 'Order placed'}`,
+      time: ord.date || 'Recent',
+      sortTime: parseActivityTimestamp(ord, idx),
+      actionTab: 'orders',
+    });
+  });
+  (enquiries || []).forEach((enq, idx) => {
+    items.push({
+      id: `enq-${enq.id}`,
+      icon: 'event_available',
+      title: enq.title || 'Event Enquiry',
+      meta: `${enq.id} · ${enq.status || 'Submitted'}`,
+      time: enq.date || 'Recent',
+      sortTime: parseActivityTimestamp(enq, idx),
+      actionTab: 'enquiries',
+    });
+  });
+  const combined = [...items, ...BASELINE_RECENT_ACTIVITY];
+  combined.sort((a, b) => b.sortTime - a.sortTime);
+  return combined.slice(0, limit);
+}
