@@ -320,7 +320,7 @@ export default function ProductDetailsPage() {
             View All →
           </Link>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div className="m9-product-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {relatedProducts.map((p) => (
             <ProductCard key={p.id} product={p} />
           ))}

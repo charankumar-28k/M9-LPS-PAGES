@@ -95,9 +95,11 @@ export default function ShopPage() {
     setSearchParams({}, { replace: true });
   };
 
+  const hasActiveFilter = activeChip !== 'All' || maxPrice < 5500 || Boolean(occasionConfig);
+
   return (
-    <main className="max-w-[1440px] mx-auto w-full px-4 sm:px-6 lg:px-10 pt-6 pb-16">
-      <nav aria-label="Breadcrumb" className="flex items-center gap-2 font-body-sm text-body-sm text-on-surface-variant mb-6">
+    <main className="m9-shop-main max-w-[1440px] mx-auto w-full px-4 sm:px-6 lg:px-10 pt-6 pb-16">
+      <nav aria-label="Breadcrumb" className="flex items-center gap-2 font-body-sm text-body-sm text-on-surface-variant mb-4 sm:mb-6">
         <Link className="hover:text-primary transition-colors duration-200" to="/">
           Home
         </Link>
@@ -105,16 +107,87 @@ export default function ShopPage() {
         <span className="text-on-surface font-medium">Shop</span>
       </nav>
 
-      <section className="mb-8 md:mb-10">
-        <h1 className="font-headline-lg text-headline-lg text-on-surface mb-2">
+      <section className="m9-shop-hero mb-4 sm:mb-8 md:mb-10">
+        <h1 className="font-headline-lg text-headline-lg text-on-surface mb-1 sm:mb-2">
           Explore Our Complete Collection
         </h1>
-        <p className="font-body-lg text-body-lg text-on-surface-variant max-w-2xl">
+        <p className="font-body-sm sm:font-body-lg text-body-sm sm:text-body-lg text-on-surface-variant max-w-2xl">
           Discover beautifully crafted photography products designed to preserve your favourite memories.
         </p>
       </section>
 
-      <div className="lg:hidden mb-4 flex items-center justify-between">
+      <div className="sm:hidden mb-3 space-y-2">
+        <div className="relative">
+          <Icon
+            name="search"
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]"
+          />
+          <input
+            className="w-full pl-9 pr-4 py-2 rounded-lg border border-outline-variant bg-white font-body-sm text-body-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary-container focus:ring-primary-container"
+            placeholder="Search albums, frames, calendars..."
+            type="text"
+            value={query}
+            onChange={(e) => handleQueryChange(e.target.value)}
+          />
+        </div>
+
+        <div className="m9-fk-bar">
+          <label className="m9-fk-bar-btn" aria-label="Sort products mobile">
+            <Icon name="swap_vert" className="text-[18px] text-[#3F2512]" />
+            <select
+              aria-label="Sort products"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              className="m9-fk-select"
+            >
+              <option value="featured">Sort: Popular</option>
+              <option value="newest">Sort: Newest</option>
+              <option value="price-asc">Price: Low–High</option>
+              <option value="price-desc">Price: High–Low</option>
+            </select>
+          </label>
+          <button
+            onClick={() => setMobileFiltersOpen((v) => !v)}
+            className="m9-fk-bar-btn m9-fk-bar-divider"
+            type="button"
+            aria-expanded={mobileFiltersOpen}
+          >
+            <Icon name="tune" className="text-[18px] text-[#3F2512]" />
+            <span>Filters</span>
+            {hasActiveFilter && <span className="m9-fk-dot" aria-hidden="true" />}
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+          <span className="font-body-sm text-[12px] text-on-surface-variant">
+            {filteredProducts.length} {filteredProducts.length === 1 ? 'product' : 'products'}
+          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {occasionConfig && (
+              <button
+                type="button"
+                onClick={handleClearOccasion}
+                className="inline-flex items-center gap-1 bg-[#F3E6D3] border border-[#B88846]/50 text-[#3F2512] font-label-sm text-[11px] px-2 py-0.5 rounded-full"
+              >
+                <span>{occasionConfig.label}</span>
+                <span aria-hidden="true">×</span>
+              </button>
+            )}
+            {query.trim() && (
+              <button
+                type="button"
+                onClick={() => handleQueryChange('')}
+                className="inline-flex items-center gap-1 bg-[#F3E6D3] border border-[#B88846]/50 text-[#3F2512] font-label-sm text-[11px] px-2 py-0.5 rounded-full"
+              >
+                <span>"{query.trim()}"</span>
+                <span aria-hidden="true">×</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="hidden sm:flex lg:hidden mb-4 items-center justify-between">
         <button
           onClick={() => setMobileFiltersOpen((v) => !v)}
           className="inline-flex items-center gap-2 bg-surface-container-lowest border border-outline-variant text-on-surface font-label-lg text-label-lg px-4 py-2.5 rounded-lg"
@@ -206,7 +279,7 @@ export default function ShopPage() {
         </aside>
 
         <section className="lg:col-span-9">
-          <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 mb-6">
+          <div className="hidden sm:block bg-surface-container-lowest border border-outline-variant rounded-xl p-4 mb-6">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="relative flex-1 max-w-md">
                 <Icon
@@ -281,7 +354,7 @@ export default function ShopPage() {
             ))}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+          <div className="m9-product-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
             {filteredProducts.map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}

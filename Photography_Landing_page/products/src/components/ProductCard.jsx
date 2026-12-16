@@ -15,7 +15,7 @@ export default function ProductCard({ product }) {
       data-cat={product.cat}
     >
       <div>
-        <div className="relative rounded-lg overflow-hidden bg-surface-container-low mb-3 aspect-[4/3]">
+        <div className="m9-pc-media relative rounded-lg overflow-hidden bg-surface-container-low mb-3 aspect-[4/3]">
           <Link
             to="/product-details"
             onClick={() => selectProduct(product.id)}
@@ -28,7 +28,7 @@ export default function ProductCard({ product }) {
               loading="lazy"
             />
           </Link>
-          <span className="absolute top-2.5 right-2.5 bg-[#B88846] text-white font-label-sm text-label-sm px-2.5 py-0.5 rounded-full pointer-events-none">
+          <span className="m9-pc-cat absolute top-2.5 right-2.5 bg-[#B88846] text-white font-label-sm text-label-sm px-2.5 py-0.5 rounded-full pointer-events-none">
             {product.cat.toUpperCase()}
           </span>
           <button
@@ -43,7 +43,7 @@ export default function ProductCard({ product }) {
               }
               toggleWishlist(product.id);
             }}
-            className={`absolute top-2.5 left-2.5 w-8 h-8 rounded-full bg-white/90 border border-[#E8DAC7]/60 flex items-center justify-center transition-colors ${
+            className={`m9-pc-wish absolute top-2.5 left-2.5 w-8 h-8 rounded-full bg-white/90 border border-[#E8DAC7]/60 flex items-center justify-center transition-colors ${
               isWishlisted ? 'text-error' : 'text-primary'
             }`}
           >
@@ -52,17 +52,17 @@ export default function ProductCard({ product }) {
         </div>
 
         <Link to="/product-details" onClick={() => selectProduct(product.id)}>
-          <h3 className="font-title-md text-title-md text-[#1E1712] tracking-[-0.01em] leading-[1.35] mb-1 line-clamp-1 group-hover:text-primary transition-colors">
+          <h3 className="m9-pc-title font-title-md text-title-md text-[#1E1712] tracking-[-0.01em] leading-[1.35] mb-1 line-clamp-1 group-hover:text-primary transition-colors">
             {product.name}
           </h3>
         </Link>
-        <p className="font-body-sm text-body-sm text-[#6B4B2E] line-clamp-2 mb-3">
+        <p className="m9-pc-desc font-body-sm text-body-sm text-[#6B4B2E] line-clamp-2 mb-3">
           {product.desc}
         </p>
       </div>
 
-      <div className="flex items-center justify-between pt-2.5 border-t border-[#E8DAC7]/50">
-        <span className="font-primaryFont text-[length:var(--fs-price-card)] font-bold tracking-[-0.015em] text-[#3F2512] tabular-nums">
+      <div className="m9-pc-footer flex items-center justify-between pt-2.5 border-t border-[#E8DAC7]/50">
+        <span className="m9-pc-price font-primaryFont text-[length:var(--fs-price-card)] font-bold tracking-[-0.015em] text-[#3F2512] tabular-nums">
           {formatPrice(product.price)}
         </span>
         <div className="flex items-center gap-2">
@@ -70,7 +70,7 @@ export default function ProductCard({ product }) {
             aria-label={`View ${product.name}`}
             to="/product-details"
             onClick={() => selectProduct(product.id)}
-            className="w-9 h-9 rounded-full bg-[#B88846] border border-[#B88846] text-white flex items-center justify-center hover:bg-[#3F2512] hover:border-[#3F2512] hover:scale-105 transition-all duration-200"
+            className="m9-pc-cta w-9 h-9 rounded-full bg-[#B88846] border border-[#B88846] text-white flex items-center justify-center hover:bg-[#3F2512] hover:border-[#3F2512] hover:scale-105 transition-all duration-200"
           >
             <Icon name="arrow_forward" className="text-[18px]" />
           </Link>

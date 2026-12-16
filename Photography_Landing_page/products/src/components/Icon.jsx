@@ -289,6 +289,12 @@ const ICON_PATHS = {
     <path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9ZM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9Z" />
   ),
   tune: <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" />,
+  swap_vert: (
+    <>
+      <path d="m7 4-4 4h3v9h2V8h3Z" />
+      <path d="m17 20 4-4h-3V7h-2v9h-3Z" />
+    </>
+  ),
   visibility_off: <path d="m2 2 20 20" />,
   play_circle: (
     <>
