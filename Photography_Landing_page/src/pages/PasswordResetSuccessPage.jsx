@@ -4,7 +4,7 @@ import AuthLayout from '../components/AuthLayout';
 export default function PasswordResetSuccessPage({ journey, onBackHome, onContinueLogin }) {
   return (
     <AuthLayout onBackHome={onBackHome} journey={journey}>
-      <article className="bg-white/[0.86] backdrop-blur-md border border-white/70 rounded-2xl shadow-xl p-6 sm:p-8 flex flex-col items-center text-center gap-5 sm:gap-6">
+      <article className="bg-white/[0.06] backdrop-blur-[2px] border border-white/35 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.2),inset_0_1px_0_rgba(255,255,255,0.45)] p-6 sm:p-8 flex flex-col items-center text-center gap-5 sm:gap-6">
         <div className="w-16 h-16 rounded-full bg-success-container border border-success/30 flex items-center justify-center text-on-success-container">
           <span className="material-symbols-outlined text-headline-lg" aria-hidden="true">
             check_circle

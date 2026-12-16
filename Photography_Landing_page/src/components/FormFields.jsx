@@ -31,7 +31,7 @@ export function EmailField({ id, label = 'Email Address', value, onChange, error
         onChange={(e) => onChange(e.target.value)}
         aria-invalid={error ? 'true' : 'false'}
         required
-        className={`w-full min-h-[48px] px-4 py-3 rounded bg-pure-white border text-body-md text-dark-roast-charcoal placeholder:text-warm-chestnut-brown/60 focus:border-antique-ochre-gold focus:ring-2 focus:ring-antique-ochre-gold/25 focus:outline-none transition-colors duration-state-change ease-state-change ${error ? 'border-error' : 'border-soft-sand-beige'
+        className={`auth-fill-input w-full min-h-[48px] px-4 py-3 rounded-lg bg-pure-white border text-body-md text-dark-roast-charcoal placeholder:text-warm-chestnut-brown/60 shadow-sm focus:border-antique-ochre-gold focus:ring-2 focus:ring-antique-ochre-gold/30 focus:outline-none transition-colors duration-state-change ease-state-change ${error ? 'border-error' : 'border-white/90'
           }`}
       />
       {error && (
@@ -73,7 +73,7 @@ export function PasswordField({
           onChange={(e) => onChange(e.target.value)}
           aria-invalid={error ? 'true' : 'false'}
           required
-          className={`w-full min-h-[48px] pl-4 pr-12 py-3 rounded bg-pure-white border text-body-md text-dark-roast-charcoal placeholder:text-warm-chestnut-brown/60 focus:border-antique-ochre-gold focus:ring-2 focus:ring-antique-ochre-gold/25 focus:outline-none transition-colors duration-state-change ease-state-change ${error ? 'border-error' : 'border-soft-sand-beige'
+          className={`auth-fill-input w-full min-h-[48px] pl-4 pr-12 py-3 rounded-lg bg-pure-white border text-body-md text-dark-roast-charcoal placeholder:text-warm-chestnut-brown/60 shadow-sm focus:border-antique-ochre-gold focus:ring-2 focus:ring-antique-ochre-gold/30 focus:outline-none transition-colors duration-state-change ease-state-change ${error ? 'border-error' : 'border-white/90'
             }`}
         />
         <button

@@ -523,3 +523,18 @@ body {
     transform: none !important;
   }
 }
+
+.auth-fill-input {
+  background-color: #ffffff;
+}
+
+.auth-fill-input:-webkit-autofill,
+.auth-fill-input:-webkit-autofill:hover,
+.auth-fill-input:-webkit-autofill:focus,
+.auth-fill-input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px #ffffff inset;
+  box-shadow: 0 0 0 1000px #ffffff inset;
+  -webkit-text-fill-color: #1e1712;
+  caret-color: #1e1712;
+  transition: background-color 9999s ease-out 0s;
+}

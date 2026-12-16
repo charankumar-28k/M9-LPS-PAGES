@@ -41,7 +41,7 @@ export default function SignupPage({ journey, onBackHome, onNavigateLogin, onSig
 
   return (
     <AuthLayout onBackHome={onBackHome} journey={journey}>
-      <article className="bg-white/[0.86] backdrop-blur-md border border-white/70 rounded-2xl shadow-xl p-6 sm:p-8 flex flex-col gap-5 sm:gap-6">
+      <article className="bg-white/[0.06] backdrop-blur-[2px] border border-white/35 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.2),inset_0_1px_0_rgba(255,255,255,0.45)] p-6 sm:p-8 flex flex-col gap-5 sm:gap-6">
         <header className="flex flex-col gap-1.5">
           <h1 className="font-headline text-headline-lg-mobile sm:text-headline-lg text-dark-roast-charcoal">
             Create Your Account
@@ -72,7 +72,7 @@ export default function SignupPage({ journey, onBackHome, onNavigateLogin, onSig
                 aria-label="Country code"
                 value={countryCode}
                 onChange={(e) => setCountryCode(e.target.value)}
-                className="min-h-[48px] px-2.5 sm:px-3 py-3 rounded bg-pure-white border border-soft-sand-beige text-body-md text-dark-roast-charcoal focus:border-antique-ochre-gold focus:ring-2 focus:ring-antique-ochre-gold/25 focus:outline-none"
+                className="auth-fill-input min-h-[48px] px-2.5 sm:px-3 py-3 rounded-lg bg-pure-white border border-white/90 shadow-sm text-body-md text-dark-roast-charcoal focus:border-antique-ochre-gold focus:ring-2 focus:ring-antique-ochre-gold/30 focus:outline-none"
               >
                 <option value="+91">+91 (IN)</option>
                 <option value="+1">+1 (US)</option>
@@ -90,7 +90,7 @@ export default function SignupPage({ journey, onBackHome, onNavigateLogin, onSig
                 onChange={(e) => setPhone(e.target.value)}
                 aria-invalid={phoneError ? 'true' : 'false'}
                 required
-                className={`flex-1 min-w-0 min-h-[48px] px-4 py-3 rounded bg-pure-white border text-body-md text-dark-roast-charcoal placeholder:text-warm-chestnut-brown/60 focus:border-antique-ochre-gold focus:ring-2 focus:ring-antique-ochre-gold/25 focus:outline-none transition-colors duration-state-change ease-state-change ${phoneError ? 'border-error' : 'border-soft-sand-beige'
+                className={`auth-fill-input flex-1 min-w-0 min-h-[48px] px-4 py-3 rounded-lg bg-pure-white border text-body-md text-dark-roast-charcoal placeholder:text-warm-chestnut-brown/60 shadow-sm focus:border-antique-ochre-gold focus:ring-2 focus:ring-antique-ochre-gold/30 focus:outline-none transition-colors duration-state-change ease-state-change ${phoneError ? 'border-error' : 'border-white/90'
                   }`}
               />
             </div>
