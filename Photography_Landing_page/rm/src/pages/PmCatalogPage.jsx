@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Briefcase,
   Download,
@@ -368,8 +368,47 @@ export default function PmCatalogPage() {
     URL.revokeObjectURL(url);
   };
 
+  useEffect(() => {
+    const blockDragDrop = (e) => {
+      e.preventDefault();
+      if (e.dataTransfer) {
+        e.dataTransfer.dropEffect = 'none';
+      }
+    };
+    const blockDragStart = (e) => {
+      if (e.target && e.target.tagName === 'IMG') {
+        e.preventDefault();
+      }
+    };
+    window.addEventListener('dragenter', blockDragDrop, true);
+    window.addEventListener('dragover', blockDragDrop, true);
+    window.addEventListener('drop', blockDragDrop, true);
+    window.addEventListener('dragstart', blockDragStart, true);
+    return () => {
+      window.removeEventListener('dragenter', blockDragDrop, true);
+      window.removeEventListener('dragover', blockDragDrop, true);
+      window.removeEventListener('drop', blockDragDrop, true);
+      window.removeEventListener('dragstart', blockDragStart, true);
+    };
+  }, []);
+
   return (
-    <div className="flex flex-col gap-gutter-lg">
+    <div
+      onDragStart={(e) => e.preventDefault()}
+      onDragEnter={(e) => {
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'none';
+      }}
+      onDragOver={(e) => {
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'none';
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+      className="flex flex-col gap-gutter-lg"
+    >
       {/* Header & Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>

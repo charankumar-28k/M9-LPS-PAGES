@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Briefcase, Download, Eye, ImagePlus, Package, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { MODULES, STATUS_FLIP } from '../../data/modules.js';
 import useLocalStorage from '../../hooks/useLocalStorage.js';
@@ -313,8 +313,46 @@ export default function ProductsPage() {
     downloadCsv(activeTab, toCsv(cols, filtered));
   };
 
+  useEffect(() => {
+    const blockDragDrop = (e) => {
+      e.preventDefault();
+      if (e.dataTransfer) {
+        e.dataTransfer.dropEffect = 'none';
+      }
+    };
+    const blockDragStart = (e) => {
+      if (e.target && e.target.tagName === 'IMG') {
+        e.preventDefault();
+      }
+    };
+    window.addEventListener('dragenter', blockDragDrop, true);
+    window.addEventListener('dragover', blockDragDrop, true);
+    window.addEventListener('drop', blockDragDrop, true);
+    window.addEventListener('dragstart', blockDragStart, true);
+    return () => {
+      window.removeEventListener('dragenter', blockDragDrop, true);
+      window.removeEventListener('dragover', blockDragDrop, true);
+      window.removeEventListener('drop', blockDragDrop, true);
+      window.removeEventListener('dragstart', blockDragStart, true);
+    };
+  }, []);
+
   return (
-    <div>
+    <div
+      onDragStart={(e) => e.preventDefault()}
+      onDragEnter={(e) => {
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'none';
+      }}
+      onDragOver={(e) => {
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'none';
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+    >
       <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold">Add Services &amp; Product</h1>
