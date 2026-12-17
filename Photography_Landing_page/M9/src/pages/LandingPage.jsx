@@ -4,7 +4,14 @@ import PageHeader from '../components/PageHeader';
 import FloatingCart from '../components/FloatingCart';
 import Sidebar from '../components/Sidebar';
 import EventPage from './EventPage';
-import { getUserDashboardUrl } from '../utils/dashboardUrl';
+import {
+  getCustomerEmail,
+  getLoginRedirectUrl,
+  getRegisterRedirectUrl,
+  getUserDashboardUrl,
+  isCustomerAuthenticated,
+  signOutCustomer,
+} from '../utils/dashboardUrl';
 
 const pub = (path) => `${import.meta.env.BASE_URL}${path.replace(/^\//, '')}`;
 
@@ -57,6 +64,44 @@ export default function LandingPage() {
 
   const [showCart, setShowCart] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [isSignedIn, setIsSignedIn] = useState(() => isCustomerAuthenticated());
+  const profileWrapRef = useRef(null);
+  const profileCloseTimerRef = useRef(null);
+
+  useEffect(() => {
+    const onDocClick = (e) => {
+      if (profileWrapRef.current && !profileWrapRef.current.contains(e.target)) {
+        setProfileMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setProfileMenuOpen(false);
+    };
+    document.addEventListener('click', onDocClick);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('click', onDocClick);
+      document.removeEventListener('keydown', onKeyDown);
+      clearTimeout(profileCloseTimerRef.current);
+    };
+  }, []);
+
+  const openProfileMenu = () => {
+    clearTimeout(profileCloseTimerRef.current);
+    setProfileMenuOpen(true);
+  };
+
+  const scheduleCloseProfileMenu = () => {
+    clearTimeout(profileCloseTimerRef.current);
+    profileCloseTimerRef.current = setTimeout(() => setProfileMenuOpen(false), 160);
+  };
+
+  const currentReturnPath =
+    typeof window !== 'undefined'
+      ? `${window.location.pathname}${window.location.search}${window.location.hash}`
+      : '/m9/';
+  const customerEmail = isSignedIn ? getCustomerEmail() : '';
 
   useEffect(() => {
     const onScroll = () => setIsScrolled(window.scrollY > 40);
@@ -274,27 +319,130 @@ export default function LandingPage() {
         </a>
         <nav aria-label="Main" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <a href="#events" onClick={scrollToEvents}>Book a date</a>
-          <a
-            href={getUserDashboardUrl('overview')}
-            className="m9-profile-btn"
-            aria-label="User Dashboard"
-            title="User Dashboard"
+          <div
+            ref={profileWrapRef}
+            className={`m9-profile-wrap${profileMenuOpen ? ' is-open' : ''}`}
+            onMouseEnter={openProfileMenu}
+            onMouseLeave={scheduleCloseProfileMenu}
           >
-            <svg
-              width="19"
-              height="19"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
+            <button
+              type="button"
+              className="m9-profile-btn"
+              aria-label="Account menu"
+              aria-expanded={profileMenuOpen}
+              aria-haspopup="menu"
+              onClick={() => setProfileMenuOpen((v) => !v)}
             >
-              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-              <circle cx="12" cy="7" r="4" />
-            </svg>
-          </a>
+              <svg
+                width="19"
+                height="19"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                <circle cx="12" cy="7" r="4" />
+              </svg>
+            </button>
+
+            {profileMenuOpen && (
+              <div className="m9-profile-popover" role="menu" aria-label="Account options">
+                <div className="m9-profile-popover-head">
+                  {isSignedIn ? (
+                    <>
+                      <p className="m9-profile-popover-title">Welcome back</p>
+                      <p className="m9-profile-popover-sub">{customerEmail || 'Signed in to Memories 9'}</p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="m9-profile-popover-title">Welcome to Memories 9</p>
+                      <p className="m9-profile-popover-sub">Sign in to access your account</p>
+                    </>
+                  )}
+                </div>
+                <div className="m9-profile-popover-list">
+                  {isSignedIn ? (
+                    <>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="m9-profile-popover-item"
+                        onClick={() => {
+                          setProfileMenuOpen(false);
+                          window.location.assign(getUserDashboardUrl('overview'));
+                        }}
+                      >
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <rect x="3" y="3" width="7" height="9" rx="1" />
+                          <rect x="14" y="3" width="7" height="5" rx="1" />
+                          <rect x="14" y="12" width="7" height="9" rx="1" />
+                          <rect x="3" y="16" width="7" height="5" rx="1" />
+                        </svg>
+                        <span>User Dashboard</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="m9-profile-popover-item"
+                        onClick={() => {
+                          signOutCustomer();
+                          setIsSignedIn(false);
+                          setProfileMenuOpen(false);
+                        }}
+                      >
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                          <polyline points="16 17 21 12 16 7" />
+                          <line x1="21" y1="12" x2="9" y2="12" />
+                        </svg>
+                        <span>Sign Out</span>
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="m9-profile-popover-item"
+                        onClick={() => {
+                          setProfileMenuOpen(false);
+                          window.location.assign(getLoginRedirectUrl(currentReturnPath));
+                        }}
+                      >
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+                          <polyline points="10 17 15 12 10 7" />
+                          <line x1="15" y1="12" x2="3" y2="12" />
+                        </svg>
+                        <span>Log In</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="m9-profile-popover-item"
+                        onClick={() => {
+                          setProfileMenuOpen(false);
+                          window.location.assign(getRegisterRedirectUrl(currentReturnPath));
+                        }}
+                      >
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                          <circle cx="9" cy="7" r="4" />
+                          <line x1="19" y1="8" x2="19" y2="14" />
+                          <line x1="22" y1="11" x2="16" y2="11" />
+                        </svg>
+                        <span>Register</span>
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
         </nav>
       </header>
 

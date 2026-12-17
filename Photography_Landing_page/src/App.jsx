@@ -75,13 +75,17 @@ export default function App() {
     !isInitiallyAuthenticated && initialDashboardParam ? initialDashboardParam : null
   );
   const [pendingReturnUrl, setPendingReturnUrl] = useState(
-    !isInitiallyAuthenticated && initialAuthParams.auth === 'login'
+    !isInitiallyAuthenticated &&
+      (initialAuthParams.auth === 'login' || initialAuthParams.auth === 'signup')
       ? initialAuthParams.returnTo
       : null
   );
   const [screen, setScreen] = useState(() => {
     if (initialDashboardParam) {
       return isInitiallyAuthenticated ? 'dashboard' : 'login';
+    }
+    if (initialAuthParams.auth === 'signup') {
+      return 'signup';
     }
     if (initialAuthParams.auth === 'login') {
       return 'login';

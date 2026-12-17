@@ -5,21 +5,44 @@ export function getUserDashboardUrl(tab = 'overview') {
   return `/?dashboard=${safeTab}`;
 }
 
-export function isCustomerAuthenticated() {
+export function getCustomerSession() {
   try {
     const raw =
       localStorage.getItem(AUTH_STORAGE_KEY) || sessionStorage.getItem(AUTH_STORAGE_KEY);
-    if (!raw) return false;
+    if (!raw) return null;
     const parsed = JSON.parse(raw);
-    return Boolean(parsed?.email && parsed?.authenticated === true);
+    if (parsed?.email && parsed?.authenticated === true) return parsed;
+    return null;
   } catch {
-    return false;
+    return null;
+  }
+}
+
+export function isCustomerAuthenticated() {
+  return Boolean(getCustomerSession());
+}
+
+export function getCustomerEmail() {
+  return getCustomerSession()?.email || '';
+}
+
+export function signOutCustomer() {
+  try {
+    localStorage.removeItem(AUTH_STORAGE_KEY);
+    sessionStorage.removeItem(AUTH_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors
   }
 }
 
 export function getLoginRedirectUrl(returnPath = '/products/') {
   const safePath = returnPath && returnPath.startsWith('/') ? returnPath : '/products/';
   return `/?auth=login&returnTo=${encodeURIComponent(safePath)}`;
+}
+
+export function getRegisterRedirectUrl(returnPath = '/products/') {
+  const safePath = returnPath && returnPath.startsWith('/') ? returnPath : '/products/';
+  return `/?auth=signup&returnTo=${encodeURIComponent(safePath)}`;
 }
 
 export function redirectToLogin(hashRoute) {
