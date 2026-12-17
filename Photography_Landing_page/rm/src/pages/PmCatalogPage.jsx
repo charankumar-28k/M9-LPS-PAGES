@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Briefcase,
   Download,
@@ -18,6 +18,39 @@ const TABS = [
   { key: 'products', label: 'Products', icon: Package, itemField: 'Product', addLabel: 'Add Product' },
 ];
 
+const CATEGORY_OPTIONS = {
+  products: ['Frames', 'Albums', 'Calendars', 'Polaroids', 'Combos', 'Add-ons', 'General'],
+  services: ['Photography', 'Videography', 'Album Design', 'Decor', 'Printing', 'Beauty', 'Food', 'General'],
+};
+
+const PRODUCT_CAT_ALIASES = {
+  frame: 'Frames',
+  frames: 'Frames',
+  album: 'Albums',
+  albums: 'Albums',
+  calendar: 'Calendars',
+  calendars: 'Calendars',
+  polaroid: 'Polaroids',
+  polaroids: 'Polaroids',
+  combo: 'Combos',
+  combos: 'Combos',
+  'add-on': 'Add-ons',
+  'add-ons': 'Add-ons',
+  addon: 'Add-ons',
+  addons: 'Add-ons',
+};
+
+function normalizeCategoryForSelect(raw, tab) {
+  const cleaned = String(raw || '').trim();
+  if (!cleaned) return '';
+  const options = CATEGORY_OPTIONS[tab] || CATEGORY_OPTIONS.products;
+  if (tab === 'products' && PRODUCT_CAT_ALIASES[cleaned.toLowerCase()]) {
+    return PRODUCT_CAT_ALIASES[cleaned.toLowerCase()];
+  }
+  const exact = options.find((opt) => opt.toLowerCase() === cleaned.toLowerCase());
+  return exact || cleaned;
+}
+
 function getRowImages(row) {
   if (!row || typeof row !== 'object') return [];
   const list = Array.isArray(row.images)
@@ -28,6 +61,40 @@ function getRowImages(row) {
     return [primary, ...list];
   }
   return list.length > 0 ? list : primary ? [primary] : [];
+}
+
+function computeImageSignature(src) {
+  return new Promise((resolve) => {
+    if (!src || typeof Image === 'undefined') {
+      resolve(String(src || ''));
+      return;
+    }
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 16;
+        canvas.height = 16;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, 16, 16);
+        const pixels = ctx.getImageData(0, 0, 16, 16).data;
+        let sig = '';
+        for (let i = 0; i < pixels.length; i += 4) {
+          sig += String.fromCharCode(
+            65 + (pixels[i] >> 4),
+            65 + (pixels[i + 1] >> 4),
+            65 + (pixels[i + 2] >> 4)
+          );
+        }
+        resolve(sig);
+      } catch {
+        resolve(src);
+      }
+    };
+    img.onerror = () => resolve(src);
+    img.src = src;
+  });
 }
 
 function readOptimizedImageFile(file) {
@@ -83,7 +150,11 @@ export default function PmCatalogPage() {
     description: '',
   });
   const [urlInput, setUrlInput] = useState('');
+  const [customCatMode, setCustomCatMode] = useState(false);
   const fileInputRef = useRef(null);
+  const latestImagesRef = useRef([]);
+  latestImagesRef.current = form.images || [];
+  const categoryOptions = CATEGORY_OPTIONS[activeTab] || CATEGORY_OPTIONS.products;
 
   const tabCfg = TABS.find((t) => t.key === activeTab);
   const rows = activeTab === 'services' ? pmServices : pmProducts;
@@ -120,21 +191,25 @@ export default function PmCatalogPage() {
       images: [],
       description: '',
     });
+    setCustomCatMode(false);
     setUrlInput('');
     setModal({ type: 'add' });
   };
 
   const openEdit = (row) => {
     const initialImages = getRowImages(row);
+    const normalizedCat = normalizeCategoryForSelect(row.Category, activeTab);
+    const isStandard = !normalizedCat || categoryOptions.includes(normalizedCat);
     setForm({
       name: row[itemField] || '',
-      category: row.Category || '',
+      category: normalizedCat,
       price: row.Price || '',
       status: row.Status || 'Available',
       image: initialImages[0] || '',
       images: initialImages,
       description: row.description || '',
     });
+    setCustomCatMode(!isStandard);
     setUrlInput('');
     setModal({ type: 'edit', row });
   };
@@ -145,9 +220,24 @@ export default function PmCatalogPage() {
     try {
       const processed = (await Promise.all(files.map(readOptimizedImageFile))).filter(Boolean);
       if (processed.length === 0) return;
+      const currentImages = latestImagesRef.current || [];
+      const existingSigs = new Set(await Promise.all(currentImages.map(computeImageSignature)));
+      const incomingWithSigs = await Promise.all(
+        processed.map(async (src) => ({ src, sig: await computeImageSignature(src) }))
+      );
+      const uniqueAdditions = [];
+      for (const item of incomingWithSigs) {
+        if (currentImages.includes(item.src) || existingSigs.has(item.sig)) continue;
+        existingSigs.add(item.sig);
+        uniqueAdditions.push(item.src);
+      }
+      if (uniqueAdditions.length === 0) {
+        showToast('Selected image is already added');
+        return;
+      }
       setForm((prev) => {
         const merged = [...(prev.images || [])];
-        for (const src of processed) {
+        for (const src of uniqueAdditions) {
           if (!merged.includes(src)) merged.push(src);
         }
         return { ...prev, images: merged, image: merged[0] || '' };
@@ -161,9 +251,23 @@ export default function PmCatalogPage() {
     await processFiles(e.target.files);
   };
 
-  const addImageUrl = () => {
+  const addImageUrl = async () => {
     const cleaned = urlInput.trim();
     if (!cleaned) return;
+    const currentImages = latestImagesRef.current || [];
+    if (currentImages.includes(cleaned)) {
+      setUrlInput('');
+      return;
+    }
+    const [sig, existingSigs] = await Promise.all([
+      computeImageSignature(cleaned),
+      Promise.all(currentImages.map(computeImageSignature)),
+    ]);
+    if (existingSigs.includes(sig)) {
+      showToast('This image is already added');
+      setUrlInput('');
+      return;
+    }
     setForm((prev) => {
       const merged = [...(prev.images || [])];
       if (!merged.includes(cleaned)) merged.push(cleaned);
@@ -264,8 +368,47 @@ export default function PmCatalogPage() {
     URL.revokeObjectURL(url);
   };
 
+  useEffect(() => {
+    const blockDragDrop = (e) => {
+      e.preventDefault();
+      if (e.dataTransfer) {
+        e.dataTransfer.dropEffect = 'none';
+      }
+    };
+    const blockDragStart = (e) => {
+      if (e.target && e.target.tagName === 'IMG') {
+        e.preventDefault();
+      }
+    };
+    window.addEventListener('dragenter', blockDragDrop, true);
+    window.addEventListener('dragover', blockDragDrop, true);
+    window.addEventListener('drop', blockDragDrop, true);
+    window.addEventListener('dragstart', blockDragStart, true);
+    return () => {
+      window.removeEventListener('dragenter', blockDragDrop, true);
+      window.removeEventListener('dragover', blockDragDrop, true);
+      window.removeEventListener('drop', blockDragDrop, true);
+      window.removeEventListener('dragstart', blockDragStart, true);
+    };
+  }, []);
+
   return (
-    <div className="flex flex-col gap-gutter-lg">
+    <div
+      onDragStart={(e) => e.preventDefault()}
+      onDragEnter={(e) => {
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'none';
+      }}
+      onDragOver={(e) => {
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'none';
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+      className="flex flex-col gap-gutter-lg"
+    >
       {/* Header & Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -487,14 +630,7 @@ export default function PmCatalogPage() {
             </div>
 
             <form onSubmit={saveForm} className="space-y-3">
-              <div
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  processFiles(e.dataTransfer?.files);
-                }}
-                className="rounded-md border border-light-outline bg-light-surface-container-high p-3"
-              >
+              <div className="rounded-md border border-light-outline bg-light-surface-container-high p-3">
                 <div className="mb-2 flex items-center justify-between">
                   <p className="font-label text-label-sm text-light-on-surface-variant">
                     Display Images ({(form.images || []).length})
@@ -506,12 +642,14 @@ export default function PmCatalogPage() {
                   )}
                 </div>
                 {(form.images || []).length > 0 && (
-                  <>
-                    <div className="mb-2.5 h-36 w-full overflow-hidden rounded border border-light-outline bg-white">
+                  <div>
+                    <div className="mb-2.5 h-32 w-full overflow-hidden rounded border border-light-outline bg-white">
                       <img
                         src={form.images[0]}
                         alt="Cover preview"
-                        className="h-full w-full object-cover"
+                        draggable={false}
+                        onDragStart={(e) => e.preventDefault()}
+                        className="h-full w-full pointer-events-none select-none object-cover"
                       />
                     </div>
                     <div className="mb-2.5 flex flex-wrap gap-2">
@@ -524,11 +662,17 @@ export default function PmCatalogPage() {
                         >
                           <button
                             type="button"
+                            draggable={false}
                             onClick={() => setCoverImage(idx)}
                             title={idx === 0 ? 'Cover image' : 'Set as cover image'}
                             className="h-full w-full"
                           >
-                            <img src={src} alt={`Product ${idx + 1}`} className="h-full w-full object-cover" />
+                            <img
+                              src={src}
+                              alt={`Product ${idx + 1}`}
+                              draggable={false}
+                              className="h-full w-full pointer-events-none select-none object-cover"
+                            />
                           </button>
                           {idx === 0 && (
                             <span className="pointer-events-none absolute bottom-0 left-0 right-0 bg-champagne-gold/90 text-center text-[9px] font-semibold text-white">
@@ -546,7 +690,7 @@ export default function PmCatalogPage() {
                         </div>
                       ))}
                     </div>
-                  </>
+                  </div>
                 )}
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
@@ -567,7 +711,7 @@ export default function PmCatalogPage() {
                       className="hidden"
                     />
                     <span className="text-[11px] text-light-on-surface-variant">
-                      Select multiple files or drag &amp; drop here
+                      Select multiple images from your device
                     </span>
                   </div>
                   <div className="flex gap-2">
@@ -609,12 +753,37 @@ export default function PmCatalogPage() {
               <div className="grid grid-cols-2 gap-3">
                 <label className="block font-label text-label-sm text-light-on-surface-variant">
                   Category
-                  <input
-                    className="mt-1 w-full rounded-md border-light-outline text-body-sm text-light-on-surface"
-                    value={form.category}
-                    onChange={(e) => setForm({ ...form, category: e.target.value })}
-                    placeholder="e.g. Albums / Photography"
-                  />
+                  <select
+                    required
+                    className="mt-1 w-full rounded-md border border-light-outline bg-white px-3 py-2 text-body-sm text-light-on-surface"
+                    value={customCatMode ? '__custom__' : form.category}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val === '__custom__') {
+                        setCustomCatMode(true);
+                        setForm((prev) => ({ ...prev, category: '' }));
+                      } else {
+                        setCustomCatMode(false);
+                        setForm((prev) => ({ ...prev, category: val }));
+                      }
+                    }}
+                  >
+                    <option value="">Select category…</option>
+                    {categoryOptions.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                    <option value="__custom__">+ Custom Category…</option>
+                  </select>
+                  {customCatMode && (
+                    <input
+                      className="mt-1.5 w-full rounded-md border-light-outline text-body-sm text-light-on-surface"
+                      value={form.category}
+                      onChange={(e) => setForm({ ...form, category: e.target.value })}
+                      placeholder="Enter custom category"
+                    />
+                  )}
                 </label>
                 <label className="block font-label text-label-sm text-light-on-surface-variant">
                   Price
