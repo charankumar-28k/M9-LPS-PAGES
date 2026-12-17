@@ -1,10 +1,12 @@
 import { Camera, Download, Printer, X } from 'lucide-react';
 import { formatInr, parseInrAmount } from '../../utils/customerUtils';
+import { downloadQuotationPdf } from '../../utils/pdfQuotation';
 
 export function computeQuotationPricing(q) {
   const base = parseInrAmount(q?.amount);
+  const additionalCharges = Number(q?.additionalCharges) || 0;
   const discount = Number(q?.discount) || 0;
-  const taxable = Math.max(0, base - discount);
+  const taxable = Math.max(0, base + additionalCharges - discount);
   const taxPercent = Number(q?.taxPercent) || 0;
   const taxAmount = Math.round((taxable * taxPercent) / 100);
   const finalPayable = taxable + taxAmount;
@@ -14,6 +16,7 @@ export function computeQuotationPricing(q) {
 
   return {
     base,
+    additionalCharges,
     discount,
     taxPercent,
     taxAmount,
@@ -25,72 +28,7 @@ export function computeQuotationPricing(q) {
 }
 
 export function downloadQuotationDocument(q, enquiry) {
-  const pricing = computeQuotationPricing(q);
-  const services = (q.servicesIncluded || ['Full Event Coverage', 'Edited Digital Gallery'])
-    .map((s) => `<li>${s}</li>`)
-    .join('');
-
-  const html = `<!doctype html>
-<html>
-<head>
-  <meta charset="utf-8" />
-  <title>${q.id} - ${q.customer}</title>
-  <style>
-    body { font-family: Inter, Arial, sans-serif; color: #292929; padding: 40px; max-width: 760px; margin: 0 auto; }
-    .header { display: flex; justify-content: space-between; border-bottom: 2px solid #EAE5DC; padding-bottom: 16px; margin-bottom: 24px; }
-    h1 { margin: 0; font-size: 24px; }
-    .muted { color: #888888; font-size: 13px; }
-    .box { border: 1px solid #EAE5DC; border-radius: 10px; padding: 16px; margin-bottom: 16px; }
-    table { width: 100%; border-collapse: collapse; margin-top: 8px; }
-    td { padding: 8px 0; border-bottom: 1px solid #EAE5DC; font-size: 14px; }
-    .right { text-align: right; font-weight: 600; }
-    .total { font-size: 16px; font-weight: 700; color: #2E9D70; }
-  </style>
-</head>
-<body>
-  <div class="header">
-    <div>
-      <h1>Memories 9 Studio</h1>
-      <div class="muted">Capture · Create · Cherish</div>
-    </div>
-    <div style="text-align:right">
-      <strong>${q.id}</strong>
-      <div class="muted">Date: ${q.sentDate} · Status: ${q.status}</div>
-    </div>
-  </div>
-  <div class="box">
-    <strong>Prepared For:</strong> ${q.customer} (${q.enquiryId})<br/>
-    <span class="muted">${enquiry?.category || 'Photography Package'} · Event Date: ${enquiry?.eventDate || 'TBD'} · Venue: ${enquiry?.venue || 'TBD'}</span>
-  </div>
-  <div class="box">
-    <strong>Package: ${q.packageName}</strong>
-    <p class="muted">${q.packageDescription || ''}</p>
-    <ul>${services}</ul>
-  </div>
-  <div class="box">
-    <strong>Pricing Breakdown</strong>
-    <table>
-      <tr><td>Total Package Amount</td><td class="right">${formatInr(pricing.base)}</td></tr>
-      <tr><td>Discount</td><td class="right">- ${formatInr(pricing.discount)}</td></tr>
-      <tr><td>Tax / GST (${pricing.taxPercent}%)</td><td class="right">${formatInr(pricing.taxAmount)}</td></tr>
-      <tr><td class="total">Final Payable Amount</td><td class="right total">${formatInr(pricing.finalPayable)}</td></tr>
-      <tr><td>Advance Required (${pricing.advancePercent}%)</td><td class="right">${formatInr(pricing.advanceAmount)}</td></tr>
-      <tr><td>Remaining Balance</td><td class="right">${formatInr(pricing.remainingBalance)}</td></tr>
-    </table>
-  </div>
-  <p class="muted">Terms: Advance payment locks the event date. Balance is due 7 days prior to event.</p>
-</body>
-</html>`;
-
-  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.setAttribute('download', `${q.id}-${q.customer.replace(/\s+/g, '_')}.html`);
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  downloadQuotationPdf(q, enquiry);
 }
 
 export default function QuotationDetailModal({

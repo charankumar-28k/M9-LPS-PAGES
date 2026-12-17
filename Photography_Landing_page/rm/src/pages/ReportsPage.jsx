@@ -451,7 +451,7 @@ export default function ReportsPage() {
         icon: FileText,
         cardClass: 'bg-[#FAF6EE] border-[#E8E0D2] hover:border-[#C5A46D]',
         iconClass: 'bg-white text-[#755A2A]',
-        route: '/quotations',
+        route: '/my-enquiries?status=Quotation%20Sent',
       },
       {
         id: 'total-revenue',

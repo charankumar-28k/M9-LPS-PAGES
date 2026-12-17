@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
+  Download,
   Eye,
   Mail,
   MapPin,
@@ -23,8 +24,10 @@ import {
   getCustomerConfirmedBookings,
   getCustomerEnquiries,
   getCustomerLastInteraction,
+  getCustomerQuotations,
   getCustomerValue,
 } from '../utils/customerUtils';
+import { downloadQuotationPdf } from '../utils/pdfQuotation';
 import {
   buildMailtoHref,
   buildTelHref,
@@ -96,6 +99,7 @@ export default function CustomersPage() {
     return scoped.map((c) => {
       const custEnqs = getCustomerEnquiries(c, enquiries);
       const custConfirmedBookings = getCustomerConfirmedBookings(c, bookings);
+      const custQuotations = getCustomerQuotations(c, quotations, custEnqs);
       const customerValue = getCustomerValue(c, bookings);
       const segment = deriveCustomerSegment(c, enquiries, bookings, quotations);
       const lastInteraction = getCustomerLastInteraction(c, communications, custEnqs);
@@ -112,6 +116,8 @@ export default function CustomersPage() {
         ...c,
         _enquiriesCount: custEnqs.length,
         _bookingsCount: custConfirmedBookings.length,
+        _latestQuotation: custQuotations[0] || null,
+        _latestEnquiry: custEnqs[0] || null,
         _value: customerValue,
         _segment: segment,
         _statusLabel: statusLabel,
@@ -530,50 +536,68 @@ export default function CustomersPage() {
                   </div>
 
                   {/* Bottom Actions */}
-                  <div className="flex items-center justify-between gap-2 pt-gutter-sm border-t border-[#EAE5DC]">
+                  <div className="flex flex-col gap-2 pt-gutter-sm border-t border-[#EAE5DC]">
+                    <div className="flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedCustomerId(customer.id)}
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full bg-[#F8F2E8] border border-[#EAE5DC] text-[#292929] text-[13px] font-semibold hover:border-[#C5A46D] hover:bg-[#F3E5D0] transition-colors"
+                      >
+                        <Eye className="w-4 h-4 text-[#C5A46D]" />
+                        View All Details
+                      </button>
+
+                      <div className="flex items-center gap-1.5">
+                        <a
+                          href={buildTelHref(customer.phone)}
+                          onClick={() =>
+                            logCommunication({
+                              customer: customer.name,
+                              enquiryId: customer.id,
+                              channel: 'Phone Call',
+                              summary: `Called ${customer.name} from Customer Directory.`,
+                            })
+                          }
+                          title="Call"
+                          aria-label={`Call ${customer.name}`}
+                          className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-white border border-[#EAE5DC] text-[#292929] hover:border-[#C5A46D] hover:bg-[#F8F2E8] transition-colors"
+                        >
+                          <Phone className="w-4 h-4" />
+                        </a>
+                        <a
+                          href={buildMailtoHref(customer.email, customer.name, customer.id)}
+                          onClick={() =>
+                            logCommunication({
+                              customer: customer.name,
+                              enquiryId: customer.id,
+                              channel: 'Email',
+                              summary: `Sent email to ${customer.name} from Customer Directory.`,
+                            })
+                          }
+                          title="Email"
+                          aria-label={`Email ${customer.name}`}
+                          className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-white border border-[#EAE5DC] text-[#292929] hover:border-[#C5A46D] hover:bg-[#F8F2E8] transition-colors"
+                        >
+                          <Mail className="w-4 h-4" />
+                        </a>
+                      </div>
+                    </div>
+
                     <button
                       type="button"
-                      onClick={() => setSelectedCustomerId(customer.id)}
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full bg-[#F8F2E8] border border-[#EAE5DC] text-[#292929] text-[13px] font-semibold hover:border-[#C5A46D] hover:bg-[#F3E5D0] transition-colors"
+                      disabled={!customer._latestQuotation}
+                      onClick={() => {
+                        if (!customer._latestQuotation) return;
+                        downloadQuotationPdf(customer._latestQuotation, customer._latestEnquiry);
+                        showToast(`Downloaded ${customer._latestQuotation.id} PDF for ${customer.name}`);
+                      }}
+                      className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[#EAE5DC] text-[#292929] text-[12px] font-medium hover:border-[#C5A46D] hover:bg-[#FAF9F6] disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
                     >
-                      <Eye className="w-4 h-4 text-[#C5A46D]" />
-                      View Profile
+                      <Download className="w-3.5 h-3.5 text-[#C5A46D]" />
+                      {customer._latestQuotation
+                        ? `Download Quotation PDF (${customer._latestQuotation.id})`
+                        : 'No Quotation Available'}
                     </button>
-
-                    <div className="flex items-center gap-1.5">
-                      <a
-                        href={buildTelHref(customer.phone)}
-                        onClick={() =>
-                          logCommunication({
-                            customer: customer.name,
-                            enquiryId: customer.id,
-                            channel: 'Phone Call',
-                            summary: `Called ${customer.name} from Customer Directory.`,
-                          })
-                        }
-                        title="Call"
-                        aria-label={`Call ${customer.name}`}
-                        className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-white border border-[#EAE5DC] text-[#292929] hover:border-[#C5A46D] hover:bg-[#F8F2E8] transition-colors"
-                      >
-                        <Phone className="w-4 h-4" />
-                      </a>
-                      <a
-                        href={buildMailtoHref(customer.email, customer.name, customer.id)}
-                        onClick={() =>
-                          logCommunication({
-                            customer: customer.name,
-                            enquiryId: customer.id,
-                            channel: 'Email',
-                            summary: `Sent email to ${customer.name} from Customer Directory.`,
-                          })
-                        }
-                        title="Email"
-                        aria-label={`Email ${customer.name}`}
-                        className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-white border border-[#EAE5DC] text-[#292929] hover:border-[#C5A46D] hover:bg-[#F8F2E8] transition-colors"
-                      >
-                        <Mail className="w-4 h-4" />
-                      </a>
-                    </div>
                   </div>
                 </article>
               ))}

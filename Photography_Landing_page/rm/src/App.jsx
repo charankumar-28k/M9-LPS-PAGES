@@ -9,7 +9,6 @@ import EnquiryManagementPage from './pages/EnquiryManagementPage';
 import EnquiryDetailsPage from './pages/EnquiryDetailsPage';
 import CustomersPage from './pages/CustomersPage';
 import FollowUpsPage from './pages/FollowUpsPage';
-import QuotationsPage from './pages/QuotationsPage';
 import BookingsPage from './pages/BookingsPage';
 import BookingTrackPage from './pages/BookingTrackPage';
 import CommunicationsPage from './pages/CommunicationsPage';
@@ -138,9 +137,7 @@ export default function App() {
               path="/quotations"
               element={
                 <ProtectedRoute allowedRoles={['RM', 'Admin']}>
-                  <AppLayout>
-                    <QuotationsPage />
-                  </AppLayout>
+                  <Navigate to="/my-enquiries" replace />
                 </ProtectedRoute>
               }
             />

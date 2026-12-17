@@ -33,7 +33,6 @@ const STATUS_OPTIONS = [
   'Quotation Sent',
   'Negotiation',
   'Verification Pending',
-  'Confirmed',
   'On Hold',
   'Lost',
 ];
@@ -102,17 +101,23 @@ export default function EnquiryDetailsPage() {
 
         <div className="flex items-center gap-gutter-sm">
           <span className="font-label text-label-md text-light-on-surface-variant">Status:</span>
-          <select
-            value={enquiry.status}
-            onChange={(e) => updateEnquiryStatus(enquiry.id, e.target.value)}
-            className="rounded-full border-light-outline bg-light-surface-container text-body-sm font-medium focus:border-champagne-gold focus:ring-champagne-gold"
-          >
-            {STATUS_OPTIONS.map((status) => (
-              <option key={status} value={status}>
-                {status}
-              </option>
-            ))}
-          </select>
+          {enquiry.status === 'Confirmed' ? (
+            <span className="px-3 py-1 rounded-full bg-[#E5F5ED] border border-[#B7E4C7] text-[#176B42] font-label text-label-sm font-semibold">
+              Confirmed (Quotation Approved)
+            </span>
+          ) : (
+            <select
+              value={enquiry.status}
+              onChange={(e) => updateEnquiryStatus(enquiry.id, e.target.value)}
+              className="rounded-full border-light-outline bg-light-surface-container text-body-sm font-medium focus:border-champagne-gold focus:ring-champagne-gold"
+            >
+              {STATUS_OPTIONS.map((status) => (
+                <option key={status} value={status}>
+                  {status}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
       </div>
 
@@ -399,10 +404,10 @@ export default function EnquiryDetailsPage() {
               Send Email
             </a>
             <Link
-              to="/quotations"
+              to="/my-enquiries"
               className="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-full border border-light-outline-variant text-champagne-gold-deep font-label text-label-md hover:bg-champagne-gold-tint"
             >
-              View Quotations
+              Back to Assigned Enquiries
             </Link>
           </div>
         </div>

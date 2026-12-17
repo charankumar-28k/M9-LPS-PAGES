@@ -22,6 +22,7 @@ export default function BookingChecklistDrawer({
   } = useApp();
   const { user } = useAuth();
   const [blockMessage, setBlockMessage] = useState('');
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const enquiryId = followUp?.enquiryId;
   const enquiry = useMemo(
@@ -225,7 +226,7 @@ export default function BookingChecklistDrawer({
                 <button
                   type="button"
                   disabled={!progress.canConfirmBooking}
-                  onClick={handleConfirmBooking}
+                  onClick={() => setConfirmOpen(true)}
                   className="inline-flex items-center gap-2 px-gutter-lg py-2.5 rounded-full bg-[#218653] text-white text-[14px] font-semibold hover:opacity-90 disabled:bg-[#E5E7EB] disabled:text-[#6B7280] disabled:cursor-not-allowed transition-colors"
                 >
                   <FileCheck2 className="w-4 h-4" />
@@ -261,6 +262,44 @@ export default function BookingChecklistDrawer({
           )}
         </div>
       </aside>
+
+      {confirmOpen && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setConfirmOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-[14px] border border-[#EAE5DC] shadow-2xl w-full max-w-md p-gutter-lg flex flex-col gap-gutter-md"
+          >
+            <h3 className="text-[17px] font-semibold text-[#292929]">Confirm Booking?</h3>
+            <p className="text-[13px] text-[#6B7280]">
+              Confirm booking for <strong>{enquiry?.customer || followUp.customer}</strong> ({enquiryId}) and move it into Booking Management?
+            </p>
+            <div className="flex justify-end gap-2 pt-2 border-t border-[#EAE5DC]">
+              <button
+                type="button"
+                onClick={() => setConfirmOpen(false)}
+                className="px-4 py-1.5 rounded-full border border-[#EAE5DC] text-[13px] font-medium text-[#292929]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  handleConfirmBooking();
+                  setConfirmOpen(false);
+                }}
+                className="px-4 py-1.5 rounded-full bg-[#218653] text-white text-[13px] font-semibold hover:opacity-90"
+              >
+                Confirm Booking
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

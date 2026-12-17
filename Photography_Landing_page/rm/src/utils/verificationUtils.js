@@ -2,10 +2,10 @@ import { parseInrAmount } from './customerUtils';
 import { getLocalDateStr } from './followUpUtils';
 
 export const MANUAL_CHECKLIST_ITEMS = [
-  { key: 'eventDetailsVerified', label: 'Event details and booking information verified' },
-  { key: 'advancePaymentReceived', label: 'Advance payment received' },
-  { key: 'termsConfirmed', label: 'Booking terms and conditions confirmed' },
-  { key: 'finalBookingApproval', label: 'Final booking approval' },
+  { key: 'eventDetailsVerified', label: 'Customer and event details verified.' },
+  { key: 'termsConfirmed', label: 'Package and booking terms confirmed.' },
+  { key: 'advancePaymentReceived', label: 'Advance payment received and verified.' },
+  { key: 'finalBookingApproval', label: 'Final booking approval.' },
 ];
 
 export const BOOKING_STATUS_BADGES = {

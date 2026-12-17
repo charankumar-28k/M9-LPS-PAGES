@@ -9,8 +9,8 @@ export const BOOKING_TRACK_STAGES = [
   },
   {
     key: 'advancePaid',
-    title: 'Advance Payment Received',
-    shortTitle: 'Advance Paid',
+    title: 'Advance Payment Verified',
+    shortTitle: 'Advance Verified',
     description: 'Initial booking advance verified against transaction receipt.',
   },
   {
@@ -21,31 +21,31 @@ export const BOOKING_TRACK_STAGES = [
   },
   {
     key: 'teamArrived',
-    title: 'Photography Team Arrived on Event Date',
+    title: 'Photography Team Arrived',
     shortTitle: 'Team Arrived',
     description: 'Lead photographer and crew checked in at the event venue.',
   },
   {
     key: 'photoEditing',
-    title: 'Photo Editing In Progress',
+    title: 'Photo Editing in Progress',
     shortTitle: 'Editing',
     description: 'Image culling, color grading, and fine-art retouching underway.',
   },
   {
     key: 'albumWork',
-    title: 'Album Work In Progress',
+    title: 'Album Work in Progress',
     shortTitle: 'Album Work',
     description: 'Heirloom album layout design, proofing, and printing in progress.',
   },
   {
     key: 'readyToDeliver',
-    title: 'Ready to Deliver',
+    title: 'Ready for Delivery',
     shortTitle: 'Ready',
     description: 'Final digital gallery and printed album packed for handover.',
   },
   {
     key: 'delivered',
-    title: 'Successfully Delivered',
+    title: 'Delivered',
     shortTitle: 'Delivered',
     description: 'Photographs and album handed over and confirmed with client.',
   },

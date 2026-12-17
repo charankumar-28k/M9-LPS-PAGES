@@ -78,11 +78,6 @@ const PAGE_META = {
     title: 'Customer Management',
     subtitle: 'Stay on top of scheduled calls, WhatsApp check-ins, and emails.',
   },
-  '/quotations': {
-    breadcrumb: 'Quotations',
-    title: 'Quotations & Proposals',
-    subtitle: 'Manage photography packages and track client approvals.',
-  },
   '/bookings': {
     breadcrumb: 'Booking Management',
     title: 'Booking Management',

@@ -9,9 +9,12 @@ import {
   Circle,
   Clock,
   CreditCard,
+  Download,
   MapPin,
+  Maximize2,
   RotateCcw,
   ShieldCheck,
+  Upload,
   User,
   X,
 } from 'lucide-react';
@@ -48,11 +51,14 @@ export default function BookingTrackPage() {
 
   const [showPayForm, setShowPayForm] = useState(false);
   const [payError, setPayError] = useState('');
+  const [previewProofUrl, setPreviewProofUrl] = useState('');
   const [payForm, setPayForm] = useState({
     amount: '',
     date: getLocalDateStr(),
     method: 'UPI',
     reference: '',
+    proofName: '',
+    proofDataUrl: '',
   });
 
   const [showBalanceVerifyForm, setShowBalanceVerifyForm] = useState(false);
@@ -146,6 +152,20 @@ export default function BookingTrackPage() {
     setRevertReason('');
   };
 
+  const handlePayProofFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      setPayForm((prev) => ({
+        ...prev,
+        proofName: file.name,
+        proofDataUrl: typeof reader.result === 'string' ? reader.result : '',
+      }));
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleRecordPayment = (e) => {
     e.preventDefault();
     setPayError('');
@@ -154,7 +174,14 @@ export default function BookingTrackPage() {
       setPayError(res.error);
       return;
     }
-    setPayForm({ amount: '', date: getLocalDateStr(), method: 'UPI', reference: '' });
+    setPayForm({
+      amount: '',
+      date: getLocalDateStr(),
+      method: 'UPI',
+      reference: '',
+      proofName: '',
+      proofDataUrl: '',
+    });
     setShowPayForm(false);
   };
 
@@ -369,6 +396,13 @@ export default function BookingTrackPage() {
               const isCompleted = Boolean(st.completed);
               const isDelayed = Boolean(st.delayed) && !isCompleted;
               const isCurrent = !isCompleted && stats.currentStageKey === stage.key;
+              const prevStagesCompleted =
+                idx === 0 ||
+                BOOKING_TRACK_STAGES.slice(0, idx).every((s) =>
+                  Boolean(progressRecord.stages?.[s.key]?.completed)
+                );
+              const canCompleteStage =
+                prevStagesCompleted && (stage.key !== 'delivered' || remainingBalance === 0);
 
               const boxStyle = isCompleted
                 ? 'bg-[#DDF3E5]/45 border-[#B7E4C7]'
@@ -458,11 +492,19 @@ export default function BookingTrackPage() {
                         <>
                           <button
                             type="button"
+                            disabled={!canCompleteStage}
+                            title={
+                              !prevStagesCompleted
+                                ? 'Complete earlier stages first'
+                                : stage.key === 'delivered' && remainingBalance > 0
+                                ? 'Verify remaining balance payment before marking as Delivered'
+                                : 'Mark stage as completed'
+                            }
                             onClick={() => {
                               setConfirmStage(stage);
                               setStageRemarks('');
                             }}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F3E5D0] border border-[#C5A46D] text-[#292929] text-[12px] font-semibold hover:bg-[#EAE0CE]"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F3E5D0] border border-[#C5A46D] text-[#292929] text-[12px] font-semibold hover:bg-[#EAE0CE] disabled:bg-[#E5E7EB] disabled:border-[#E5E7EB] disabled:text-[#6B7280] disabled:cursor-not-allowed"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5" />
                             Mark as Completed
@@ -529,11 +571,17 @@ export default function BookingTrackPage() {
                 </span>
                 <button
                   type="button"
+                  disabled={
+                    remainingBalance > 0 ||
+                    !BOOKING_TRACK_STAGES.slice(0, -1).every((s) =>
+                      Boolean(progressRecord.stages?.[s.key]?.completed)
+                    )
+                  }
                   onClick={() => {
                     setConfirmStage(deliveredStageMeta);
                     setStageRemarks('');
                   }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#2E9D70] text-white text-[13px] font-semibold hover:opacity-90 transition-opacity"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#2E9D70] text-white text-[13px] font-semibold hover:opacity-90 transition-opacity disabled:bg-[#E5E7EB] disabled:text-[#6B7280] disabled:cursor-not-allowed"
                 >
                   <CheckCircle2 className="w-4 h-4" />
                   Mark as Completed
@@ -686,7 +734,7 @@ export default function BookingTrackPage() {
               onClick={() => setShowPayForm((p) => !p)}
               className="w-full py-2 rounded-full bg-[#F8F2E8] border border-[#C5A46D] text-[13px] font-semibold text-[#292929] hover:bg-[#F3E5D0]"
             >
-              {showPayForm ? 'Cancel' : '+ Record Additional Payment'}
+              {showPayForm ? 'Cancel' : '+ Enter Remaining Payment & Upload Proof'}
             </button>
 
             {showPayForm && (
@@ -699,7 +747,7 @@ export default function BookingTrackPage() {
                   type="number"
                   min="1"
                   required
-                  placeholder="Amount (INR) *"
+                  placeholder="Remaining Amount Received (INR) *"
                   value={payForm.amount}
                   onChange={(e) => setPayForm({ ...payForm, amount: e.target.value })}
                   className="rounded-md border-[#E5E7EB] bg-white text-[13px]"
@@ -712,21 +760,39 @@ export default function BookingTrackPage() {
                   onChange={(e) => setPayForm({ ...payForm, reference: e.target.value })}
                   className="rounded-md border-[#E5E7EB] bg-white text-[13px]"
                 />
-                <select
-                  value={payForm.method}
-                  onChange={(e) => setPayForm({ ...payForm, method: e.target.value })}
-                  className="rounded-md border-[#E5E7EB] bg-white text-[13px]"
-                >
-                  <option>UPI</option>
-                  <option>Bank Transfer</option>
-                  <option>Card</option>
-                  <option>Cash</option>
-                </select>
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    value={payForm.method}
+                    onChange={(e) => setPayForm({ ...payForm, method: e.target.value })}
+                    className="rounded-md border-[#E5E7EB] bg-white text-[13px]"
+                  >
+                    <option>UPI</option>
+                    <option>Bank Transfer</option>
+                    <option>Card</option>
+                    <option>Cash</option>
+                  </select>
+                  <input
+                    type="date"
+                    value={payForm.date}
+                    onChange={(e) => setPayForm({ ...payForm, date: e.target.value })}
+                    className="rounded-md border-[#E5E7EB] bg-white text-[13px]"
+                  />
+                </div>
+                <label className="inline-flex items-center gap-1.5 text-[12px] text-[#292929] cursor-pointer px-3 py-1.5 rounded-full bg-white border border-[#EAE5DC] hover:border-[#C5A46D]">
+                  <Upload className="w-3.5 h-3.5 text-[#C5A46D]" />
+                  <span>{payForm.proofName || 'Upload Remaining Payment Screenshot'}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handlePayProofFileChange}
+                  />
+                </label>
                 <button
                   type="submit"
                   className="py-1.5 rounded-full bg-[#252525] text-white text-[12px] font-semibold"
                 >
-                  Save Payment
+                  Save Remaining Payment
                 </button>
               </form>
             )}
@@ -736,35 +802,56 @@ export default function BookingTrackPage() {
                 {progressRecord.additionalPayments.map((pay) => (
                   <div
                     key={pay.id}
-                    className="p-2 rounded-md border border-[#EAE5DC] text-[12px] flex items-center justify-between gap-2"
+                    className="p-2.5 rounded-md border border-[#EAE5DC] text-[12px] flex flex-col gap-2"
                   >
-                    <div>
-                      <strong className="text-[#292929] tabular-nums">
-                        {formatInr(pay.amount)} · {pay.method}
-                      </strong>
-                      <span className="block text-[#888888]">
-                        {pay.date} · Ref: {pay.reference}
-                      </span>
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <strong className="text-[#292929] tabular-nums">
+                          {formatInr(pay.amount)} · {pay.method}
+                        </strong>
+                        <span className="block text-[#888888]">
+                          {pay.date} · Ref: {pay.reference}
+                        </span>
+                      </div>
+                      {pay.verified ? (
+                        <span className="px-2 py-0.5 rounded-full bg-[#DDF3E5] text-[#176B42] font-semibold">
+                          Verified
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            verifyBookingAdditionalPayment(
+                              booking.id,
+                              pay.id,
+                              user?.name,
+                              user?.role,
+                              user?.id || user?.email
+                            )
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#218653] text-white font-semibold"
+                        >
+                          <ShieldCheck className="w-3 h-3" /> Verify Remaining Payment
+                        </button>
+                      )}
                     </div>
-                    {pay.verified ? (
-                      <span className="px-2 py-0.5 rounded-full bg-[#DDF3E5] text-[#176B42] font-semibold">
-                        Verified
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          verifyBookingAdditionalPayment(
-                            booking.id,
-                            pay.id,
-                            user?.name,
-                            user?.role
-                          )
-                        }
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#218653] text-white font-semibold"
-                      >
-                        <ShieldCheck className="w-3 h-3" /> Verify
-                      </button>
+                    {pay.proofDataUrl && (
+                      <div className="flex items-center gap-2 pt-1 border-t border-[#EAE5DC]">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewProofUrl(pay.proofDataUrl)}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-[#EAE5DC] text-[#292929]"
+                        >
+                          <Maximize2 className="w-3 h-3" /> Preview Proof
+                        </button>
+                        <a
+                          href={pay.proofDataUrl}
+                          download={pay.proofName || `payment-${pay.id}.png`}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-[#EAE5DC] text-[#292929]"
+                        >
+                          <Download className="w-3 h-3" /> Download
+                        </a>
+                      </div>
                     )}
                   </div>
                 ))}
@@ -926,6 +1013,33 @@ export default function BookingTrackPage() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Remaining Payment Proof Lightbox */}
+      {previewProofUrl && (
+        <div
+          className="fixed inset-0 z-[60] bg-black/80 flex items-center justify-center p-4"
+          onClick={() => setPreviewProofUrl('')}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative max-w-4xl w-full bg-white rounded-lg p-3"
+          >
+            <button
+              type="button"
+              onClick={() => setPreviewProofUrl('')}
+              aria-label="Close enlarged preview"
+              className="absolute top-3 right-3 p-1.5 rounded-full bg-[#252525] text-white"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <img
+              src={previewProofUrl}
+              alt="Remaining payment proof"
+              className="w-full max-h-[82vh] object-contain"
+            />
+          </div>
         </div>
       )}
     </div>

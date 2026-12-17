@@ -6,6 +6,7 @@ let pendingPatch = {};
 let flushTimer = null;
 let started = false;
 let channel = null;
+let pollTimer = null;
 
 function getChannel() {
   if (!channel && typeof BroadcastChannel !== 'undefined') {
@@ -85,6 +86,13 @@ export async function pullRmSync(force = false) {
     const res = await fetch(`/api/rm/sync${query}`, { cache: 'no-store' });
     if (!res.ok) return;
     const data = await res.json();
+    if (data?.offline) {
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+      return;
+    }
     if (!data?.unchanged) {
       applyRemoteSnapshot(data);
     }
@@ -108,13 +116,15 @@ async function flushRmPatch() {
     });
     if (res.ok) {
       const data = await res.json();
-      applyRemoteSnapshot(data);
-      getChannel()?.postMessage({
-        origin: 'rm_portal',
-        revision: data.revision || lastRevision,
-        keys: Object.keys(patch),
-      });
-      return;
+      if (!data?.offline) {
+        applyRemoteSnapshot(data);
+        getChannel()?.postMessage({
+          origin: 'rm_portal',
+          revision: data.revision || lastRevision,
+          keys: Object.keys(patch),
+        });
+        return;
+      }
     }
   } catch {
     // Fall back to local BroadcastChannel
@@ -151,7 +161,7 @@ export function ensureRmSyncStarted(onSliceChange) {
     }
 
     window.addEventListener('focus', () => pullRmSync(false));
-    setInterval(() => pullRmSync(false), 4500);
+    pollTimer = setInterval(() => pullRmSync(false), 4500);
   }
 
   const handler = (e) => {

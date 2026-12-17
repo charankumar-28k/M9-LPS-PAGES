@@ -111,7 +111,7 @@ export default function DashboardOverview() {
         badgeText: `${approvedQuotationsCount} Approved`,
         badgeIcon: 'arrow-up-right',
         badgeClass: 'bg-[#EDE9FE] text-[#7655B5]',
-        route: '/quotations',
+        route: '/my-enquiries?status=Quotation%20Sent',
       },
       {
         id: 'conversion-rate',

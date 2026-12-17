@@ -100,7 +100,7 @@ export const KPI_CARDS = [
     badgeText: '+9.4%',
     badgeIcon: 'arrow-up-right',
     badgeClass: 'bg-success-tint text-on-success-tint',
-    route: '/quotations',
+    route: '/my-enquiries?status=Quotation%20Sent',
   },
   {
     id: 'confirmed-bookings',
@@ -638,7 +638,7 @@ export const INITIAL_NOTIFICATIONS = [
     message: 'Aarav & Meera Sharma opened quotation QTN-2026-089 twice.',
     time: '3 hours ago',
     read: false,
-    route: '/quotations',
+    route: '/my-enquiries',
   },
   {
     id: 'NOTIF-04',
@@ -674,6 +674,7 @@ export const STATUS_BADGE_MAP = {
   Contacted: 'bg-[#F1F3F5] text-[#4B5563]',
   'Follow-up Required': 'bg-[#FFF3D8] text-[#956716]',
   'Quotation Sent': 'bg-[#EDE9FE] text-[#7655B5]',
+  Approved: 'bg-[#DDF3E5] text-[#176B42]',
   Negotiation: 'bg-[#FFF0E0] text-[#B45309]',
   'Verification Pending': 'bg-[#FFF3D8] text-[#956716]',
   Confirmed: 'bg-[#DDF3E5] text-[#176B42]',

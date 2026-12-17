@@ -5,7 +5,6 @@ import {
   CalendarCheck,
   CheckSquare,
   ClipboardCheck,
-  FileText,
   Inbox,
   LayoutDashboard,
   LogOut,
@@ -126,11 +125,6 @@ export default function Sidebar({ isOpen, onClose }) {
                 <NavLink to="/my-enquiries" onClick={onClose} className={navLinkClass}>
                   <Inbox className="w-4 h-4 shrink-0" />
                   <span className="font-label text-label-md">Assigned Enquiries</span>
-                </NavLink>
-
-                <NavLink to="/quotations" onClick={onClose} className={navLinkClass}>
-                  <FileText className="w-4 h-4 shrink-0" />
-                  <span className="font-label text-label-md">Quotations</span>
                 </NavLink>
 
                 <NavLink to="/follow-ups" onClick={onClose} className={navLinkClass}>

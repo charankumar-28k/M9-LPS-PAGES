@@ -9,6 +9,7 @@ import {
   FileCheck2,
   FileEdit,
   FileText,
+  MessageCircle,
   Plus,
   Printer,
   RotateCcw,
@@ -40,7 +41,7 @@ export default function QuotationsPage() {
     enquiries,
     searchQuery,
     updateQuotationStatus,
-    logCommunication,
+    sendQuotationToUser,
     showToast,
   } = useApp();
 
@@ -187,13 +188,7 @@ export default function QuotationsPage() {
   ]);
 
   const handleSendQuotation = (q) => {
-    updateQuotationStatus(q.id, 'Sent');
-    logCommunication({
-      customer: q.customer,
-      enquiryId: q.enquiryId,
-      channel: 'Email',
-      summary: `Sent quotation ${q.id} (${q.packageName} · ${q.amount}) to ${q.customer}.`,
-    });
+    sendQuotationToUser(q.id, { sendWhatsApp: true });
   };
 
   return (
@@ -540,6 +535,18 @@ export default function QuotationsPage() {
                     >
                       <Send className="w-3.5 h-3.5" />
                       Send Quotation
+                    </button>
+                  )}
+
+                  {(q.status === 'Sent' || q.status === 'Viewed') && (
+                    <button
+                      type="button"
+                      onClick={() => handleSendQuotation(q)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[#E5F5ED] border border-[#B7E4C7] text-[#176B42] text-[12px] font-semibold hover:opacity-90"
+                      title="Send / Resend to User Dashboard & WhatsApp"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      WhatsApp &amp; Dashboard
                     </button>
                   )}
 

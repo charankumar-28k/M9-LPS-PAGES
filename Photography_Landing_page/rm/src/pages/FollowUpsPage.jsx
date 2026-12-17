@@ -20,6 +20,7 @@ import {
   formatDateDisplay,
   formatTime12h,
 } from '../utils/followUpUtils';
+import { computeVerificationProgress } from '../utils/verificationUtils';
 import './FollowUpsPage.css';
 
 const INITIAL_FILTERS = {
@@ -73,6 +74,9 @@ const SECTION_META = [
 export default function FollowUpsPage() {
   const {
     followUps,
+    enquiries,
+    quotations,
+    getVerificationForEnquiry,
     markFollowUpDone,
     cancelFollowUp,
     logCommunication,
@@ -89,16 +93,37 @@ export default function FollowUpsPage() {
   const [paymentTarget, setPaymentTarget] = useState(null);
   const [checklistTarget, setChecklistTarget] = useState(null);
 
-  // Classify all non-cancelled follow-ups dynamically using local date/time
+  // Classify all non-cancelled follow-ups for manually approved customers only
   const classifiedAll = useMemo(() => {
     const now = new Date();
+    const approvedEnquiryIds = new Set([
+      ...quotations
+        .filter((q) => q.status === 'Approved' && q.enquiryId)
+        .map((q) => q.enquiryId),
+      ...enquiries
+        .filter((e) => e.status === 'Approved' || e.status === 'Confirmed')
+        .map((e) => e.id),
+    ]);
+
     return followUps
-      .map((item) => ({
-        ...item,
-        _bucket: classifyFollowUp(item, now),
-      }))
+      .filter((item) => approvedEnquiryIds.has(item.enquiryId))
+      .map((item) => {
+        const ver = getVerificationForEnquiry(item.enquiryId);
+        const progress = computeVerificationProgress(ver);
+        const isDone =
+          item.status === 'Completed' ||
+          progress.isBookingConfirmed ||
+          progress.isPaymentVerified;
+        const effectiveItem = isDone && item.status !== 'Completed'
+          ? { ...item, status: 'Completed' }
+          : item;
+        return {
+          ...effectiveItem,
+          _bucket: isDone ? 'completed' : classifyFollowUp(effectiveItem, now),
+        };
+      })
       .filter((item) => item._bucket !== 'cancelled');
-  }, [followUps]);
+  }, [followUps, quotations, enquiries, getVerificationForEnquiry]);
 
   // Dynamic summary counts from actual records
   const summaryCounts = useMemo(() => {

@@ -21,6 +21,8 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
+import { computeQuotationPricing } from '../quotations/QuotationDetailModal';
+import { formatInr } from '../../utils/customerUtils';
 import {
   BOOKING_STATUS_BADGES,
   computeVerificationProgress,
@@ -53,11 +55,16 @@ export default function FollowUpSectionCard({
   onViewPaymentDetails,
   onOpenChecklist,
 }) {
-  const { enquiries, getVerificationForEnquiry, confirmCustomerBooking } = useApp();
+  const { enquiries, quotations, getVerificationForEnquiry, confirmCustomerBooking } = useApp();
   const { user } = useAuth();
   const [showInfo, setShowInfo] = useState(false);
 
   const enquiry = enquiries.find((e) => e.id === item.enquiryId);
+  const approvedQuote =
+    quotations.find((q) => q.enquiryId === item.enquiryId && q.status === 'Approved') ||
+    quotations.find((q) => q.enquiryId === item.enquiryId) ||
+    null;
+  const quotePricing = approvedQuote ? computeQuotationPricing(approvedQuote) : null;
   const verification = getVerificationForEnquiry(item.enquiryId);
   const progress = computeVerificationProgress(verification);
   const { paymentSummary } = progress;
@@ -67,6 +74,9 @@ export default function FollowUpSectionCard({
   );
   const verifiedDate = verifiedTxn?.verifiedAt || '';
   const confirmedDate = verification?.approval?.confirmedAt || '';
+  const isPaymentVerified = Boolean(
+    progress.isPaymentVerified || progress.isBookingConfirmed || verifiedTxn
+  );
 
   const cardAccentClass =
     section === 'overdue'
@@ -79,7 +89,16 @@ export default function FollowUpSectionCard({
 
   return (
     <article
-      className={`bg-white rounded-lg border border-[#E5E7EB] p-gutter-lg shadow-sm hover:-translate-y-1 hover:shadow-md transition-all duration-state-change ease-state-change flex flex-col justify-between gap-gutter-md ${cardAccentClass}`}
+      onClick={() => setShowInfo(true)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          setShowInfo(true);
+        }
+      }}
+      role="button"
+      tabIndex={0}
+      className={`cursor-pointer bg-white rounded-lg border border-[#E5E7EB] p-gutter-lg shadow-sm hover:-translate-y-1 hover:shadow-md transition-all duration-state-change ease-state-change flex flex-col justify-between gap-gutter-md ${cardAccentClass}`}
     >
       {/* Top Row */}
       <div className="flex flex-wrap items-start justify-between gap-gutter-sm">
@@ -136,58 +155,58 @@ export default function FollowUpSectionCard({
         </div>
       )}
 
-      {/* Description */}
+      {/* Description & Approved Booking Preparation Summary */}
       <p className="font-body text-body-md text-[#6B7280]">{item.note}</p>
 
-      {/* Primary Manual Verification Actions: View Payment Details | Confirm Booking | Mark as Completed | View Info */}
-      <div className="flex flex-wrap items-center gap-gutter-xs pt-gutter-sm border-t border-[#E5E7EB]">
+      <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-gutter-md gap-y-1.5 rounded-lg bg-[#FAF9F6] border border-[#EAE5DC] p-2.5 text-[12px]">
+        <div>
+          <dt className="text-[#6B7280]">Contact Details</dt>
+          <dd className="text-[#252525] font-medium truncate">
+            {enquiry?.phone || item.phone || '—'} · {enquiry?.email || item.email || '—'}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-[#6B7280]">Approved Package</dt>
+          <dd className="text-[#252525] font-medium truncate">
+            {approvedQuote?.packageName || `${enquiry?.category || item.eventType || 'Studio'} Package`}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-[#6B7280]">Quotation / Booking Amount</dt>
+          <dd className="text-[#252525] font-semibold tabular-nums">
+            {quotePricing ? formatInr(quotePricing.finalPayable) : formatInr(paymentSummary.total)}{' '}
+            / {formatInr(paymentSummary.total)}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-[#6B7280]">Payment &amp; Prep Status</dt>
+          <dd className={`font-medium ${isPaymentVerified ? 'text-[#176B42] font-semibold' : 'text-[#252525]'}`}>
+            {isPaymentVerified ? 'Payment Verified' : paymentSummary.paymentStatus} ·{' '}
+            {progress.completedItems}/{progress.totalItems} checks
+          </dd>
+        </div>
+      </dl>
+
+      {/* Primary Action: View Payment Details + Automatic Payment Verified Badge */}
+      <div className="flex flex-wrap items-center justify-between gap-gutter-xs pt-gutter-sm border-t border-[#E5E7EB]">
         <button
           type="button"
-          onClick={() => onViewPaymentDetails?.(item)}
+          onClick={(e) => {
+            e.stopPropagation();
+            onViewPaymentDetails?.(item);
+          }}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[#E5E7EB] text-[#252525] font-label text-label-sm font-semibold hover:bg-[#F8F9FA] transition-colors"
         >
           <CreditCard className="w-3.5 h-3.5 text-[#64748B]" />
           View Payment Details
         </button>
 
-        <button
-          type="button"
-          disabled={!progress.canConfirmBooking}
-          onClick={() =>
-            confirmCustomerBooking(item.enquiryId, user?.name, user?.role)
-          }
-          title={
-            progress.isBookingConfirmed
-              ? 'Booking already confirmed'
-              : progress.canConfirmBooking
-              ? 'Confirm Booking'
-              : 'Complete all 8 checklist items and verify payment to enable'
-          }
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#218653] text-white font-label text-label-sm font-semibold hover:opacity-90 disabled:bg-[#E5E7EB] disabled:text-[#6B7280] disabled:cursor-not-allowed transition-colors"
-        >
-          <CheckCircle2 className="w-3.5 h-3.5" />
-          {progress.isBookingConfirmed ? 'Confirmed' : 'Confirm Booking'}
-        </button>
-
-        {section !== 'completed' && (
-          <button
-            type="button"
-            onClick={() => onMarkCompleted(item.id)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#DDF3E5] text-[#176B42] font-label text-label-sm font-semibold hover:opacity-90 transition-opacity"
-          >
-            <Check className="w-3.5 h-3.5" />
-            Mark as Completed
-          </button>
+        {isPaymentVerified && (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#E5F5ED] border border-[#B7E4C7] text-[#176B42] font-label text-label-sm font-semibold">
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            Payment Verified
+          </span>
         )}
-
-        <button
-          type="button"
-          onClick={() => setShowInfo(true)}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F8F2E8] border border-[#EAE5DC] text-[#292929] font-label text-label-sm font-semibold hover:border-[#C5A46D] transition-colors"
-        >
-          <Eye className="w-3.5 h-3.5 text-[#C5A46D]" />
-          View Info
-        </button>
       </div>
 
       {/* Centered White Customer Info Modal */}

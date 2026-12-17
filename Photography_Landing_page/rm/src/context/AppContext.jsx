@@ -19,6 +19,10 @@ import {
 import { formatDateDisplay, formatTime12h, getLocalDateStr } from '../utils/followUpUtils';
 import { normalizePhone } from '../utils/customerUtils';
 import {
+  computeQuotationFinalPayable,
+  openQuotationWhatsApp,
+} from '../utils/whatsappUtils';
+import {
   computeVerificationProgress,
   createDefaultVerification,
 } from '../utils/verificationUtils';
@@ -402,28 +406,69 @@ export function AppProvider({ children }) {
 
   const updateEnquiryStatus = useCallback(
     (id, status) => {
-      if (status === 'Confirmed') {
-        const currentRecord = getVerificationForEnquiry(id);
-        const progress = computeVerificationProgress(currentRecord);
-        if (!progress.isBookingConfirmed) {
-          showToast(
-            'Booking confirmation is unavailable. Please verify payment and complete all mandatory checklist items first.'
-          );
-          return {
-            success: false,
-            error:
-              'Booking confirmation is unavailable. Please verify payment and complete all mandatory checklist items first.',
-          };
-        }
-      }
+      const targetEnq = enquiries.find((item) => item.id === id) || null;
 
       setEnquiries((prev) =>
         prev.map((item) => (item.id === id ? { ...item, status } : item))
       );
+
+      if (status === 'Confirmed' || status === 'Approved') {
+        const now = new Date();
+        const todayStr = getLocalDateStr(now);
+        const timestamp = `${formatDateDisplay(todayStr)} · ${now.toLocaleTimeString('en-IN', {
+          hour: '2-digit',
+          minute: '2-digit',
+        })}`;
+
+        setFollowUps((prev) => {
+          const exists = prev.some(
+            (f) => f.enquiryId === id && f.status !== 'Cancelled'
+          );
+          if (exists) return prev;
+          return [
+            {
+              id: `FUP-${Date.now()}`,
+              customerId: targetEnq?.customerId || '',
+              enquiryId: id,
+              customer: targetEnq?.customer || 'Customer',
+              phone: targetEnq?.phone || '',
+              email: targetEnq?.email || '',
+              rmId: 'RM-01',
+              rmName: targetEnq?.assignedTo || profile.name,
+              channel: 'Phone Call',
+              eventType: targetEnq?.category || 'Wedding Photography',
+              scheduledDate: todayStr,
+              scheduledTime: '11:00',
+              dueTime: 'Today · 11:00 AM',
+              priority: targetEnq?.priority || 'Medium',
+              note: `Enquiry ${id} marked as ${status}. Proceed with advance payment verification and booking checklist.`,
+              reminderNotification: true,
+              status: 'Pending',
+            },
+            ...prev,
+          ];
+        });
+
+        setCommunications((prev) => [
+          {
+            id: `COM-${Date.now()}`,
+            customer: targetEnq?.customer || 'Customer',
+            enquiryId: id,
+            channel: 'Status Update',
+            timestamp,
+            summary: `Enquiry ${id} marked as ${status} and moved to Customer Management.`,
+          },
+          ...prev,
+        ]);
+
+        showToast(`${id} marked as ${status} and moved to Customer Management`);
+        return { success: true };
+      }
+
       showToast(`Updated ${id} status to "${status}"`);
       return { success: true };
     },
-    [getVerificationForEnquiry, showToast]
+    [enquiries, profile.name, showToast]
   );
 
   const toggleManualChecklistItem = useCallback(
@@ -499,12 +544,22 @@ export function AppProvider({ children }) {
       // IMPORTANT: Uploading a screenshot NEVER auto-ticks checklist items or verifies payment.
       setVerifications((prev) => {
         const base = prev[enquiryId] || getVerificationForEnquiry(enquiryId);
+        const nextTotal =
+          Number(txn.totalPackageAmount) > 0
+            ? Number(txn.totalPackageAmount)
+            : base.payment.totalPackageAmount;
+        const nextAdvReq =
+          Number(txn.advanceRequired) > 0
+            ? Number(txn.advanceRequired)
+            : base.payment.advanceRequired;
         return {
           ...prev,
           [enquiryId]: {
             ...base,
             payment: {
               ...base.payment,
+              totalPackageAmount: nextTotal,
+              advanceRequired: nextAdvReq,
               transactions: [newTxn, ...(base.payment.transactions || [])],
             },
             approval: {
@@ -540,7 +595,7 @@ export function AppProvider({ children }) {
   );
 
   const verifyPaymentTransaction = useCallback(
-    (enquiryId, txnId, actorName, actorRole) => {
+    (enquiryId, txnId, actorName, actorRole, actorId) => {
       if (actorRole !== 'Admin' && actorRole !== 'RM') {
         showToast('Only an authorized CRM Manager can verify payment records');
         return { success: false };
@@ -561,6 +616,7 @@ export function AppProvider({ children }) {
                 rejected: false,
                 rejectionReason: '',
                 verifiedBy: actorName || profile.name,
+                verifiedById: actorId || profile.employeeId || '',
                 verifiedAt: timestamp,
               }
             : t
@@ -722,6 +778,10 @@ export function AppProvider({ children }) {
       );
 
       if (targetEnq) {
+        const approvedQuote =
+          quotations.find((q) => q.enquiryId === enquiryId && q.status === 'Approved') ||
+          quotations.find((q) => q.enquiryId === enquiryId) ||
+          null;
         setBookings((prev) => {
           if (prev.some((b) => b.enquiryId === enquiryId)) return prev;
           return [
@@ -729,6 +789,10 @@ export function AppProvider({ children }) {
               id: `BKG-2026-${207 + prev.length}`,
               customerId: targetEnq.customerId || '',
               enquiryId: targetEnq.id,
+              quotationId: approvedQuote?.id || targetEnq.approvedQuotationId || '',
+              packageName:
+                approvedQuote?.packageName || `${targetEnq.category} Signature Package`,
+              assignedRm: targetEnq.assignedTo || actorName || profile.name,
               title: `${targetEnq.customer} — ${targetEnq.category}`,
               customer: targetEnq.customer,
               date: targetEnq.eventDate,
@@ -752,10 +816,27 @@ export function AppProvider({ children }) {
     [getVerificationForEnquiry, profile.name, showToast]
   );
 
+  const resolveCustomerPhone = useCallback(
+    (enquiryId, customerName, explicitPhone = '') => {
+      if (String(explicitPhone || '').trim()) return String(explicitPhone).trim();
+      const matchedEnq = enquiries.find((e) => e.id === enquiryId);
+      if (matchedEnq?.phone) return matchedEnq.phone;
+      const normalizedTarget = String(customerName || '').trim().toLowerCase();
+      const matchedCust = customers.find(
+        (c) =>
+          (matchedEnq?.customerId && c.id === matchedEnq.customerId) ||
+          (normalizedTarget && String(c.name || '').trim().toLowerCase() === normalizedTarget)
+      );
+      return matchedCust?.phone || '';
+    },
+    [customers, enquiries]
+  );
+
   const createManualQuotation = useCallback(
     ({
       enquiryId,
       customer,
+      phone,
       packageName,
       packageDescription,
       servicesIncluded,
@@ -763,10 +844,17 @@ export function AppProvider({ children }) {
       discount = 0,
       taxPercent = 18,
       advancePercent = 30,
+      termsAndConditions = '',
       status = 'Sent',
+      sendWhatsApp = true,
     }) => {
       const nextQuoteId = `QTN-2026-0${90 + quotations.length}`;
-      const todayLabel = formatDateDisplay(getLocalDateStr());
+      const now = new Date();
+      const todayLabel = formatDateDisplay(getLocalDateStr(now));
+      const timestamp = `${todayLabel} · ${now.toLocaleTimeString('en-IN', {
+        hour: '2-digit',
+        minute: '2-digit',
+      })}`;
       const numericAmt = Number(String(amount || '0').replace(/[^0-9]/g, '')) || 0;
       const formattedAmt = `₹${numericAmt.toLocaleString('en-IN')}`;
       const servicesArr = Array.isArray(servicesIncluded)
@@ -776,10 +864,29 @@ export function AppProvider({ children }) {
             .map((s) => s.trim())
             .filter(Boolean);
 
+      const matchedEnq = enquiries.find((e) => e.id === enquiryId) || null;
+      const existingQuote = quotations.find(
+        (q) =>
+          (enquiryId && q.enquiryId === enquiryId) ||
+          (!enquiryId &&
+            customer &&
+            String(q.customer || '').trim().toLowerCase() ===
+              String(customer || '').trim().toLowerCase())
+      );
+      if (existingQuote) {
+        showToast(
+          `Quotation ${existingQuote.id} already exists for this customer. Delete it first to create a new one.`
+        );
+        return existingQuote;
+      }
+      const resolvedPhone = resolveCustomerPhone(enquiryId, customer, phone);
+
       const newQuotation = {
         id: nextQuoteId,
         enquiryId: enquiryId || '',
         customer: customer || 'Customer',
+        phone: resolvedPhone,
+        email: matchedEnq?.email || '',
         packageName: (packageName || '').trim() || 'Custom Photography Package',
         packageDescription:
           (packageDescription || '').trim() ||
@@ -792,82 +899,439 @@ export function AppProvider({ children }) {
         discount: Number(discount) || 0,
         taxPercent: Number(taxPercent) || 0,
         advancePercent: Number(advancePercent) || 30,
+        termsAndConditions:
+          (termsAndConditions || '').trim() ||
+          '30% advance payment locks the event date. Remaining balance is due prior to final delivery.',
         sentDate: status === 'Sent' ? todayLabel : 'Draft',
+        sentAt: status === 'Sent' ? timestamp : '',
         createdDate: todayLabel,
+        createdDateIso: getLocalDateStr(now),
         createdBy: profile.name,
+        sentBy: status === 'Sent' ? profile.name : '',
+        sentToDashboard: status === 'Sent',
+        sentChannels:
+          status === 'Sent'
+            ? ['User Dashboard', ...(sendWhatsApp && resolvedPhone ? ['WhatsApp'] : [])]
+            : [],
         status,
       };
+      newQuotation.finalPayable = computeQuotationFinalPayable(newQuotation);
 
       setQuotations((prev) => [newQuotation, ...prev]);
 
-      if (status === 'Sent' && enquiryId) {
-        setEnquiries((prev) =>
-          prev.map((item) =>
-            item.id === enquiryId
-              ? { ...item, status: 'Quotation Sent', lastContactedDate: todayLabel }
-              : item
-          )
-        );
-        setCommunications((prev) => [
+      if (status === 'Sent') {
+        if (enquiryId) {
+          setEnquiries((prev) =>
+            prev.map((item) =>
+              item.id === enquiryId
+                ? {
+                    ...item,
+                    status: 'Quotation Sent',
+                    lastContactedDate: todayLabel,
+                    latestQuotationId: nextQuoteId,
+                  }
+                : item
+            )
+          );
+        }
+
+        const waResult =
+          sendWhatsApp && resolvedPhone
+            ? openQuotationWhatsApp(newQuotation, matchedEnq, resolvedPhone)
+            : { ok: false };
+
+        const commEntries = [
           {
             id: `COM-${Date.now()}`,
             customer: newQuotation.customer,
-            enquiryId,
-            channel: 'Email',
+            enquiryId: enquiryId || '',
+            channel: 'User Dashboard',
             timestamp: todayLabel,
-            summary: `Sent manual quotation ${nextQuoteId} (${newQuotation.packageName} · ${formattedAmt}).`,
+            summary: `Sent quotation ${nextQuoteId} (${newQuotation.packageName} · ₹${newQuotation.finalPayable.toLocaleString('en-IN')}) to User Dashboard.`,
+          },
+        ];
+        if (waResult.ok) {
+          commEntries.unshift({
+            id: `COM-${Date.now() + 1}`,
+            customer: newQuotation.customer,
+            enquiryId: enquiryId || '',
+            channel: 'WhatsApp',
+            timestamp: todayLabel,
+            summary: `Sent quotation ${nextQuoteId} via WhatsApp to registered number ${resolvedPhone}.`,
+          });
+        }
+        setCommunications((prev) => [...commEntries, ...prev]);
+
+        showToast(
+          waResult.ok
+            ? `Quotation ${nextQuoteId} sent to User Dashboard & WhatsApp (${resolvedPhone})`
+            : `Quotation ${nextQuoteId} sent to ${newQuotation.customer}'s User Dashboard`
+        );
+      } else {
+        showToast(`Draft quotation ${nextQuoteId} saved for ${newQuotation.customer}`);
+      }
+      return newQuotation;
+    },
+    [enquiries, profile.name, quotations.length, resolveCustomerPhone, showToast]
+  );
+
+  const createQuotationFromEnquiry = useCallback(
+    (enquiry, payloadOrPackageName, legacyAmount) => {
+      const details =
+        typeof payloadOrPackageName === 'object' && payloadOrPackageName !== null
+          ? payloadOrPackageName
+          : { packageName: payloadOrPackageName, amount: legacyAmount };
+
+      const existingQuote = quotations.find(
+        (q) =>
+          q.enquiryId === enquiry.id ||
+          (enquiry.customer &&
+            String(q.customer || '').trim().toLowerCase() ===
+              String(enquiry.customer || '').trim().toLowerCase() &&
+            !q.enquiryId)
+      );
+      if (existingQuote) {
+        showToast(
+          `Quotation ${existingQuote.id} already exists for ${enquiry.customer}. Delete it first to send a new one.`
+        );
+        return existingQuote;
+      }
+
+      const nextQuoteId = `QTN-2026-0${90 + quotations.length}`;
+      const now = new Date();
+      const todayLabel = formatDateDisplay(getLocalDateStr(now));
+      const timestamp = `${todayLabel} · ${now.toLocaleTimeString('en-IN', {
+        hour: '2-digit',
+        minute: '2-digit',
+      })}`;
+      const rawAmt = String(details.amount || enquiry.budget || '0').replace(/[^0-9]/g, '');
+      const numericAmt = Number(rawAmt) || 0;
+      const formattedAmt =
+        numericAmt > 0
+          ? `₹${numericAmt.toLocaleString('en-IN')}`
+          : String(details.amount || enquiry.budget || '₹0');
+      const servicesArr = Array.isArray(details.servicesIncluded)
+        ? details.servicesIncluded
+        : String(details.servicesIncluded || '')
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean);
+
+      const sendWhatsApp = details.sendWhatsApp !== false;
+      const resolvedPhone = resolveCustomerPhone(enquiry.id, enquiry.customer, details.phone);
+
+      const newQuotation = {
+        id: nextQuoteId,
+        enquiryId: enquiry.id,
+        customer: enquiry.customer,
+        phone: resolvedPhone,
+        email: enquiry.email || '',
+        packageName: (details.packageName || '').trim() || `${enquiry.category} Signature Package`,
+        packageDescription: (details.packageDescription || '').trim(),
+        servicesIncluded:
+          servicesArr.length > 0
+            ? servicesArr
+            : ['Full Event Coverage', 'Edited Digital Gallery'],
+        amount: formattedAmt,
+        additionalCharges: Number(details.additionalCharges) || 0,
+        discount: Number(details.discount) || 0,
+        taxPercent: Number(details.taxPercent) || 0,
+        advancePercent: Number(details.advancePercent) || 30,
+        termsAndConditions:
+          (details.termsAndConditions || '').trim() ||
+          'Advance payment locks the event date. Balance is due prior to final delivery.',
+        sentDate: todayLabel,
+        sentAt: timestamp,
+        createdDateIso: getLocalDateStr(now),
+        sentBy: profile.name,
+        sentToDashboard: true,
+        sentChannels: ['User Dashboard', ...(sendWhatsApp && resolvedPhone ? ['WhatsApp'] : [])],
+        status: 'Sent',
+      };
+      newQuotation.finalPayable = computeQuotationFinalPayable(newQuotation);
+
+      setQuotations((prev) => [newQuotation, ...prev]);
+      setEnquiries((prev) =>
+        prev.map((item) =>
+          item.id === enquiry.id
+            ? {
+                ...item,
+                status: 'Quotation Sent',
+                lastContactedDate: todayLabel,
+                latestQuotationId: nextQuoteId,
+              }
+            : item
+        )
+      );
+
+      const waResult =
+        sendWhatsApp && resolvedPhone
+          ? openQuotationWhatsApp(newQuotation, enquiry, resolvedPhone)
+          : { ok: false };
+
+      const commEntries = [
+        {
+          id: `COM-${Date.now()}`,
+          customer: enquiry.customer,
+          enquiryId: enquiry.id,
+          channel: 'User Dashboard',
+          timestamp: todayLabel,
+          summary: `Sent quotation ${nextQuoteId} (${newQuotation.packageName} · ₹${newQuotation.finalPayable.toLocaleString('en-IN')}) to User Dashboard.`,
+        },
+      ];
+      if (waResult.ok) {
+        commEntries.unshift({
+          id: `COM-${Date.now() + 1}`,
+          customer: enquiry.customer,
+          enquiryId: enquiry.id,
+          channel: 'WhatsApp',
+          timestamp: todayLabel,
+          summary: `Sent quotation ${nextQuoteId} via WhatsApp to registered number ${resolvedPhone}.`,
+        });
+      }
+      setCommunications((prev) => [...commEntries, ...prev]);
+
+      showToast(
+        waResult.ok
+          ? `Quotation ${nextQuoteId} sent to User Dashboard & WhatsApp (${resolvedPhone})`
+          : `Quotation ${nextQuoteId} sent to ${enquiry.customer}'s User Dashboard`
+      );
+      return newQuotation;
+    },
+    [profile.name, quotations.length, resolveCustomerPhone, showToast]
+  );
+
+  const sendQuotationToUser = useCallback(
+    (quotationId, { sendWhatsApp = true, phoneOverride = '' } = {}) => {
+      const targetQuote = quotations.find((q) => q.id === quotationId);
+      if (!targetQuote) return null;
+
+      const matchedEnq = enquiries.find((e) => e.id === targetQuote.enquiryId) || null;
+      const resolvedPhone = resolveCustomerPhone(
+        targetQuote.enquiryId,
+        targetQuote.customer,
+        phoneOverride || targetQuote.phone
+      );
+
+      const now = new Date();
+      const todayLabel = formatDateDisplay(getLocalDateStr(now));
+      const timestamp = `${todayLabel} · ${now.toLocaleTimeString('en-IN', {
+        hour: '2-digit',
+        minute: '2-digit',
+      })}`;
+
+      const updatedQuote = {
+        ...targetQuote,
+        phone: resolvedPhone,
+        email: targetQuote.email || matchedEnq?.email || '',
+        sentDate: todayLabel,
+        sentAt: timestamp,
+        sentBy: profile.name,
+        sentToDashboard: true,
+        sentChannels: ['User Dashboard', ...(sendWhatsApp && resolvedPhone ? ['WhatsApp'] : [])],
+        status: targetQuote.status === 'Draft' ? 'Sent' : targetQuote.status,
+        finalPayable: computeQuotationFinalPayable(targetQuote),
+      };
+
+      setQuotations((prev) =>
+        prev.map((q) => (q.id === quotationId ? updatedQuote : q))
+      );
+
+      if (targetQuote.enquiryId) {
+        setEnquiries((prev) =>
+          prev.map((item) =>
+            item.id === targetQuote.enquiryId
+              ? {
+                  ...item,
+                  status: item.status === 'Confirmed' ? item.status : 'Quotation Sent',
+                  lastContactedDate: todayLabel,
+                  latestQuotationId: quotationId,
+                }
+              : item
+          )
+        );
+      }
+
+      const waResult =
+        sendWhatsApp && resolvedPhone
+          ? openQuotationWhatsApp(updatedQuote, matchedEnq, resolvedPhone)
+          : { ok: false };
+
+      const commEntries = [
+        {
+          id: `COM-${Date.now()}`,
+          customer: updatedQuote.customer,
+          enquiryId: updatedQuote.enquiryId || '',
+          channel: 'User Dashboard',
+          timestamp: todayLabel,
+          summary: `Sent quotation ${updatedQuote.id} (${updatedQuote.packageName} · ₹${updatedQuote.finalPayable.toLocaleString('en-IN')}) to User Dashboard.`,
+        },
+      ];
+      if (waResult.ok) {
+        commEntries.unshift({
+          id: `COM-${Date.now() + 1}`,
+          customer: updatedQuote.customer,
+          enquiryId: updatedQuote.enquiryId || '',
+          channel: 'WhatsApp',
+          timestamp: todayLabel,
+          summary: `Sent quotation ${updatedQuote.id} via WhatsApp to registered number ${resolvedPhone}.`,
+        });
+      }
+      setCommunications((prev) => [...commEntries, ...prev]);
+
+      showToast(
+        waResult.ok
+          ? `Quotation ${updatedQuote.id} sent to User Dashboard & WhatsApp (${resolvedPhone})`
+          : `Quotation ${updatedQuote.id} sent to ${updatedQuote.customer}'s User Dashboard`
+      );
+      return updatedQuote;
+    },
+    [enquiries, profile.name, quotations, resolveCustomerPhone, showToast]
+  );
+
+  const deleteQuotation = useCallback(
+    (quotationId) => {
+      const targetQuote = quotations.find((q) => q.id === quotationId);
+      if (!targetQuote) return false;
+      setQuotations((prev) => prev.filter((q) => q.id !== quotationId));
+      if (targetQuote.enquiryId) {
+        setEnquiries((prev) =>
+          prev.map((item) =>
+            item.id === targetQuote.enquiryId
+              ? {
+                  ...item,
+                  status: item.status === 'Quotation Sent' ? 'Contacted' : item.status,
+                  latestQuotationId: '',
+                }
+              : item
+          )
+        );
+      }
+      showToast(`Quotation ${quotationId} deleted. You can now send a new quotation.`);
+      return true;
+    },
+    [quotations, showToast]
+  );
+
+  const approveQuotation = useCallback(
+    (quotationId, actorName, actorRole) => {
+      if (actorRole && actorRole !== 'Admin' && actorRole !== 'RM') {
+        showToast('Only an authorized CRM Manager can approve quotations');
+        return { success: false };
+      }
+      const targetQuote = quotations.find((q) => q.id === quotationId);
+      if (!targetQuote) return { success: false };
+
+      const now = new Date();
+      const todayStr = getLocalDateStr(now);
+      const todayLabel = formatDateDisplay(todayStr);
+      const timestamp = `${todayLabel} · ${now.toLocaleTimeString('en-IN', {
+        hour: '2-digit',
+        minute: '2-digit',
+      })}`;
+      const approver = actorName || profile.name;
+
+      setQuotations((prev) =>
+        prev.map((q) =>
+          q.id === quotationId
+            ? {
+                ...q,
+                status: 'Approved',
+                approvedBy: approver,
+                approvedAt: timestamp,
+              }
+            : q
+        )
+      );
+
+      const enq = enquiries.find((e) => e.id === targetQuote.enquiryId);
+      if (targetQuote.enquiryId) {
+        setEnquiries((prev) =>
+          prev.map((item) =>
+            item.id === targetQuote.enquiryId
+              ? {
+                  ...item,
+                  status: 'Confirmed',
+                  approvedQuotationId: targetQuote.id,
+                  approvedBy: approver,
+                  approvedAt: timestamp,
+                }
+              : item
+          )
+        );
+
+        // Sync approved quotation amount into verification record without auto-verifying payment
+        const baseAmt = Number(String(targetQuote.amount || '0').replace(/[^0-9]/g, '')) || 0;
+        const addCharges = Number(targetQuote.additionalCharges) || 0;
+        const disc = Number(targetQuote.discount) || 0;
+        const taxable = Math.max(0, baseAmt + addCharges - disc);
+        const taxAmt = Math.round((taxable * (Number(targetQuote.taxPercent) || 0)) / 100);
+        const finalTotal = taxable + taxAmt;
+        const advPct = Number(targetQuote.advancePercent) || 30;
+        const advReq = Math.round((finalTotal * advPct) / 100);
+
+        setVerifications((prev) => {
+          const base = prev[targetQuote.enquiryId] || getVerificationForEnquiry(targetQuote.enquiryId);
+          return {
+            ...prev,
+            [targetQuote.enquiryId]: {
+              ...base,
+              payment: {
+                ...base.payment,
+                totalPackageAmount: finalTotal > 0 ? finalTotal : base.payment.totalPackageAmount,
+                advanceRequired: advReq > 0 ? advReq : base.payment.advanceRequired,
+              },
+            },
+          };
+        });
+
+        // Move customer into Customer Management (without creating duplicates)
+        setFollowUps((prev) => {
+          const exists = prev.some(
+            (f) => f.enquiryId === targetQuote.enquiryId && f.status !== 'Cancelled'
+          );
+          if (exists) return prev;
+          return [
+            {
+              id: `FUP-${Date.now()}`,
+              customerId: enq?.customerId || '',
+              enquiryId: targetQuote.enquiryId,
+              customer: enq?.customer || targetQuote.customer,
+              phone: enq?.phone || '',
+              email: enq?.email || '',
+              rmId: 'RM-01',
+              rmName: approver,
+              channel: 'Phone Call',
+              eventType: enq?.category || 'Wedding Photography',
+              scheduledDate: todayStr,
+              scheduledTime: '11:00',
+              dueTime: 'Today · 11:00 AM',
+              priority: enq?.priority || 'Medium',
+              note: `Quotation ${targetQuote.id} approved (${targetQuote.packageName}). Proceed with advance payment verification and booking checklist.`,
+              reminderNotification: true,
+              status: 'Pending',
+            },
+            ...prev,
+          ];
+        });
+
+        setCommunications((prev) => [
+          {
+            id: `COM-${Date.now()}`,
+            customer: enq?.customer || targetQuote.customer,
+            enquiryId: targetQuote.enquiryId,
+            channel: 'Quotation',
+            timestamp,
+            summary: `Quotation ${targetQuote.id} marked as Approved by ${approver}. Customer moved to Customer Management.`,
           },
           ...prev,
         ]);
       }
 
-      showToast(
-        status === 'Sent'
-          ? `Quotation ${nextQuoteId} created and sent to ${newQuotation.customer}`
-          : `Draft quotation ${nextQuoteId} saved for ${newQuotation.customer}`
-      );
-      return newQuotation;
+      showToast(`Quotation ${quotationId} marked as Approved! Moved to Customer Management.`);
+      return { success: true };
     },
-    [profile.name, quotations.length, showToast]
-  );
-
-  const createQuotationFromEnquiry = useCallback(
-    (enquiry, packageName, amount) => {
-      const nextQuoteId = `QTN-2026-0${90 + quotations.length}`;
-      const todayLabel = formatDateDisplay(getLocalDateStr());
-      setQuotations((prev) => [
-        {
-          id: nextQuoteId,
-          enquiryId: enquiry.id,
-          customer: enquiry.customer,
-          packageName: packageName.trim() || `${enquiry.category} Signature Package`,
-          amount: amount.trim() || enquiry.budget,
-          sentDate: todayLabel,
-          status: 'Sent',
-        },
-        ...prev,
-      ]);
-      setEnquiries((prev) =>
-        prev.map((item) =>
-          item.id === enquiry.id
-            ? { ...item, status: 'Quotation Sent', lastContactedDate: todayLabel }
-            : item
-        )
-      );
-      setCommunications((prev) => [
-        {
-          id: `COM-${Date.now()}`,
-          customer: enquiry.customer,
-          enquiryId: enquiry.id,
-          channel: 'Email',
-          timestamp: todayLabel,
-          summary: `Sent quotation ${nextQuoteId} (${packageName || enquiry.category} · ${amount || enquiry.budget}).`,
-        },
-        ...prev,
-      ]);
-      showToast(`Quotation ${nextQuoteId} sent to ${enquiry.customer}`);
-    },
-    [quotations.length, showToast]
+    [enquiries, getVerificationForEnquiry, profile.name, quotations, showToast]
   );
 
   const logCommunication = useCallback(
@@ -1245,6 +1709,32 @@ export function AppProvider({ children }) {
         showToast('Only an authorized CRM Manager can verify booking stages');
         return { success: false };
       }
+
+      const currentProgress = getBookingProgress(bookingId);
+      const stageIdx = BOOKING_TRACK_STAGES.findIndex((s) => s.key === stageKey);
+      if (stageIdx > 0) {
+        const incompletePrev = BOOKING_TRACK_STAGES.slice(0, stageIdx).find(
+          (s) => !currentProgress.stages?.[s.key]?.completed
+        );
+        if (incompletePrev) {
+          const msg = `Complete "${incompletePrev.title}" before completing this stage.`;
+          showToast(msg);
+          return { success: false, error: msg };
+        }
+      }
+
+      if (stageKey === 'delivered') {
+        const addVerified = (currentProgress.additionalPayments || [])
+          .filter((p) => p.verified)
+          .reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+        const totalPaid = (currentProgress.advanceAmount || 0) + addVerified;
+        const remaining = Math.max(0, (currentProgress.totalPackageAmount || 0) - totalPaid);
+        if (remaining > 0) {
+          const msg = `Verify remaining balance (₹${remaining.toLocaleString('en-IN')}) before marking as Delivered.`;
+          showToast(msg);
+          return { success: false, error: msg };
+        }
+      }
       const now = new Date();
       const timestamp = `${getLocalDateStr(now)} · ${now.toLocaleTimeString('en-IN', {
         hour: '2-digit',
@@ -1410,7 +1900,7 @@ export function AppProvider({ children }) {
   );
 
   const recordBookingPayment = useCallback(
-    (bookingId, { amount, date, method, reference }, actorName, actorRole) => {
+    (bookingId, { amount, date, method, reference, proofName, proofDataUrl }, actorName, actorRole) => {
       const amt = Number(amount);
       if (!amt || amt <= 0) {
         return { success: false, error: 'Enter a valid payment amount.' };
@@ -1432,8 +1922,11 @@ export function AppProvider({ children }) {
           date: date || getLocalDateStr(now),
           method: method || 'UPI',
           reference: reference.trim(),
+          proofName: proofName || '',
+          proofDataUrl: proofDataUrl || '',
           verified: false,
           verifiedBy: '',
+          verifiedById: '',
           verifiedAt: '',
         };
         return {
@@ -1530,12 +2023,16 @@ export function AppProvider({ children }) {
   );
 
   const verifyBookingAdditionalPayment = useCallback(
-    (bookingId, paymentId, actorName, actorRole) => {
+    (bookingId, paymentId, actorName, actorRole, actorId) => {
       if (actorRole !== 'Admin' && actorRole !== 'RM') {
         showToast('Unauthorized to verify payment');
         return;
       }
-      const todayStr = getLocalDateStr();
+      const now = new Date();
+      const timestamp = `${getLocalDateStr(now)} · ${now.toLocaleTimeString('en-IN', {
+        hour: '2-digit',
+        minute: '2-digit',
+      })}`;
       setBookingProgressMap((prev) => {
         const base = prev[bookingId] || getBookingProgress(bookingId);
         return {
@@ -1548,7 +2045,8 @@ export function AppProvider({ children }) {
                     ...p,
                     verified: true,
                     verifiedBy: actorName || profile.name,
-                    verifiedAt: todayStr,
+                    verifiedById: actorId || profile.employeeId || '',
+                    verifiedAt: timestamp,
                   }
                 : p
             ),
@@ -1556,11 +2054,11 @@ export function AppProvider({ children }) {
               {
                 id: `AUD-${Date.now()}`,
                 stageKey: 'payment',
-                stageTitle: 'Payment Tracking',
-                action: 'Additional Payment Verified',
+                stageTitle: 'Remaining Payment Verification',
+                action: 'Remaining Payment Verified',
                 actor: actorName || profile.name,
                 role: actorRole,
-                timestamp: todayStr,
+                timestamp,
                 remarks: `Verified payment ${paymentId}`,
               },
               ...(base.auditHistory || []),
@@ -1568,9 +2066,9 @@ export function AppProvider({ children }) {
           },
         };
       });
-      showToast('Additional payment verified');
+      showToast('Remaining payment verified');
     },
-    [getBookingProgress, profile.name, showToast]
+    [getBookingProgress, profile.employeeId, profile.name, showToast]
   );
 
   const value = {
@@ -1613,6 +2111,9 @@ export function AppProvider({ children }) {
     updateEnquiryStatus,
     createManualQuotation,
     createQuotationFromEnquiry,
+    sendQuotationToUser,
+    deleteQuotation,
+    approveQuotation,
     addFollowUp,
     updateFollowUp,
     markFollowUpDone,

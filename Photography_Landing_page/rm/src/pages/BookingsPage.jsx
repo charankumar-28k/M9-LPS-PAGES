@@ -14,6 +14,7 @@ import {
   MANUAL_CHECKLIST_ITEMS,
   computeVerificationProgress,
 } from '../utils/verificationUtils';
+import { formatInr } from '../utils/customerUtils';
 
 export default function BookingsPage() {
   const {
@@ -83,26 +84,42 @@ export default function BookingsPage() {
 
   const renderBookingCard = (b) => {
     const isCompleted = b._isCompleted;
+    const enquiry = enquiries.find((e) => e.id === b.enquiryId) || null;
+    const quotation =
+      quotations.find((q) => q.enquiryId === b.enquiryId && q.status === 'Approved') ||
+      quotations.find((q) => q.enquiryId === b.enquiryId) ||
+      null;
+    const prog = getBookingProgress(b.id);
+    const additionalVerified = (prog?.additionalPayments || [])
+      .filter((p) => p.verified)
+      .reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+    const totalAmt = prog?.totalPackageAmount || 0;
+    const advanceAmt = prog?.advanceAmount || 0;
+    const remainingAmt = Math.max(0, totalAmt - (advanceAmt + additionalVerified));
+    const assignedRm = b.assignedRm || enquiry?.assignedTo || 'Ananya Verma';
+    const approvedPackage =
+      b.packageName || quotation?.packageName || `${enquiry?.category || 'Studio'} Package`;
+
     return (
       <article
         key={b.id}
-        className={`bg-white rounded-[14px] border p-gutter-lg shadow-sm hover:-translate-y-1 hover:shadow-md transition-all duration-150 flex flex-col justify-between gap-gutter-md h-full ${
+        className={`bg-white rounded-[14px] border-2 p-gutter-lg shadow-sm hover:-translate-y-1 hover:shadow-md transition-all duration-150 flex flex-col justify-between gap-gutter-md h-full ${
           isCompleted
-            ? 'border-[#B7E4C7] hover:border-[#2E9D70]'
-            : 'border-[#EAE5DC] hover:border-[#C5A46D]'
+            ? 'border-[#34D399] hover:border-[#176B42]'
+            : 'border-[#60A5FA] hover:border-[#1D5FBF]'
         }`}
       >
         <div className="flex flex-col gap-gutter-sm">
           <div className="flex items-start justify-between gap-gutter-sm border-b border-[#EAE5DC] pb-gutter-sm">
             <div className="min-w-0">
               <span className="text-[12px] font-medium text-[#888888] tabular-nums block">
-                {b.id}
+                {b.id} · {b.enquiryId || '—'}
               </span>
               <h2 className="text-[16px] font-semibold text-[#292929] truncate mt-0.5">
                 {b.title}
               </h2>
               <span className="text-[13px] text-[#888888] block">
-                {b.customer}
+                {b.customer} · RM: {assignedRm}
               </span>
             </div>
             <span
@@ -112,7 +129,7 @@ export default function BookingsPage() {
                   : 'bg-[#E8F1FC] text-[#1D5FBF]'
               }`}
             >
-              {isCompleted ? 'Completed' : 'Confirmed'}
+              {isCompleted ? 'Delivered' : 'Confirmed'}
             </span>
           </div>
 
@@ -124,13 +141,7 @@ export default function BookingsPage() {
                 }`}
               />
               <span className="tabular-nums">
-                {isCompleted && b._completedAt
-                  ? `Completed: ${b._completedAt}`
-                  : `Confirmed: ${
-                      b.confirmedAt ||
-                      getVerificationForEnquiry(b.enquiryId)?.approval?.confirmedAt ||
-                      b.date
-                    }`}
+                {b.date} · {enquiry?.category || 'Photography'}
               </span>
             </div>
             <div className="flex items-center gap-2">
@@ -141,14 +152,18 @@ export default function BookingsPage() {
               />
               <span className="truncate">{b.venue}</span>
             </div>
+            <div className="text-[12px] text-[#6B7280] truncate">
+              Package: <strong className="text-[#292929]">{approvedPackage}</strong>
+            </div>
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-2 pt-gutter-sm border-t border-[#EAE5DC]">
-          <div className="text-[13px] text-[#888888]">
-            Advance:{' '}
-            <strong className="text-[#292929] tabular-nums">
-              {b.advancePaid}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-gutter-sm border-t border-[#EAE5DC]">
+          <div className="text-[12px] text-[#888888] tabular-nums">
+            Total: <strong className="text-[#292929]">{formatInr(totalAmt)}</strong> · Adv:{' '}
+            <strong className="text-[#176B42]">{formatInr(advanceAmt)}</strong> · Bal:{' '}
+            <strong className={remainingAmt === 0 ? 'text-[#176B42]' : 'text-[#C45151]'}>
+              {formatInr(remainingAmt)}
             </strong>
           </div>
           <div className="flex items-center gap-1.5">

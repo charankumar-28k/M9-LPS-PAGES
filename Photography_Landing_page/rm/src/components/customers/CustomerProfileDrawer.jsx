@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   CalendarPlus,
+  Download,
   Edit3,
   Mail,
   MessageCircle,
@@ -24,6 +25,14 @@ import {
   buildWhatsAppHref,
   formatDateDisplay,
 } from '../../utils/followUpUtils';
+import { downloadQuotationPdf } from '../../utils/pdfQuotation';
+
+const DETAIL_TABS = [
+  { id: 'all', label: 'All Details' },
+  { id: 'quotations', label: 'Quotations' },
+  { id: 'enquiries', label: 'Enquiries & Bookings' },
+  { id: 'activity', label: 'Activity & Notes' },
+];
 
 export default function CustomerProfileDrawer({
   customer,
@@ -39,8 +48,10 @@ export default function CustomerProfileDrawer({
     followUps,
     updateCustomerNotes,
     logCommunication,
+    showToast,
   } = useApp();
 
+  const [activeTab, setActiveTab] = useState('all');
   const [editingNotes, setEditingNotes] = useState(false);
   const [notesDraft, setNotesDraft] = useState('');
 
@@ -48,6 +59,7 @@ export default function CustomerProfileDrawer({
     if (customer) {
       setNotesDraft(customer.notes || '');
       setEditingNotes(false);
+      setActiveTab('all');
     }
   }, [customer]);
 
@@ -103,47 +115,66 @@ export default function CustomerProfileDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-dark-brown/45"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-dark-brown/45"
       role="dialog"
       aria-modal="true"
       aria-labelledby="customer-drawer-title"
       onClick={onClose}
     >
-      <aside
+      <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl bg-light-surface-container h-full overflow-y-auto shadow-2xl border-l border-light-outline flex flex-col"
+        className="w-full max-w-4xl max-h-[88vh] bg-light-surface-container rounded-2xl shadow-2xl border border-light-outline flex flex-col overflow-hidden"
       >
         {/* Header */}
-        <div className="sticky top-0 z-10 bg-light-surface-container-high border-b border-light-outline px-gutter-lg py-gutter-md flex items-start justify-between gap-gutter-md">
-          <div>
-            <div className="flex flex-wrap items-center gap-gutter-xs">
-              <span className="font-label text-label-sm text-champagne-gold-deep uppercase tracking-wider">
-                {customer.id}
-              </span>
-              <span className="px-gutter-sm py-0.5 rounded-full bg-champagne-gold-tint text-champagne-gold-deep font-label text-label-sm">
-                {segment}
-              </span>
+        <div className="bg-light-surface-container-high border-b border-light-outline px-gutter-lg py-gutter-md flex flex-col gap-gutter-sm shrink-0">
+          <div className="flex items-start justify-between gap-gutter-md">
+            <div>
+              <div className="flex flex-wrap items-center gap-gutter-xs">
+                <span className="font-label text-label-sm text-champagne-gold-deep uppercase tracking-wider">
+                  {customer.id}
+                </span>
+                <span className="px-gutter-sm py-0.5 rounded-full bg-champagne-gold-tint text-champagne-gold-deep font-label text-label-sm">
+                  {segment}
+                </span>
+              </div>
+              <h2
+                id="customer-drawer-title"
+                className="font-headline text-headline-sm text-light-on-surface mt-1"
+              >
+                {customer.name}
+              </h2>
             </div>
-            <h2
-              id="customer-drawer-title"
-              className="font-headline text-headline-sm text-light-on-surface mt-1"
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close customer profile"
+              className="p-gutter-xs rounded-full text-light-on-surface-variant hover:bg-champagne-gold-tint"
             >
-              {customer.name}
-            </h2>
+              <X className="w-5 h-5" />
+            </button>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close customer profile"
-            className="p-gutter-xs rounded-full text-light-on-surface-variant hover:bg-champagne-gold-tint"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {DETAIL_TABS.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`px-3 py-1 rounded-full font-label text-label-sm transition-colors ${
+                  activeTab === tab.id
+                    ? 'bg-champagne-gold text-light-on-primary font-semibold'
+                    : 'bg-light-surface-container text-light-on-surface-variant hover:bg-champagne-gold-tint'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* Body */}
-        <div className="p-gutter-lg flex flex-col gap-gutter-lg flex-1">
+        <div className="p-gutter-lg flex flex-col gap-gutter-lg flex-1 overflow-y-auto">
           {/* Quick Contact Actions */}
           <div className="flex flex-wrap items-center gap-gutter-xs">
             <a
@@ -209,9 +240,25 @@ export default function CustomerProfileDrawer({
               <CalendarPlus className="w-3.5 h-3.5" />
               Schedule Follow-up
             </button>
+            {custQuotations[0] && (
+              <button
+                type="button"
+                onClick={() => {
+                  const latest = custQuotations[0];
+                  const matchedEnq = custEnquiries.find((e) => e.id === latest.enquiryId) || custEnquiries[0] || null;
+                  downloadQuotationPdf(latest, matchedEnq);
+                  showToast?.(`Downloaded ${latest.id} PDF`);
+                }}
+                className="inline-flex items-center gap-1.5 px-gutter-sm py-1.5 rounded-full border border-light-outline-variant bg-white text-light-on-surface font-label text-label-sm hover:bg-champagne-gold-tint"
+              >
+                <Download className="w-3.5 h-3.5 text-champagne-gold-deep" />
+                Download Quotation PDF
+              </button>
+            )}
           </div>
 
           {/* A. CUSTOMER INFORMATION */}
+          {(activeTab === 'all') && (
           <section className="rounded-lg border border-light-outline p-gutter-md">
             <h3 className="font-label text-label-md text-champagne-gold-deep uppercase tracking-wider mb-gutter-sm">
               A. Customer Information
@@ -258,8 +305,10 @@ export default function CustomerProfileDrawer({
               )}
             </dl>
           </section>
+          )}
 
           {/* B. CUSTOMER SUMMARY */}
+          {(activeTab === 'all') && (
           <section className="rounded-lg border border-light-outline p-gutter-md">
             <h3 className="font-label text-label-md text-champagne-gold-deep uppercase tracking-wider mb-gutter-sm">
               B. Customer Summary
@@ -299,8 +348,10 @@ export default function CustomerProfileDrawer({
               </div>
             </div>
           </section>
+          )}
 
           {/* C. ENQUIRY HISTORY */}
+          {(activeTab === 'all' || activeTab === 'enquiries') && (
           <section className="rounded-lg border border-light-outline p-gutter-md">
             <h3 className="font-label text-label-md text-champagne-gold-deep uppercase tracking-wider mb-gutter-sm">
               C. Enquiry History
@@ -340,8 +391,10 @@ export default function CustomerProfileDrawer({
               </div>
             )}
           </section>
+          )}
 
           {/* D. BOOKING HISTORY */}
+          {(activeTab === 'all' || activeTab === 'enquiries') && (
           <section className="rounded-lg border border-light-outline p-gutter-md">
             <h3 className="font-label text-label-md text-champagne-gold-deep uppercase tracking-wider mb-gutter-sm">
               D. Booking History
@@ -377,8 +430,10 @@ export default function CustomerProfileDrawer({
               </div>
             )}
           </section>
+          )}
 
           {/* E. QUOTATION HISTORY */}
+          {(activeTab === 'all' || activeTab === 'quotations') && (
           <section className="rounded-lg border border-light-outline p-gutter-md">
             <h3 className="font-label text-label-md text-champagne-gold-deep uppercase tracking-wider mb-gutter-sm">
               E. Quotation History
@@ -402,16 +457,32 @@ export default function CustomerProfileDrawer({
                         {q.sentDate} · {q.amount}
                       </span>
                     </div>
-                    <span className="px-2 py-0.5 rounded-full bg-champagne-gold-tint text-champagne-gold-deep font-label text-label-sm">
-                      {q.status}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="px-2 py-0.5 rounded-full bg-champagne-gold-tint text-champagne-gold-deep font-label text-label-sm">
+                        {q.status}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const matchedEnq = custEnquiries.find((e) => e.id === q.enquiryId) || custEnquiries[0] || null;
+                          downloadQuotationPdf(q, matchedEnq);
+                          showToast?.(`Downloaded ${q.id} PDF`);
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-light-outline text-light-on-surface font-label text-label-sm hover:bg-champagne-gold-tint"
+                      >
+                        <Download className="w-3.5 h-3.5 text-champagne-gold-deep" />
+                        Download PDF
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
             )}
           </section>
+          )}
 
           {/* F. COMMUNICATION HISTORY */}
+          {(activeTab === 'all' || activeTab === 'activity') && (
           <section className="rounded-lg border border-light-outline p-gutter-md">
             <h3 className="font-label text-label-md text-champagne-gold-deep uppercase tracking-wider mb-gutter-sm">
               F. Communication History
@@ -439,8 +510,10 @@ export default function CustomerProfileDrawer({
               </div>
             )}
           </section>
+          )}
 
           {/* G. FOLLOW-UP HISTORY */}
+          {(activeTab === 'all' || activeTab === 'activity') && (
           <section className="rounded-lg border border-light-outline p-gutter-md">
             <h3 className="font-label text-label-md text-champagne-gold-deep uppercase tracking-wider mb-gutter-sm">
               G. Follow-up History
@@ -476,8 +549,10 @@ export default function CustomerProfileDrawer({
               </div>
             )}
           </section>
+          )}
 
           {/* H. CUSTOMER NOTES */}
+          {(activeTab === 'all' || activeTab === 'activity') && (
           <section className="rounded-lg border border-light-outline p-gutter-md">
             <div className="flex items-center justify-between mb-gutter-sm">
               <h3 className="font-label text-label-md text-champagne-gold-deep uppercase tracking-wider">
@@ -515,8 +590,9 @@ export default function CustomerProfileDrawer({
               </p>
             )}
           </section>
+          )}
         </div>
-      </aside>
+      </div>
     </div>
   );
 }

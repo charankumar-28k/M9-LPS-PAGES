@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { FilePlus2, Send, X } from 'lucide-react';
+import { FilePlus2, LayoutDashboard, MessageCircle, Send, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { formatInr, parseInrAmount } from '../../utils/customerUtils';
 
@@ -17,6 +17,8 @@ export default function CreateQuotationModal({ isOpen, onClose }) {
   const [discount, setDiscount] = useState('0');
   const [taxPercent, setTaxPercent] = useState('18');
   const [advancePercent, setAdvancePercent] = useState('30');
+  const [customerPhone, setCustomerPhone] = useState('');
+  const [sendWhatsApp, setSendWhatsApp] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -28,11 +30,17 @@ export default function CreateQuotationModal({ isOpen, onClose }) {
       setCustomerName(firstEnq.customer);
       setPackageName(`${firstEnq.category} Signature Package`);
       setAmount(String(parseInrAmount(firstEnq.budget) || 150000));
+      const regPhone = firstEnq.phone || customers[0]?.phone || '';
+      setCustomerPhone(regPhone);
+      setSendWhatsApp(Boolean(regPhone));
     } else {
       setEnquiryId('');
       setCustomerName(customers[0]?.name || '');
       setPackageName('Custom Photography Package');
       setAmount('150000');
+      const regPhone = customers[0]?.phone || '';
+      setCustomerPhone(regPhone);
+      setSendWhatsApp(Boolean(regPhone));
     }
     setPackageDescription('');
     setServicesText('Candid Photography, Cinematic Video, Edited Digital Gallery');
@@ -61,6 +69,15 @@ export default function CreateQuotationModal({ isOpen, onClose }) {
       setPackageName(`${match.category} Signature Package`);
       const parsed = parseInrAmount(match.budget);
       if (parsed > 0) setAmount(String(parsed));
+      const matchedCust = customers.find(
+        (c) =>
+          c.id === match.customerId ||
+          String(c.name || '').trim().toLowerCase() ===
+            String(match.customer || '').trim().toLowerCase()
+      );
+      const regPhone = match.phone || matchedCust?.phone || '';
+      setCustomerPhone(regPhone);
+      setSendWhatsApp(Boolean(regPhone));
     }
   };
 
@@ -81,6 +98,7 @@ export default function CreateQuotationModal({ isOpen, onClose }) {
     createManualQuotation({
       enquiryId,
       customer: customerName.trim(),
+      phone: customerPhone.trim(),
       packageName,
       packageDescription,
       servicesIncluded: servicesText,
@@ -89,6 +107,7 @@ export default function CreateQuotationModal({ isOpen, onClose }) {
       taxPercent,
       advancePercent,
       status,
+      sendWhatsApp,
     });
     onClose();
   };
@@ -271,6 +290,40 @@ export default function CreateQuotationModal({ isOpen, onClose }) {
                 {formatInr(preview.advAmt)}
               </strong>
             </div>
+          </div>
+
+          <div className="rounded-lg bg-[#FAF9F6] border border-[#EAE5DC] p-3 flex flex-col gap-2">
+            <span className="text-[12px] font-medium text-[#6B7280]">Delivery Channels</span>
+            <div className="flex flex-wrap items-center gap-3 text-[12px]">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#E5F5ED] text-[#176B42] font-medium">
+                <LayoutDashboard className="w-3.5 h-3.5" />
+                User Dashboard
+              </span>
+              <label className="inline-flex items-center gap-2 cursor-pointer text-[#292929]">
+                <input
+                  type="checkbox"
+                  checked={sendWhatsApp}
+                  onChange={(e) => setSendWhatsApp(e.target.checked)}
+                  className="rounded border-[#EAE5DC] text-[#C5A46D] focus:ring-[#C5A46D]"
+                />
+                <MessageCircle className="w-3.5 h-3.5 text-[#176B42]" />
+                <span>Send on WhatsApp (Registered Number)</span>
+              </label>
+            </div>
+            {sendWhatsApp && (
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-1">
+                <label className="text-[12px] text-[#6B7280] shrink-0">
+                  Registered WhatsApp No:
+                </label>
+                <input
+                  type="tel"
+                  value={customerPhone}
+                  onChange={(e) => setCustomerPhone(e.target.value)}
+                  placeholder="+91 98000 00000"
+                  className="w-full sm:max-w-[220px] rounded-md border-[#EAE5DC] bg-white text-[13px] text-[#292929]"
+                />
+              </div>
+            )}
           </div>
         </div>
 

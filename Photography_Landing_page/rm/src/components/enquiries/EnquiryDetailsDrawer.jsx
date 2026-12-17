@@ -3,17 +3,24 @@ import { Link } from 'react-router-dom';
 import {
   Calendar,
   CalendarPlus,
+  CheckCircle2,
+  Download,
   Edit3,
+  Eye,
   FileText,
   Mail,
   MapPin,
   MessageCircle,
   Phone,
+  Trash2,
   User,
   X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { useAuth } from '../../context/AuthContext';
 import { STATUS_BADGE_MAP } from '../../data/dashboardData';
+import { computeQuotationPricing } from '../quotations/QuotationDetailModal';
+import { formatInr } from '../../utils/customerUtils';
 import {
   buildMailtoHref,
   buildTelHref,
@@ -21,16 +28,13 @@ import {
   formatDateDisplay,
 } from '../../utils/followUpUtils';
 import { extractEventDetails } from '../../utils/eventDetailsUtils';
+import { downloadQuotationPdf } from '../../utils/pdfQuotation';
 
 const ALL_STATUSES = [
   'New',
   'Contacted',
   'Follow-up Required',
   'Quotation Sent',
-  'Negotiation',
-  'Verification Pending',
-  'Confirmed',
-  'On Hold',
   'Lost',
 ];
 
@@ -46,13 +50,18 @@ export default function EnquiryDetailsDrawer({
   const {
     communications,
     followUps,
+    quotations,
     updateEnquiry,
     updateEnquiryStatus,
+    approveQuotation,
+    deleteQuotation,
     logCommunication,
   } = useApp();
+  const { user } = useAuth();
 
   const [isEditing, setIsEditing] = useState(false);
   const [editForm, setEditForm] = useState({});
+  const [confirmApproveId, setConfirmApproveId] = useState(null);
 
   useEffect(() => {
     if (enquiry) {
@@ -66,6 +75,11 @@ export default function EnquiryDetailsDrawer({
       });
     }
   }, [enquiry]);
+
+  const enquiryQuotations = useMemo(() => {
+    if (!enquiry) return [];
+    return quotations.filter((q) => q.enquiryId === enquiry.id);
+  }, [quotations, enquiry]);
 
   const history = useMemo(() => {
     if (!enquiry) return [];
@@ -107,7 +121,7 @@ export default function EnquiryDetailsDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-dark-brown/45"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-dark-brown/45 p-gutter-md"
       role="dialog"
       aria-modal="true"
       aria-labelledby="drawer-enquiry-title"
@@ -115,10 +129,10 @@ export default function EnquiryDetailsDrawer({
     >
       <aside
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl bg-light-surface-container h-full overflow-y-auto shadow-2xl border-l border-light-outline flex flex-col"
+        className="w-full max-w-3xl max-h-[90vh] bg-light-surface-container rounded-[14px] shadow-2xl border border-light-outline flex flex-col overflow-hidden"
       >
-        {/* Drawer Header */}
-        <div className="sticky top-0 z-10 bg-light-surface-container-high border-b border-light-outline px-gutter-lg py-gutter-md flex items-start justify-between gap-gutter-md">
+        {/* Modal Header */}
+        <div className="bg-light-surface-container-high border-b border-light-outline px-gutter-lg py-gutter-md flex items-start justify-between gap-gutter-md shrink-0">
           <div>
             <div className="flex flex-wrap items-center gap-gutter-xs">
               <span className="font-label text-label-sm text-champagne-gold-deep uppercase tracking-wider">
@@ -151,8 +165,8 @@ export default function EnquiryDetailsDrawer({
           </button>
         </div>
 
-        {/* Drawer Body */}
-        <div className="p-gutter-lg flex flex-col gap-gutter-lg flex-1">
+        {/* Modal Body */}
+        <div className="p-gutter-lg overflow-y-auto flex flex-col gap-gutter-lg flex-1">
           {/* Quick Action Buttons */}
           <div className="flex flex-wrap items-center gap-gutter-xs">
             <a
@@ -210,14 +224,28 @@ export default function EnquiryDetailsDrawer({
               <CalendarPlus className="w-3.5 h-3.5" />
               Schedule Follow-up
             </button>
-            <button
-              type="button"
-              onClick={() => onSendQuotation(enquiry)}
-              className="inline-flex items-center gap-1.5 px-gutter-sm py-1.5 rounded-full bg-champagne-gold-tint text-champagne-gold-deep font-label text-label-sm hover:bg-champagne-gold/30"
-            >
-              <FileText className="w-3.5 h-3.5" />
-              Send Quotation
-            </button>
+            {enquiryQuotations.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  const el = document.getElementById('enquiry-quotation-section');
+                  el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }}
+                className="inline-flex items-center gap-1.5 px-gutter-sm py-1.5 rounded-full bg-champagne-gold-tint text-champagne-gold-deep font-label text-label-sm font-semibold hover:bg-champagne-gold/30"
+              >
+                <Eye className="w-3.5 h-3.5" />
+                View Quotation
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onSendQuotation(enquiry)}
+                className="inline-flex items-center gap-1.5 px-gutter-sm py-1.5 rounded-full bg-champagne-gold-tint text-champagne-gold-deep font-label text-label-sm hover:bg-champagne-gold/30"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                Create &amp; Send Quotation
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setIsEditing((prev) => !prev)}
@@ -475,22 +503,177 @@ export default function EnquiryDetailsDrawer({
               </div>
               <div>
                 <label className="text-light-on-surface-variant block mb-1">Update Status</label>
-                <select
-                  value={enquiry.status}
-                  onChange={(e) => updateEnquiryStatus(enquiry.id, e.target.value)}
-                  className="w-full rounded-md border-light-outline text-body-sm focus:border-champagne-gold focus:ring-champagne-gold"
-                >
-                  {ALL_STATUSES.map((st) => (
-                    <option key={st} value={st}>
-                      {st}
-                    </option>
-                  ))}
-                </select>
+                {enquiry.status === 'Confirmed' ? (
+                  <div className="w-full rounded-md border border-[#B7E4C7] bg-[#E5F5ED] px-3 py-2 text-body-sm font-semibold text-[#176B42]">
+                    Confirmed (Quotation Approved)
+                  </div>
+                ) : (
+                  <select
+                    value={enquiry.status}
+                    onChange={(e) => updateEnquiryStatus(enquiry.id, e.target.value)}
+                    className="w-full rounded-md border-light-outline text-body-sm focus:border-champagne-gold focus:ring-champagne-gold"
+                  >
+                    {ALL_STATUSES.map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
             </div>
           </section>
 
-          {/* 4. FOLLOW-UP INFORMATION */}
+          {/* 4. QUOTATION MANAGEMENT */}
+          <section id="enquiry-quotation-section" className="rounded-lg border border-light-outline p-gutter-md">
+            <div className="flex items-center justify-between mb-gutter-sm">
+              <h3 className="font-label text-label-md text-champagne-gold-deep uppercase tracking-wider">
+                Quotation Management
+              </h3>
+              {enquiryQuotations.length === 0 && (
+                <button
+                  type="button"
+                  onClick={() => onSendQuotation(enquiry)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-champagne-gold-tint text-champagne-gold-deep font-label text-label-sm hover:bg-champagne-gold/30"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  Create &amp; Send Quotation
+                </button>
+              )}
+            </div>
+
+            {enquiryQuotations.length === 0 ? (
+              <p className="font-body text-body-sm text-light-on-surface-variant">
+                No quotation sent yet. Click &ldquo;Create &amp; Send Quotation&rdquo; to prepare and send a proposal.
+              </p>
+            ) : (
+              <div className="flex flex-col gap-gutter-sm">
+                {enquiryQuotations.slice(0, 1).map((q) => {
+                  const pricing = computeQuotationPricing(q);
+                  const isApproved = q.status === 'Approved';
+                  return (
+                    <div
+                      key={q.id}
+                      className="rounded-md bg-light-surface-container-high border border-light-outline p-gutter-sm text-body-sm flex flex-col gap-2"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <span className="font-label text-label-sm text-champagne-gold-deep">
+                            {q.id}
+                          </span>
+                          <h4 className="font-title text-title-md text-light-on-surface">
+                            {q.packageName}
+                          </h4>
+                          <span className="text-light-on-surface-variant text-label-sm">
+                            Sent Date: {q.sentDate || '—'}
+                          </span>
+                        </div>
+                        <div className="text-right">
+                          <span
+                            className={`inline-flex px-2.5 py-0.5 rounded-full font-label text-label-sm ${
+                              isApproved
+                                ? 'bg-[#DDF3E5] text-[#176B42]'
+                                : 'bg-[#EDE9FE] text-[#7655B5]'
+                            }`}
+                          >
+                            {q.status}
+                          </span>
+                          <div className="font-title text-title-md text-light-on-surface tabular-nums mt-1">
+                            {formatInr(pricing.finalPayable)}
+                          </div>
+                        </div>
+                      </div>
+
+                      {q.packageDescription && (
+                        <p className="text-light-on-surface-variant">{q.packageDescription}</p>
+                      )}
+
+                      {Array.isArray(q.servicesIncluded) && q.servicesIncluded.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {q.servicesIncluded.map((srv) => (
+                            <span
+                              key={srv}
+                              className="px-2 py-0.5 rounded-full bg-white text-light-on-surface text-label-sm border border-light-outline"
+                            >
+                              {srv}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      {q.termsAndConditions && (
+                        <p className="text-label-sm text-light-on-surface-variant">
+                          Terms: {q.termsAndConditions}
+                        </p>
+                      )}
+
+                      {isApproved ? (
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-light-outline">
+                          <span className="inline-flex items-center gap-1 text-label-sm text-[#176B42] font-semibold">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            Confirmed &amp; Approved{q.approvedBy ? ` by ${q.approvedBy}` : ''}
+                            {q.approvedAt ? ` · ${q.approvedAt}` : ''}
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => downloadQuotationPdf(q, enquiry)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-light-outline text-label-sm text-light-on-surface hover:bg-champagne-gold-tint"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                              Download PDF
+                            </button>
+                            <Link
+                              to="/follow-ups"
+                              onClick={onClose}
+                              className="font-label text-label-sm text-champagne-gold-deep hover:underline"
+                            >
+                              Open in Customer Management →
+                            </Link>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="pt-2 border-t border-light-outline flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => deleteQuotation(q.id)}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#FCE8E8] text-[#C45151] font-label text-label-sm font-semibold hover:opacity-90"
+                              title="Delete quotation to create a new one"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              Delete
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => downloadQuotationPdf(q, enquiry)}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white border border-light-outline text-light-on-surface font-label text-label-sm hover:bg-champagne-gold-tint"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                              Download PDF
+                            </button>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              approveQuotation(q.id, user?.name, user?.role);
+                              setConfirmApproveId(null);
+                            }}
+                            className="inline-flex items-center gap-1.5 px-gutter-md py-1.5 rounded-full bg-[#176B42] text-white font-label text-label-sm font-semibold hover:opacity-90"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            Approve
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* 5. FOLLOW-UP INFORMATION */}
           <section className="rounded-lg border border-light-outline p-gutter-md">
             <h3 className="font-label text-label-md text-champagne-gold-deep uppercase tracking-wider mb-gutter-sm">
               Follow-up Information
