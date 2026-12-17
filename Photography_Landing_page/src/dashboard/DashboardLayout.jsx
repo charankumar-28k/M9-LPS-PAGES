@@ -39,16 +39,23 @@ export default function DashboardLayout({
   const [notifOpen, setNotifOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const notifRef = useRef(null);
+  const profileMenuRef = useRef(null);
 
   useEffect(() => {
-    if (!notifOpen) return;
+    if (!notifOpen && !profileMenuOpen) return;
     const handlePointerDown = (e) => {
-      if (notifRef.current && !notifRef.current.contains(e.target)) {
+      if (notifOpen && notifRef.current && !notifRef.current.contains(e.target)) {
         setNotifOpen(false);
+      }
+      if (profileMenuOpen && profileMenuRef.current && !profileMenuRef.current.contains(e.target)) {
+        setProfileMenuOpen(false);
       }
     };
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') setNotifOpen(false);
+      if (e.key === 'Escape') {
+        setNotifOpen(false);
+        setProfileMenuOpen(false);
+      }
     };
     document.addEventListener('mousedown', handlePointerDown);
     document.addEventListener('keydown', handleKeyDown);
@@ -56,7 +63,7 @@ export default function DashboardLayout({
       document.removeEventListener('mousedown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [notifOpen]);
+  }, [notifOpen, profileMenuOpen]);
   const { profile } = useSharedCustomerProfile();
   const firstName = (profile.fullName || 'Customer').trim().split(/\s+/)[0];
 
@@ -303,7 +310,7 @@ export default function DashboardLayout({
             </div>
 
             <div className="pt-4 border-t border-border-beige flex flex-col gap-1">
-              {onChangeExperience && !sidebarCollapsed && (
+              {onChangeExperience && (
                 <>
                   <button
                     type="button"
@@ -471,10 +478,13 @@ export default function DashboardLayout({
               )}
             </div>
 
-            <div ref={notifRef} className="relative">
+            <div ref={profileMenuRef} className="relative">
               <button
                 type="button"
-                onClick={() => setProfileMenuOpen((v) => !v)}
+                onClick={() => {
+                  setProfileMenuOpen((v) => !v);
+                  setNotifOpen(false);
+                }}
                 aria-label="Account profile menu"
                 aria-expanded={profileMenuOpen}
                 className="flex items-center gap-2.5 pl-1.5 pr-3 py-1.5 rounded-lg bg-surface border border-border-beige hover:bg-sidebar-bg transition-colors duration-state-change cursor-pointer"
