@@ -33,13 +33,10 @@ export default function EnquiriesPage({ onNavigate }) {
 
   return (
     <div className="flex flex-col gap-gutter-lg">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-body-md text-secondary-text">
-          Track your event photography enquiries and quotations shared by your Relationship Manager.
-        </p>
+      <div className="flex items-center justify-end">
         <a
           href="/m9/"
-          className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-accent text-on-accent text-label-md hover:bg-warning-tint transition-colors shrink-0"
+          className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-5 py-2 rounded-xl bg-accent text-on-accent border border-accent text-[13px] font-semibold whitespace-nowrap hover:bg-gold-hover hover:text-pure-white transition-colors duration-state-change cursor-pointer shrink-0"
         >
           <span className="material-symbols-outlined text-title-md" aria-hidden="true">photo_camera</span>
           <span>New Event Enquiry</span>
@@ -52,7 +49,7 @@ export default function EnquiriesPage({ onNavigate }) {
           return (
             <article
               key={enq.id}
-              className="bg-surface border border-border-beige rounded-md p-5 sm:p-gutter-lg flex flex-col gap-4"
+              className="bg-[#FCFBF9] border border-[rgba(28,25,23,0.09)] rounded-3xl p-5 sm:p-gutter-lg flex flex-col gap-4 shadow-[0_4px_20px_rgba(0,0,0,0.03)] hover:border-accent/40 hover:shadow-[0_6px_24px_rgba(0,0,0,0.05)] transition-all duration-200"
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex flex-col gap-1">
@@ -70,7 +67,7 @@ export default function EnquiriesPage({ onNavigate }) {
                 <button
                   type="button"
                   onClick={() => setSelectedId(expanded ? null : enq.id)}
-                  className="px-5 py-2 rounded-full border border-border-beige text-label-md text-primary hover:bg-sidebar-bg self-start sm:self-center cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-5 py-2 rounded-xl bg-[#F7F6F3]/80 text-primary border border-black/[0.12] text-[13px] font-medium whitespace-nowrap hover:bg-white/80 hover:border-accent/40 shrink-0 transition-colors duration-state-change cursor-pointer self-start sm:self-center"
                 >
                   {expanded ? 'Hide Details' : 'View Details'}
                 </button>

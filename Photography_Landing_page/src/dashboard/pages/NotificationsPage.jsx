@@ -13,7 +13,7 @@ export default function NotificationsPage({ notifications, onMarkAllRead, onMark
           <button
             type="button"
             onClick={onMarkAllRead}
-            className="px-4 py-2 rounded border border-border-beige bg-surface text-label-md text-primary hover:bg-sidebar-bg cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-5 py-2 rounded-xl bg-[#F7F6F3]/80 text-primary border border-black/[0.12] text-[13px] font-medium whitespace-nowrap hover:bg-white/80 hover:border-accent/40 transition-colors duration-state-change cursor-pointer shrink-0"
           >
             Mark All as Read
           </button>

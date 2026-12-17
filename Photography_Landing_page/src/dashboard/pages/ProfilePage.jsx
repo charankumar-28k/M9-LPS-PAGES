@@ -87,7 +87,7 @@ export default function ProfilePage({ onNavigate }) {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
       {/* Left Column: Profile Summary Card + Compact Loyalty Card */}
-      <aside className="lg:col-span-4 flex flex-col gap-5">
+      <aside className="lg:col-span-5 flex flex-col gap-5">
         <div className="relative pt-14">
           {/* Subtle warm champagne radial ambient glow */}
           <div
@@ -125,20 +125,20 @@ export default function ProfilePage({ onNavigate }) {
           </div>
 
           <div className="w-full pt-4 border-t border-border-beige flex flex-col gap-2.5 text-left">
-            <div className="flex items-center justify-between text-[13px] leading-5">
-              <span className="font-normal text-secondary-text">Member Since</span>
-              <span className="text-heading font-medium">{profile.memberSince}</span>
+            <div className="flex items-center justify-between gap-3 text-[13px] leading-5">
+              <span className="font-normal text-secondary-text whitespace-nowrap">Member Since</span>
+              <span className="text-heading font-medium whitespace-nowrap">{profile.memberSince}</span>
             </div>
-            <div className="flex items-center justify-between text-[13px] leading-5">
-              <span className="font-normal text-secondary-text">Relationship Manager</span>
-              <span className="text-heading font-medium">{profile.relationshipManager}</span>
+            <div className="flex items-center justify-between gap-3 text-[13px] leading-5">
+              <span className="font-normal text-secondary-text whitespace-nowrap">Relationship Manager</span>
+              <span className="text-heading font-medium whitespace-nowrap">{profile.relationshipManager}</span>
             </div>
-            <div className="flex items-center justify-between text-[13px] leading-5">
-              <span className="font-normal text-secondary-text">Saved Addresses</span>
+            <div className="flex items-center justify-between gap-3 text-[13px] leading-5">
+              <span className="font-normal text-secondary-text whitespace-nowrap">Saved Addresses</span>
               <button
                 type="button"
                 onClick={() => onNavigate('addresses')}
-                className="font-medium text-primary hover:text-gold-deep underline cursor-pointer transition-colors duration-150"
+                className="font-medium text-primary hover:text-gold-deep underline cursor-pointer transition-colors duration-150 whitespace-nowrap shrink-0"
               >
                 Manage Addresses
               </button>
@@ -177,7 +177,7 @@ export default function ProfilePage({ onNavigate }) {
             <button
               type="button"
               onClick={() => onNavigate('loyalty')}
-              className="inline-flex items-center justify-center min-h-[36px] px-5 py-1.5 rounded-full bg-accent text-on-accent text-[12px] font-semibold hover:bg-gold-hover hover:text-pure-white transition-colors cursor-pointer shrink-0"
+              className="inline-flex items-center justify-center min-h-[40px] px-5 py-2 rounded-xl bg-accent text-on-accent border border-accent text-[13px] font-semibold whitespace-nowrap hover:bg-gold-hover hover:text-pure-white transition-colors duration-state-change cursor-pointer shrink-0"
             >
               Redeem
             </button>
@@ -186,8 +186,8 @@ export default function ProfilePage({ onNavigate }) {
       </aside>
 
       {/* Right Column: Personal Information + Recent Activity */}
-      <div className="lg:col-span-8 flex flex-col gap-6">
-        <section className="bg-surface border border-black/[0.04] rounded-3xl p-6 shadow-[0_4px_20px_rgba(0,0,0,0.03)] flex flex-col gap-5">
+      <div className="lg:col-span-7 flex flex-col gap-6">
+        <section className="bg-[#FCFBF9] border border-[rgba(28,25,23,0.08)] rounded-3xl p-6 shadow-[0_4px_20px_rgba(0,0,0,0.03)] flex flex-col gap-5">
           <div>
             <h2 className="font-headline text-[20px] leading-7 font-semibold text-heading">Personal Information</h2>
             <p className="text-[13px] leading-5 font-normal text-secondary-text mt-0.5">
@@ -292,7 +292,7 @@ export default function ProfilePage({ onNavigate }) {
               <button
                 type="submit"
                 disabled={saving}
-                className="min-h-[44px] px-6 py-2.5 rounded-xl bg-primary text-on-primary text-[14px] font-medium hover:bg-heading transition-colors duration-200 cursor-pointer disabled:opacity-60 inline-flex items-center gap-2"
+                className="min-h-[44px] px-6 py-2.5 rounded-xl bg-primary text-on-primary text-[14px] font-medium whitespace-nowrap hover:bg-heading transition-colors duration-200 cursor-pointer disabled:opacity-60 inline-flex items-center justify-center gap-2"
               >
                 {saving && (
                   <span className="w-4 h-4 rounded-full border-2 border-on-primary/30 border-t-on-primary animate-spin" aria-hidden="true" />
@@ -304,7 +304,7 @@ export default function ProfilePage({ onNavigate }) {
         </section>
 
         {/* Recent Activity Section */}
-        <section className="bg-surface border border-black/[0.04] rounded-3xl shadow-[0_4px_20px_rgba(0,0,0,0.03)] p-6 shadow-xs flex flex-col gap-4">
+        <section className="bg-[#FCFBF9] border border-[rgba(28,25,23,0.08)] rounded-3xl shadow-[0_4px_20px_rgba(0,0,0,0.03)] p-6 flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="font-headline text-[20px] leading-7 font-semibold text-heading">Recent Activity</h2>
@@ -325,20 +325,20 @@ export default function ProfilePage({ onNavigate }) {
                   key={item.id}
                   type="button"
                   onClick={() => onNavigate(item.actionTab)}
-                  className="w-full py-3 flex items-center justify-between gap-4 text-left hover:bg-accent-tint/15 px-2 rounded-lg transition-colors duration-150 cursor-pointer"
+                  className="w-full py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-4 text-left hover:bg-[#F5EFE6]/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent px-2.5 -mx-0.5 rounded-xl transition-colors duration-150 cursor-pointer"
                 >
-                  <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex items-start sm:items-center gap-3 min-w-0">
                     <span className="w-9 h-9 rounded-lg bg-accent-tint/40 text-gold-deep flex items-center justify-center shrink-0">
                       <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                         {item.icon}
                       </span>
                     </span>
                     <div className="min-w-0">
-                      <p className="text-[14px] leading-5 text-heading font-medium truncate">{item.title}</p>
-                      <p className="text-[12px] leading-4 font-normal text-secondary-text truncate">{item.meta}</p>
+                      <p className="text-[14px] leading-5 text-heading font-medium">{item.title}</p>
+                      <p className="text-[12px] leading-4 font-normal text-secondary-text mt-0.5">{item.meta}</p>
                     </div>
                   </div>
-                  <span className="text-[12px] font-medium text-secondary-text shrink-0">{item.time}</span>
+                  <span className="text-[12px] font-medium text-secondary-text shrink-0 pl-12 sm:pl-0">{item.time}</span>
                 </button>
               ))}
             </div>

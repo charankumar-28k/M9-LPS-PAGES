@@ -20,7 +20,7 @@ const MOCK_BOOKINGS = [
     date: '14 Nov 2026',
     venue: 'Taj Lake Palace, Udaipur',
     status: 'Editing in Progress',
-    badgeClass: 'bg-accent-tint text-on-accent-tint',
+    badgeClass: 'bg-accent-tint text-on-accent-tint border border-accent/35',
     package: 'Signature Royal 3-Day Coverage',
     leadPhotographer: 'Vikramaditya Sen',
     advancePaid: true,
@@ -43,7 +43,7 @@ const MOCK_BOOKINGS = [
     date: '18 Oct 2025',
     venue: 'Olive Bar & Kitchen, Mehrauli',
     status: 'Delivered',
-    badgeClass: 'bg-success-tint text-on-success-tint',
+    badgeClass: 'bg-success-tint text-on-success-tint border border-success/35',
     package: 'Candid Celebration Half-Day',
     leadPhotographer: 'Meera Nair',
     advancePaid: true,
@@ -66,7 +66,7 @@ const MOCK_BOOKINGS = [
     date: '20 Dec 2026',
     venue: 'Memories 9 Atelier, Khan Market',
     status: 'Awaiting 50% Advance',
-    badgeClass: 'bg-warning-tint text-on-warning-tint',
+    badgeClass: 'bg-warning-tint text-on-warning-tint border border-warning/35',
     package: 'Atelier Studio Portrait Session',
     leadPhotographer: 'Pending Assignment',
     advancePaid: false,
@@ -98,7 +98,8 @@ export default function BookingsPage({ onNavigate }) {
           <div className="flex flex-col gap-1">
             <div className="flex items-center gap-2">
               <span className="text-label-sm text-secondary-text tabular-nums">{selectedBooking.id}</span>
-              <span className={`px-2.5 py-0.5 rounded-full text-label-sm ${selectedBooking.badgeClass}`}>
+              <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-semibold whitespace-nowrap ${selectedBooking.badgeClass}`}>
+                <span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" aria-hidden="true" />
                 {selectedBooking.status}
               </span>
             </div>
@@ -212,13 +213,14 @@ export default function BookingsPage({ onNavigate }) {
           <article
             key={bk.id}
             onClick={() => setSelectedBooking(bk)}
-            className="bg-surface border border-border-beige rounded-md p-5 sm:p-gutter-lg flex flex-col gap-4 hover:border-accent transition-colors cursor-pointer"
+            className="bg-[#FCFBF9] border border-[rgba(28,25,23,0.09)] rounded-3xl p-5 sm:p-gutter-lg flex flex-col gap-4 shadow-[0_4px_20px_rgba(0,0,0,0.03)] hover:border-accent/40 transition-colors cursor-pointer"
           >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex flex-col gap-1">
                 <div className="flex items-center gap-2">
                   <span className="text-label-sm text-secondary-text tabular-nums">{bk.id}</span>
-                  <span className={`px-2.5 py-0.5 rounded-full text-label-sm ${bk.badgeClass}`}>
+                  <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-semibold whitespace-nowrap ${bk.badgeClass}`}>
+                    <span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" aria-hidden="true" />
                     {bk.status}
                   </span>
                 </div>
@@ -227,11 +229,11 @@ export default function BookingsPage({ onNavigate }) {
                   {bk.date} · {bk.venue}
                 </p>
               </div>
-              <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+              <div className="flex flex-wrap items-center gap-3" onClick={(e) => e.stopPropagation()}>
                 <button
                   type="button"
                   onClick={() => setSelectedBooking(bk)}
-                  className="px-4 py-2 rounded bg-accent text-on-accent text-label-md font-semibold hover:bg-warning-tint cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-5 py-2 rounded-xl bg-accent text-on-accent border border-accent text-[13px] font-semibold whitespace-nowrap hover:bg-gold-hover hover:text-pure-white transition-colors duration-state-change cursor-pointer shrink-0"
                 >
                   {bk.advancePaid ? 'Track Event' : 'View Status'}
                 </button>
@@ -239,7 +241,7 @@ export default function BookingsPage({ onNavigate }) {
                   <button
                     type="button"
                     onClick={() => onNavigate('memories')}
-                    className="px-4 py-2 rounded border border-border-beige text-label-md text-primary hover:bg-sidebar-bg cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-5 py-2 rounded-xl bg-[#F7F6F3]/80 text-primary border border-black/[0.12] text-[13px] font-medium whitespace-nowrap hover:bg-white/80 hover:border-accent/40 transition-colors duration-state-change cursor-pointer shrink-0"
                   >
                     Open Gallery
                   </button>

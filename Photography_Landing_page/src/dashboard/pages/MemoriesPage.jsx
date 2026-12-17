@@ -35,17 +35,35 @@ export default function MemoriesPage() {
 
   return (
     <div className="flex flex-col gap-gutter-lg">
-      <p className="text-body-md text-secondary-text">
-        Your private high-resolution digital galleries, ready to view, download, or share with family.
-      </p>
-
       <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg">
         {GALLERIES.map((gal) => (
           <article
             key={gal.id}
-            className="bg-surface border border-border-beige rounded-md overflow-hidden flex flex-col justify-between"
+            className="bg-[#FCFBF9] border border-[rgba(28,25,23,0.09)] rounded-3xl overflow-hidden flex flex-col justify-between shadow-[0_4px_20px_rgba(0,0,0,0.03)] hover:border-accent/40 hover:shadow-[0_6px_24px_rgba(0,0,0,0.05)] transition-all duration-200"
           >
-            <img src={gal.img} alt={gal.title} className="w-full h-48 object-cover" />
+            <div className="relative w-full h-48 bg-[#F5EFE6] overflow-hidden">
+              {gal.img ? (
+                <img
+                  src={gal.img}
+                  alt={gal.title}
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none';
+                    if (e.currentTarget.nextElementSibling) {
+                      e.currentTarget.nextElementSibling.style.display = 'flex';
+                    }
+                  }}
+                  className="w-full h-full object-cover"
+                />
+              ) : null}
+              <div
+                style={{ display: gal.img ? 'none' : 'flex' }}
+                className="w-full h-full flex-col items-center justify-center gap-2 text-gold-deep bg-gradient-to-br from-[#F5EFE6] to-[#EFECE6]"
+                aria-hidden="true"
+              >
+                <span className="material-symbols-outlined text-[32px]">photo_library</span>
+                <span className="text-[12px] font-medium text-secondary-text">{gal.count} High-Res Photos</span>
+              </div>
+            </div>
             <div className="p-5 flex flex-col gap-3">
               <div>
                 <h2 className="font-headline text-headline-sm text-heading">{gal.title}</h2>
@@ -57,14 +75,14 @@ export default function MemoriesPage() {
                 <button
                   type="button"
                   onClick={() => setActiveGallery(gal)}
-                  className="flex-1 px-3 py-2 rounded bg-accent text-on-accent text-label-md font-semibold hover:bg-warning-tint transition-colors cursor-pointer"
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[40px] px-5 py-2 rounded-xl bg-accent text-on-accent border border-accent text-[13px] font-semibold whitespace-nowrap hover:bg-gold-hover hover:text-pure-white transition-colors duration-state-change cursor-pointer"
                 >
                   View Gallery
                 </button>
                 <button
                   type="button"
                   onClick={() => handleShare(gal.id)}
-                  className="px-3 py-2 rounded border border-border-beige text-label-md text-primary hover:bg-sidebar-bg transition-colors cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-5 py-2 rounded-xl bg-[#F7F6F3]/80 text-primary border border-black/[0.12] text-[13px] font-medium whitespace-nowrap hover:bg-white/80 hover:border-accent/40 transition-colors duration-state-change cursor-pointer shrink-0"
                 >
                   {copiedId === gal.id ? 'Link Copied' : 'Share'}
                 </button>

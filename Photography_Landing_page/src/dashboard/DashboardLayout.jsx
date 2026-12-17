@@ -13,7 +13,6 @@ export const NAV_ITEMS = [
   { id: 'memories', label: 'My Memories', shortLabel: 'Memories', icon: 'photo_library' },
   { id: 'loyalty', label: 'My Loyalty', shortLabel: 'Loyalty', icon: 'stars' },
   { id: 'addresses', label: 'My Addresses', shortLabel: 'Addresses', icon: 'location_on' },
-  { id: 'notifications', label: 'Notifications', shortLabel: 'Alerts', icon: 'notifications' },
   { id: 'support', label: 'Support', shortLabel: 'Support', icon: 'support_agent' },
 ];
 
@@ -52,8 +51,8 @@ export default function DashboardLayout({
     <div className="min-h-screen flex flex-col lg:flex-row bg-canvas-bg text-on-surface font-body overflow-x-clip">
       {/* Desktop Persistent Left Sidebar */}
       <aside
-        className={`hidden lg:flex shrink-0 bg-sidebar-bg border-r border-border-beige min-h-screen flex-col justify-between sticky top-0 h-screen overflow-y-auto transition-all duration-200 ${
-          sidebarCollapsed ? 'lg:w-20 p-3' : 'lg:w-[272px] p-gutter-lg'
+        className={`hidden lg:flex shrink-0 bg-sidebar-bg border-r border-[rgba(28,25,23,0.08)] min-h-screen flex-col justify-between sticky top-0 h-screen overflow-y-auto transition-all duration-200 ${
+          sidebarCollapsed ? 'lg:w-20 p-3 pb-8' : 'lg:w-[248px] p-5 pb-10'
         }`}
       >
         <div className="flex flex-col gap-gutter-lg">
@@ -93,16 +92,16 @@ export default function DashboardLayout({
                   Home
                 </span>
               </button>
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#EFECE6]/80 border border-black/[0.06]">
                 <a
                   href="/m9/"
-                  className="px-2.5 py-1.5 rounded-lg border border-border-beige bg-surface text-[12px] font-medium text-primary text-center hover:bg-accent-tint/40 transition-colors whitespace-nowrap"
+                  className="px-2.5 py-1.5 rounded-lg text-[12px] font-medium text-primary text-center hover:bg-[#FCFBF9] hover:shadow-xs transition-all whitespace-nowrap"
                 >
                   Events App
                 </a>
                 <a
                   href="/products/"
-                  className="px-2.5 py-1.5 rounded-lg border border-border-beige bg-surface text-[12px] font-medium text-primary text-center hover:bg-accent-tint/40 transition-colors whitespace-nowrap"
+                  className="px-2.5 py-1.5 rounded-lg text-[12px] font-medium text-primary text-center hover:bg-[#FCFBF9] hover:shadow-xs transition-all whitespace-nowrap"
                 >
                   Products App
                 </a>
@@ -110,7 +109,7 @@ export default function DashboardLayout({
             </div>
           )}
 
-          <nav aria-label="Account navigation" className="flex flex-col gap-gutter-xs">
+          <nav aria-label="Account navigation" className="flex flex-col gap-0.5">
             {NAV_ITEMS.map((item) => {
               const isActive = activeTab === item.id;
               return (
@@ -120,10 +119,10 @@ export default function DashboardLayout({
                   onClick={() => handleNav(item.id)}
                   aria-current={isActive ? 'page' : undefined}
                   title={sidebarCollapsed ? item.label : undefined}
-                  className={`group w-full flex items-center ${sidebarCollapsed ? 'justify-center px-2' : 'justify-between px-3'} gap-3 py-2.5 rounded-lg font-body text-[14px] leading-5 transition-all duration-200 cursor-pointer text-left ${
+                  className={`group w-full flex items-center ${sidebarCollapsed ? 'justify-center px-2' : 'justify-between px-3'} gap-3 py-2 rounded-lg font-body text-[14px] leading-5 transition-all duration-200 cursor-pointer text-left ${
                     isActive
-                      ? 'bg-accent-tint text-on-accent-tint font-semibold border-l-2 border-accent shadow-xs'
-                      : 'text-primary font-medium hover:bg-accent-tint/30 hover:translate-x-0.5'
+                      ? 'bg-[#F5EFE6] text-heading font-semibold border-l-2 border-accent'
+                      : 'text-primary font-medium hover:bg-[#F5EFE6]/60 hover:translate-x-0.5'
                   }`}
                 >
                   <span className="flex items-center gap-3 min-w-0">
@@ -149,7 +148,7 @@ export default function DashboardLayout({
         </div>
 
         {/* Bottom Account & Logout */}
-        <div className="pt-gutter-md border-t border-border-beige flex flex-col gap-gutter-sm">
+        <div className="mt-8 pt-5 pb-6 border-t border-border-beige flex flex-col gap-2.5">
           <button
             type="button"
             onClick={() => handleNav('profile')}
@@ -185,7 +184,7 @@ export default function DashboardLayout({
             type="button"
             aria-label="Open navigation menu"
             onClick={() => setDrawerOpen(true)}
-            className="inline-flex items-center justify-center w-10 h-10 rounded bg-surface border border-border-beige text-primary cursor-pointer"
+            className="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-surface border border-black/[0.08] text-primary cursor-pointer"
           >
             <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
               menu
@@ -332,7 +331,7 @@ export default function DashboardLayout({
       )}
 
       {/* Main Workspace */}
-      <div className="flex-1 min-w-0 flex flex-col pb-20 lg:pb-0">
+      <div className="flex-1 min-w-0 flex flex-col pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-8">
         {/* Desktop Top Header */}
         <header className="hidden lg:flex sticky top-0 z-30 bg-[#F7F6F3]/75 backdrop-blur-md border-b border-white/60 px-gutter-xl py-4 items-center justify-between gap-gutter-lg">
           <div>

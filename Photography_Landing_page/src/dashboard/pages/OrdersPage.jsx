@@ -201,13 +201,10 @@ export default function OrdersPage() {
 
   return (
     <div className="flex flex-col gap-gutter-lg">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-body-md text-secondary-text">
-          Track handcrafted albums, fine-art prints, and keepsakes ordered from Memories 9 Products.
-        </p>
+      <div className="flex items-center justify-end">
         <a
           href="/products/"
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent text-on-accent text-label-md hover:bg-warning-tint transition-colors shrink-0"
+          className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-5 py-2 rounded-xl bg-accent text-on-accent border border-accent text-[13px] font-semibold whitespace-nowrap hover:bg-gold-hover hover:text-pure-white transition-colors duration-state-change cursor-pointer shrink-0"
         >
           <span className="material-symbols-outlined text-title-md" aria-hidden="true">shopping_bag</span>
           <span>Shop Photo Products</span>
@@ -218,18 +215,34 @@ export default function OrdersPage() {
           <article
             key={ord.id}
             onClick={() => setSelectedOrder(ord)}
-            className="bg-surface border border-border-beige rounded-md p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:border-accent transition-colors cursor-pointer"
+            className="bg-[#FCFBF9] border border-[rgba(28,25,23,0.09)] rounded-3xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-[0_4px_20px_rgba(0,0,0,0.03)] hover:border-accent/40 transition-colors cursor-pointer"
           >
             <div className="flex items-center gap-4">
-              <img
-                src={ord.img}
-                alt={ord.title}
-                className="w-16 h-16 rounded object-cover border border-border-beige shrink-0"
-              />
+              {ord.img ? (
+                <img
+                  src={ord.img}
+                  alt=""
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none';
+                    if (e.currentTarget.nextElementSibling) {
+                      e.currentTarget.nextElementSibling.style.display = 'flex';
+                    }
+                  }}
+                  className="w-16 h-16 rounded-2xl object-cover border border-[rgba(28,25,23,0.08)] shrink-0"
+                />
+              ) : null}
+              <span
+                style={{ display: ord.img ? 'none' : 'flex' }}
+                className="w-16 h-16 rounded-2xl bg-[#F5EFE6] border border-[rgba(28,25,23,0.08)] items-center justify-center text-gold-deep shrink-0"
+                aria-hidden="true"
+              >
+                <span className="material-symbols-outlined text-title-lg">inventory_2</span>
+              </span>
               <div className="flex flex-col gap-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-label-sm text-secondary-text tabular-nums">{ord.id}</span>
-                  <span className={`px-2.5 py-0.5 rounded-full text-label-sm ${ord.badgeClass}`}>
+                  <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-semibold whitespace-nowrap border border-current/25 ${ord.badgeClass}`}>
+                    <span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" aria-hidden="true" />
                     {ord.status}
                   </span>
                 </div>
@@ -248,7 +261,7 @@ export default function OrdersPage() {
               <button
                 type="button"
                 onClick={() => setSelectedOrder(ord)}
-                className="px-4 py-2 rounded bg-accent text-on-accent text-label-md font-semibold hover:bg-warning-tint cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-5 py-2 rounded-xl bg-accent text-on-accent border border-accent text-[13px] font-semibold whitespace-nowrap hover:bg-gold-hover hover:text-pure-white transition-colors duration-state-change cursor-pointer shrink-0"
               >
                 Track Order
               </button>

@@ -50,14 +50,11 @@ export default function AddressesPage() {
 
   return (
     <div className="flex flex-col gap-gutter-lg">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-body-md text-secondary-text">
-          Manage delivery addresses for your photo albums, frames, and keepsakes.
-        </p>
+      <div className="flex items-center justify-end">
         <button
           type="button"
           onClick={() => setAdding((v) => !v)}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded bg-accent text-on-accent text-label-md font-semibold cursor-pointer"
+          className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-5 py-2 rounded-xl bg-accent text-on-accent border border-accent text-[13px] font-semibold whitespace-nowrap hover:bg-gold-hover hover:text-pure-white transition-colors duration-state-change cursor-pointer shrink-0"
         >
           <span className="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
           <span>Add New Address</span>
@@ -67,7 +64,7 @@ export default function AddressesPage() {
       {adding && (
         <form
           onSubmit={handleAdd}
-          className="bg-surface border border-border-beige rounded-md p-5 flex flex-col gap-4"
+          className="bg-[#FCFBF9] border border-[rgba(28,25,23,0.09)] rounded-3xl p-6 shadow-[0_4px_20px_rgba(0,0,0,0.03)] flex flex-col gap-4"
         >
           <h2 className="font-headline text-headline-sm text-heading">New Delivery Address</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -92,13 +89,13 @@ export default function AddressesPage() {
             <button
               type="button"
               onClick={() => setAdding(false)}
-              className="px-4 py-2 rounded border border-border-beige text-label-md text-primary cursor-pointer"
+              className="inline-flex items-center justify-center min-h-[40px] px-5 py-2 rounded-xl bg-[#F7F6F3]/80 text-primary border border-black/[0.12] text-[13px] font-medium whitespace-nowrap hover:bg-white/80 hover:border-accent/40 transition-colors duration-state-change cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded bg-accent text-on-accent text-label-md font-semibold cursor-pointer"
+              className="inline-flex items-center justify-center min-h-[40px] px-5 py-2 rounded-xl bg-accent text-on-accent border border-accent text-[13px] font-semibold whitespace-nowrap hover:bg-gold-hover hover:text-pure-white transition-colors duration-state-change cursor-pointer"
             >
               Save Address
             </button>
@@ -110,7 +107,7 @@ export default function AddressesPage() {
         {addresses.map((addr) => (
           <article
             key={addr.id}
-            className="bg-surface border border-border-beige rounded-md p-6 flex flex-col justify-between gap-4"
+            className="bg-[#FCFBF9] border border-[rgba(28,25,23,0.09)] rounded-3xl p-6 shadow-[0_4px_20px_rgba(0,0,0,0.03)] hover:border-accent/40 transition-all duration-200 flex flex-col justify-between gap-4"
           >
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between gap-2">
@@ -129,7 +126,7 @@ export default function AddressesPage() {
               <button
                 type="button"
                 onClick={() => setDefault(addr.id)}
-                className="self-start px-3.5 py-1.5 rounded border border-border-beige text-label-md text-primary hover:bg-sidebar-bg cursor-pointer"
+                className="self-start inline-flex items-center justify-center gap-1.5 min-h-[40px] px-5 py-2 rounded-xl bg-[#F7F6F3]/80 text-primary border border-black/[0.12] text-[13px] font-medium whitespace-nowrap hover:bg-white/80 hover:border-accent/40 transition-colors duration-state-change cursor-pointer shrink-0"
               >
                 Set as Default
               </button>

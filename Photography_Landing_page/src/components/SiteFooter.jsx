@@ -6,7 +6,6 @@ const QUICK_LINKS = [
   ['Shop Products', '/products/#/shop'],
   ['Shop by Occasions', '/products/#/collections'],
   ['My Orders', '/?dashboard=orders'],
-  ['Track Your Order', '/?dashboard=orders'],
   ['Loyalty Rewards', '/?dashboard=loyalty'],
   ['Contact Us', '/products/#/contact'],
   ['FAQs', '/products/#/contact?section=faq'],
@@ -136,12 +135,15 @@ export default function SiteFooter() {
           <h3 className="font-body text-[12px] font-semibold uppercase tracking-[0.14em] text-[#FBF8F3] mb-5 pb-2 border-b border-[#B88846]/40">
             QUICK LINKS
           </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2.5">
             {[QUICK_LINKS.slice(0, 6), QUICK_LINKS.slice(6)].map((group, idx) => (
               <ul key={idx} className="space-y-2.5 text-body-sm text-[#F3E6D3]">
                 {group.map(([label, href]) => (
                   <li key={label}>
-                    <a className="inline-flex items-center gap-2 hover:text-[#B88846] transition-colors" href={href}>
+                    <a
+                      className="inline-flex items-center gap-2 whitespace-nowrap hover:text-[#B88846] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B88846] rounded transition-colors"
+                      href={href}
+                    >
                       <span className="material-symbols-outlined text-[#B88846] text-[16px] shrink-0" aria-hidden="true">
                         chevron_right
                       </span>

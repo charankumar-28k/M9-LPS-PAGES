@@ -213,22 +213,31 @@ export function useSyncedDashboardData() {
 
 const BASELINE_RECENT_ACTIVITY = [
   {
-    id: 'bk-BK-2026-0412',
+    id: 'ord-ORD-2026-0841',
+    icon: 'inventory_2',
+    title: 'Heirloom Linen Photo Album',
+    meta: 'ORD-2026-0841 · Design & Editing',
+    time: '28 Nov 2026',
+    sortTime: new Date('2026-11-28').getTime(),
+    actionTab: 'orders',
+  },
+  {
+    id: 'ord-ORD-2026-0795',
+    icon: 'local_shipping',
+    title: 'Framed Fine-Art Print (18×24 in)',
+    meta: 'ORD-2026-0795 · Dispatched',
+    time: '19 Nov 2026',
+    sortTime: new Date('2026-11-19').getTime(),
+    actionTab: 'orders',
+  },
+  {
+    id: 'bk-BK-2026-0189',
     icon: 'event_available',
     title: 'Wedding & Sangeet Coverage',
-    meta: 'BK-2026-0412 · Editing in Progress',
+    meta: 'BK-2026-0189 · Editing in Progress',
     time: '14 Nov 2026',
     sortTime: new Date('2026-11-14').getTime(),
     actionTab: 'bookings',
-  },
-  {
-    id: 'ord-ORD-8821',
-    icon: 'inventory_2',
-    title: 'Heirloom Linen Album (12×12)',
-    meta: 'ORD-8821 · In Production',
-    time: '02 Nov 2026',
-    sortTime: new Date('2026-11-02').getTime(),
-    actionTab: 'orders',
   },
   {
     id: 'bk-BK-2025-0914',

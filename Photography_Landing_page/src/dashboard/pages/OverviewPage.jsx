@@ -36,16 +36,16 @@ export default function OverviewPage({ onNavigate }) {
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-3 shrink-0">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 shrink-0 w-full md:w-auto">
           <a
             href="/m9/"
-            className="inline-flex items-center justify-center min-h-[40px] px-5 py-2 rounded-full bg-[#F7F6F3]/80 text-primary border border-black/[0.06] text-[13px] font-medium hover:bg-white/80 hover:border-accent/40 active:scale-[0.98] transition-all duration-state-change cursor-pointer"
+            className="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 rounded-xl bg-[#F7F6F3]/80 text-primary border border-black/[0.12] text-[13px] font-medium whitespace-nowrap hover:bg-white/80 hover:border-accent/40 transition-colors duration-state-change cursor-pointer w-full sm:w-auto"
           >
             Book Any Event
           </a>
           <a
             href="/products/"
-            className="inline-flex items-center justify-center min-h-[40px] px-5 py-2 rounded-full bg-accent text-on-accent border border-accent text-[13px] font-medium hover:bg-gold-hover hover:text-pure-white active:scale-[0.98] transition-all duration-state-change cursor-pointer"
+            className="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 rounded-xl bg-accent text-on-accent border border-accent text-[13px] font-semibold whitespace-nowrap hover:bg-gold-hover hover:text-pure-white transition-colors duration-state-change cursor-pointer w-full sm:w-auto"
           >
             Order Products
           </a>
@@ -141,7 +141,7 @@ export default function OverviewPage({ onNavigate }) {
               <button
                 type="button"
                 onClick={() => onNavigate('bookings')}
-                className="text-[13px] font-medium text-gold-deep hover:text-primary transition-colors shrink-0 cursor-pointer"
+                className="text-[13px] font-medium text-gold-deep hover:text-primary hover:underline transition-colors shrink-0 whitespace-nowrap cursor-pointer"
               >
                 View All
               </button>
@@ -163,7 +163,7 @@ export default function OverviewPage({ onNavigate }) {
                 <button
                   type="button"
                   onClick={() => onNavigate('bookings')}
-                  className="inline-flex items-center justify-center min-h-[38px] px-5 py-2 rounded-full bg-[#F7F6F3]/80 text-primary border border-black/[0.06] text-[13px] font-medium hover:bg-white/80 hover:border-accent/40 shrink-0 transition-colors duration-state-change cursor-pointer self-start sm:self-center"
+                  className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[40px] w-full sm:w-auto px-5 py-2 rounded-xl bg-[#F7F6F3]/80 text-primary border border-black/[0.12] text-[13px] font-medium whitespace-nowrap hover:bg-white/80 hover:border-accent/40 shrink-0 transition-colors duration-state-change cursor-pointer self-start sm:self-center"
                 >
                   View Booking
                 </button>
@@ -184,7 +184,7 @@ export default function OverviewPage({ onNavigate }) {
                 <button
                   type="button"
                   onClick={() => onNavigate('bookings')}
-                  className="inline-flex items-center justify-center min-h-[38px] px-5 py-2 rounded-full bg-[#F7F6F3]/80 text-primary border border-black/[0.06] text-[13px] font-medium hover:bg-white/80 hover:border-accent/40 shrink-0 transition-colors duration-state-change cursor-pointer self-start sm:self-center"
+                  className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[40px] w-full sm:w-auto px-5 py-2 rounded-xl bg-[#F7F6F3]/80 text-primary border border-black/[0.12] text-[13px] font-medium whitespace-nowrap hover:bg-white/80 hover:border-accent/40 shrink-0 transition-colors duration-state-change cursor-pointer self-start sm:self-center"
                 >
                   View Booking
                 </button>
@@ -204,7 +204,7 @@ export default function OverviewPage({ onNavigate }) {
               <button
                 type="button"
                 onClick={() => onNavigate('orders')}
-                className="text-[13px] font-medium text-gold-deep hover:text-primary transition-colors shrink-0 cursor-pointer"
+                className="text-[13px] font-medium text-gold-deep hover:text-primary hover:underline transition-colors shrink-0 whitespace-nowrap cursor-pointer"
               >
                 View All Orders
               </button>
@@ -226,14 +226,14 @@ export default function OverviewPage({ onNavigate }) {
                         Design &amp; Editing
                       </span>
                     </div>
-                    <h3 className="text-[16px] leading-6 font-semibold text-heading truncate">Heirloom Linen Photo Album</h3>
+                    <h3 className="text-[16px] leading-6 font-semibold text-heading">Heirloom Linen Photo Album</h3>
                     <p className="text-[13px] leading-5 font-normal text-secondary-text">Ordered 28 Nov 2026 · 40 Pages · Oatmeal Linen</p>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => onNavigate('orders')}
-                  className="inline-flex items-center justify-center min-h-[38px] px-4 py-2 rounded-lg bg-accent text-on-accent border border-accent text-[13px] font-medium hover:bg-gold-hover hover:text-pure-white shrink-0 transition-colors duration-state-change cursor-pointer self-start sm:self-center"
+                  className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[40px] w-full sm:w-auto px-5 py-2 rounded-xl bg-[#F7F6F3]/80 text-primary border border-black/[0.12] text-[13px] font-medium whitespace-nowrap hover:bg-white/80 hover:border-accent/40 shrink-0 transition-colors duration-state-change cursor-pointer self-start sm:self-center"
                 >
                   View Order
                 </button>
@@ -254,14 +254,14 @@ export default function OverviewPage({ onNavigate }) {
                         Dispatched
                       </span>
                     </div>
-                    <h3 className="text-[16px] leading-6 font-semibold text-heading truncate">Framed Fine-Art Print (18×24 in)</h3>
+                    <h3 className="text-[16px] leading-6 font-semibold text-heading">Framed Fine-Art Print (18×24 in)</h3>
                     <p className="text-[13px] leading-5 font-normal text-secondary-text">Ordered 19 Nov 2026 · Warm Oak Frame</p>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => onNavigate('orders')}
-                  className="inline-flex items-center justify-center min-h-[38px] px-5 py-2 rounded-full bg-[#F7F6F3]/80 text-primary border border-black/[0.06] text-[13px] font-medium hover:bg-white/80 hover:border-accent/40 shrink-0 transition-colors duration-state-change cursor-pointer self-start sm:self-center"
+                  className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[40px] w-full sm:w-auto px-5 py-2 rounded-xl bg-[#F7F6F3]/80 text-primary border border-black/[0.12] text-[13px] font-medium whitespace-nowrap hover:bg-white/80 hover:border-accent/40 shrink-0 transition-colors duration-state-change cursor-pointer self-start sm:self-center"
                 >
                   View Order
                 </button>
@@ -279,7 +279,7 @@ export default function OverviewPage({ onNavigate }) {
               <button
                 type="button"
                 onClick={() => onNavigate('memories')}
-                className="text-[13px] font-medium text-gold-deep hover:text-primary transition-colors shrink-0 cursor-pointer"
+                className="text-[13px] font-medium text-gold-deep hover:text-primary hover:underline transition-colors shrink-0 whitespace-nowrap cursor-pointer"
               >
                 Open All Galleries
               </button>
@@ -367,7 +367,7 @@ export default function OverviewPage({ onNavigate }) {
               <button
                 type="button"
                 onClick={() => onNavigate('notifications')}
-                className="text-[13px] font-medium text-gold-deep hover:text-primary transition-colors cursor-pointer shrink-0"
+                className="text-[13px] font-medium text-gold-deep hover:text-primary hover:underline transition-colors cursor-pointer shrink-0 whitespace-nowrap"
               >
                 See all
               </button>
@@ -381,18 +381,18 @@ export default function OverviewPage({ onNavigate }) {
                   <button
                     type="button"
                     onClick={() => onNavigate(item.actionTab)}
-                    className="w-full flex items-start justify-between gap-3 text-left hover:bg-accent-tint/15 p-1.5 -m-1.5 rounded-xl transition-colors cursor-pointer"
+                    className="w-full flex flex-col sm:flex-row sm:items-start justify-between gap-1.5 sm:gap-3 text-left hover:bg-accent-tint/15 p-2 -m-2 rounded-xl transition-colors cursor-pointer"
                   >
                     <div className="flex items-start gap-3 min-w-0">
                       <span className="material-symbols-outlined text-title-md text-accent mt-0.5 shrink-0" aria-hidden="true">
                         {item.icon}
                       </span>
                       <div className="min-w-0">
-                        <p className="text-[13px] leading-5 font-medium text-heading truncate">{item.title}</p>
-                        <p className="text-[12px] font-normal text-secondary-text truncate">{item.meta}</p>
+                        <p className="text-[13px] leading-5 font-medium text-heading">{item.title}</p>
+                        <p className="text-[12px] leading-4 font-normal text-secondary-text mt-0.5">{item.meta}</p>
                       </div>
                     </div>
-                    <span className="text-[12px] font-medium text-secondary-text shrink-0 mt-0.5">{item.time}</span>
+                    <span className="text-[12px] font-medium text-secondary-text shrink-0 pl-8 sm:pl-0 sm:mt-0.5">{item.time}</span>
                   </button>
                 </li>
               ))}
