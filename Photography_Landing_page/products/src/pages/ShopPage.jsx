@@ -5,12 +5,22 @@ import { useStore } from '../context/StoreContext';
 import ProductGrid from '../components/ProductGrid';
 import Icon from '../components/Icon';
 
-function resolveCategoryParam(rawCat, categories) {
-  if (!rawCat) return 'All';
-  const match = (categories || []).find(
-    (cat) => cat.toLowerCase() === String(rawCat).trim().toLowerCase()
-  );
-  return match || 'All';
+function resolveCategoryParams(rawCat, categories) {
+  if (!rawCat) return [];
+  const validCats = (categories || []).filter((c) => c !== 'All');
+  const tokens = String(rawCat)
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const resolved = [];
+  for (const token of tokens) {
+    if (token.toLowerCase() === 'all') return [];
+    const match = validCats.find((cat) => cat.toLowerCase() === token.toLowerCase());
+    if (match && !resolved.includes(match)) {
+      resolved.push(match);
+    }
+  }
+  return resolved;
 }
 
 function resolveOccasionParam(rawOccasion) {
@@ -22,8 +32,8 @@ function resolveOccasionParam(rawOccasion) {
 export default function ShopPage() {
   const { products, categories } = useStore();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [activeChip, setActiveChip] = useState(() =>
-    resolveCategoryParam(searchParams.get('cat'), categories)
+  const [selectedCats, setSelectedCats] = useState(() =>
+    resolveCategoryParams(searchParams.get('cat'), categories)
   );
   const [activeOccasion, setActiveOccasion] = useState(() =>
     resolveOccasionParam(searchParams.get('occasion'))
@@ -41,33 +51,42 @@ export default function ShopPage() {
   const searchString = searchParams.toString();
   useEffect(() => {
     const params = new URLSearchParams(searchString);
-    setActiveChip(resolveCategoryParam(params.get('cat'), categories));
+    setSelectedCats(resolveCategoryParams(params.get('cat'), categories));
     setActiveOccasion(resolveOccasionParam(params.get('occasion')));
     setQuery(params.get('q') || '');
-    setCustomMaxPrice(null);
   }, [searchString, categories]);
 
-  const syncUrlParams = (nextCat, nextQuery, nextOccasion) => {
+  const syncUrlParams = (nextCats, nextQuery, nextOccasion) => {
     const next = new URLSearchParams();
-    if (nextCat && nextCat !== 'All') next.set('cat', nextCat);
+    if (Array.isArray(nextCats) && nextCats.length > 0) {
+      next.set('cat', nextCats.join(','));
+    }
     if (nextQuery && nextQuery.trim()) next.set('q', nextQuery.trim());
     if (nextOccasion && OCCASION_FILTERS[nextOccasion]) next.set('occasion', nextOccasion);
     setSearchParams(next, { replace: true });
   };
 
-  const handleCategoryChange = (cat) => {
-    setActiveChip(cat);
-    syncUrlParams(cat, query, activeOccasion);
+  const handleToggleCategory = (cat) => {
+    let nextCats;
+    if (cat === 'All') {
+      nextCats = [];
+    } else {
+      nextCats = selectedCats.includes(cat)
+        ? selectedCats.filter((c) => c !== cat)
+        : [...selectedCats, cat];
+    }
+    setSelectedCats(nextCats);
+    syncUrlParams(nextCats, query, activeOccasion);
   };
 
   const handleQueryChange = (val) => {
     setQuery(val);
-    syncUrlParams(activeChip, val, activeOccasion);
+    syncUrlParams(selectedCats, val, activeOccasion);
   };
 
   const handleClearOccasion = () => {
     setActiveOccasion('');
-    syncUrlParams(activeChip, query, '');
+    syncUrlParams(selectedCats, query, '');
   };
 
   const occasionConfig = activeOccasion ? OCCASION_FILTERS[activeOccasion] : null;
@@ -77,7 +96,7 @@ export default function ShopPage() {
     const occasionIds = occasionConfig ? new Set(occasionConfig.ids) : null;
     let list = products.filter((p) => {
       if (occasionIds && !occasionIds.has(p.id)) return false;
-      if (activeChip !== 'All' && p.cat !== activeChip) return false;
+      if (selectedCats.length > 0 && !selectedCats.includes(p.cat)) return false;
       if (p.price != null && p.price > effectiveMaxPrice) return false;
       if (q && !p.name.toLowerCase().includes(q) && !p.desc.toLowerCase().includes(q) && !p.cat.toLowerCase().includes(q)) {
         return false;
@@ -93,10 +112,10 @@ export default function ShopPage() {
       list = [...list].reverse();
     }
     return list;
-  }, [products, activeChip, occasionConfig, query, effectiveMaxPrice, sortBy]);
+  }, [products, selectedCats, occasionConfig, query, effectiveMaxPrice, sortBy]);
 
   const clearAll = () => {
-    setActiveChip('All');
+    setSelectedCats([]);
     setActiveOccasion('');
     setQuery('');
     setCustomMaxPrice(null);
@@ -104,7 +123,7 @@ export default function ShopPage() {
     setSearchParams({}, { replace: true });
   };
 
-  const hasActiveFilter = activeChip !== 'All' || effectiveMaxPrice < priceCeil || Boolean(occasionConfig);
+  const hasActiveFilter = selectedCats.length > 0 || effectiveMaxPrice < priceCeil || Boolean(occasionConfig);
 
   return (
     <main className="m9-shop-main max-w-[1440px] mx-auto w-full px-4 sm:px-6 lg:px-10 pt-6 pb-16">
@@ -172,6 +191,17 @@ export default function ShopPage() {
             {filteredProducts.length} {filteredProducts.length === 1 ? 'product' : 'products'}
           </span>
           <div className="flex flex-wrap items-center gap-1.5">
+            {selectedCats.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => handleToggleCategory(cat)}
+                className="inline-flex items-center gap-1 bg-[#F3E6D3] border border-[#B88846]/50 text-[#3F2512] font-label-sm text-[11px] px-2 py-0.5 rounded-full"
+              >
+                <span>{cat}</span>
+                <span aria-hidden="true">×</span>
+              </button>
+            ))}
             {occasionConfig && (
               <button
                 type="button"
@@ -235,14 +265,14 @@ export default function ShopPage() {
               </div>
               <div className="space-y-2.5">
                 {categories.map((cat) => {
-                  const checked = activeChip === cat;
+                  const checked = cat === 'All' ? selectedCats.length === 0 : selectedCats.includes(cat);
                   return (
                     <label key={cat} className="flex items-center gap-2.5 cursor-pointer">
                       <input
                         className="rounded border-outline-variant text-primary-container focus:ring-primary-container"
                         type="checkbox"
                         checked={checked}
-                        onChange={() => handleCategoryChange(cat)}
+                        onChange={() => handleToggleCategory(cat)}
                       />
                       <span
                         className={`font-body-md text-body-md ${
@@ -324,9 +354,33 @@ export default function ShopPage() {
 
             <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-outline-variant">
               <span className="font-body-sm text-body-sm text-on-surface-variant mr-1">Active:</span>
-              <span className="inline-flex items-center gap-1.5 bg-surface-container-low border border-outline-variant text-on-surface font-label-sm text-label-sm px-2.5 py-1 rounded-full">
-                {activeChip === 'All' ? 'All Products' : activeChip}
-              </span>
+              {selectedCats.length === 0 ? (
+                <span className="inline-flex items-center gap-1.5 bg-surface-container-low border border-outline-variant text-on-surface font-label-sm text-label-sm px-2.5 py-1 rounded-full">
+                  All Products
+                </span>
+              ) : (
+                selectedCats.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => handleToggleCategory(cat)}
+                    className="inline-flex items-center gap-1.5 bg-[#F3E6D3] border border-[#B88846]/50 text-[#3F2512] font-label-sm text-label-sm px-2.5 py-1 rounded-full hover:bg-[#B88846] hover:text-white transition-colors"
+                  >
+                    <span>{cat}</span>
+                    <span aria-hidden="true">×</span>
+                  </button>
+                ))
+              )}
+              {effectiveMaxPrice < priceCeil && (
+                <button
+                  type="button"
+                  onClick={() => setCustomMaxPrice(null)}
+                  className="inline-flex items-center gap-1.5 bg-[#F3E6D3] border border-[#B88846]/50 text-[#3F2512] font-label-sm text-label-sm px-2.5 py-1 rounded-full hover:bg-[#B88846] hover:text-white transition-colors"
+                >
+                  <span>Up to ₹{effectiveMaxPrice.toLocaleString('en-IN')}</span>
+                  <span aria-hidden="true">×</span>
+                </button>
+              )}
               {occasionConfig && (
                 <button
                   type="button"
@@ -351,16 +405,19 @@ export default function ShopPage() {
           </div>
 
           <div className="m9-chips">
-            {categories.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                className={activeChip === cat ? 'on' : ''}
-                onClick={() => handleCategoryChange(cat)}
-              >
-                {cat}
-              </button>
-            ))}
+            {categories.map((cat) => {
+              const isSelected = cat === 'All' ? selectedCats.length === 0 : selectedCats.includes(cat);
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  className={isSelected ? 'on' : ''}
+                  onClick={() => handleToggleCategory(cat)}
+                >
+                  {cat}
+                </button>
+              );
+            })}
           </div>
 
           <ProductGrid
