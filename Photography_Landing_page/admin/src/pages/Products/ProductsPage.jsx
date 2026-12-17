@@ -58,6 +58,40 @@ function getRowImages(row) {
   return list.length > 0 ? list : primary ? [primary] : [];
 }
 
+function computeImageSignature(src) {
+  return new Promise((resolve) => {
+    if (!src || typeof Image === 'undefined') {
+      resolve(String(src || ''));
+      return;
+    }
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 16;
+        canvas.height = 16;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, 16, 16);
+        const pixels = ctx.getImageData(0, 0, 16, 16).data;
+        let sig = '';
+        for (let i = 0; i < pixels.length; i += 4) {
+          sig += String.fromCharCode(
+            65 + (pixels[i] >> 4),
+            65 + (pixels[i + 1] >> 4),
+            65 + (pixels[i + 2] >> 4)
+          );
+        }
+        resolve(sig);
+      } catch {
+        resolve(src);
+      }
+    };
+    img.onerror = () => resolve(src);
+    img.src = src;
+  });
+}
+
 function readOptimizedImageFile(file) {
   return new Promise((resolve) => {
     const reader = new FileReader();
@@ -107,6 +141,9 @@ export default function ProductsPage() {
   const [urlInput, setUrlInput] = useState('');
   const [customCatMode, setCustomCatMode] = useState(false);
   const fileInputRef = useRef(null);
+  const dragThumbIdxRef = useRef(null);
+  const latestImagesRef = useRef([]);
+  latestImagesRef.current = form.images || [];
   const categoryOptions = CATEGORY_OPTIONS[activeTab] || CATEGORY_OPTIONS.products;
 
   const tabCfg = TABS.find((t) => t.key === activeTab);
@@ -162,9 +199,21 @@ export default function ProductsPage() {
     try {
       const processed = (await Promise.all(files.map(readOptimizedImageFile))).filter(Boolean);
       if (processed.length === 0) return;
+      const currentImages = latestImagesRef.current || [];
+      const existingSigs = new Set(await Promise.all(currentImages.map(computeImageSignature)));
+      const incomingWithSigs = await Promise.all(
+        processed.map(async (src) => ({ src, sig: await computeImageSignature(src) }))
+      );
+      const uniqueAdditions = [];
+      for (const item of incomingWithSigs) {
+        if (currentImages.includes(item.src) || existingSigs.has(item.sig)) continue;
+        existingSigs.add(item.sig);
+        uniqueAdditions.push(item.src);
+      }
+      if (uniqueAdditions.length === 0) return;
       setForm((prev) => {
         const merged = [...(prev.images || [])];
-        for (const src of processed) {
+        for (const src of uniqueAdditions) {
           if (!merged.includes(src)) merged.push(src);
         }
         return { ...prev, images: merged, image: merged[0] || '' };
@@ -178,15 +227,39 @@ export default function ProductsPage() {
     await processFiles(e.target.files);
   };
 
-  const addImageUrl = () => {
+  const addImageUrl = async () => {
     const cleaned = urlInput.trim();
     if (!cleaned) return;
+    const currentImages = latestImagesRef.current || [];
+    if (currentImages.includes(cleaned)) {
+      setUrlInput('');
+      return;
+    }
+    const [sig, existingSigs] = await Promise.all([
+      computeImageSignature(cleaned),
+      Promise.all(currentImages.map(computeImageSignature)),
+    ]);
+    if (existingSigs.includes(sig)) {
+      setUrlInput('');
+      return;
+    }
     setForm((prev) => {
       const merged = [...(prev.images || [])];
       if (!merged.includes(cleaned)) merged.push(cleaned);
       return { ...prev, images: merged, image: merged[0] || '' };
     });
     setUrlInput('');
+  };
+
+  const reorderFormImages = (fromIdx, toIdx) => {
+    if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0) return;
+    setForm((prev) => {
+      const list = [...(prev.images || [])];
+      if (fromIdx >= list.length || toIdx >= list.length) return prev;
+      const [moved] = list.splice(fromIdx, 1);
+      list.splice(toIdx, 0, moved);
+      return { ...prev, images: list, image: list[0] || '' };
+    });
   };
 
   const removeFormImage = (idx) => {
@@ -396,61 +469,79 @@ export default function ProductsPage() {
         }
       >
         <form id="catalog-item-form" onSubmit={saveForm} className="space-y-3">
-          <div
-            onDragOver={(e) => {
-              if (e.dataTransfer?.types?.includes('Files')) {
-                e.preventDefault();
-              }
-            }}
-            onDrop={(e) => {
-              e.preventDefault();
-              if (e.dataTransfer?.files?.length) {
-                processFiles(e.dataTransfer.files);
-              }
-            }}
-            className="rounded-xl border border-cardBorder bg-beige/60 p-3"
-          >
+          <div className="rounded-xl border border-cardBorder bg-beige/60 p-3">
             <div className="mb-2 flex items-center justify-between">
               <p className="text-xs font-medium text-muted">
                 Display Images ({(form.images || []).length})
               </p>
               {(form.images || []).length > 1 && (
-                <span className="text-[11px] text-muted">Click any thumbnail to set Cover</span>
+                <span className="text-[11px] text-muted">Drag to reorder · Click to set Cover</span>
               )}
             </div>
             {(form.images || []).length > 0 && (
-              <div onDragStart={(e) => e.preventDefault()}>
-                <div className="mb-2.5 h-36 w-full overflow-hidden rounded-lg border border-cardBorder bg-white">
+              <div>
+                <div
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    dragThumbIdxRef.current = null;
+                  }}
+                  className="mb-2.5 h-32 w-full overflow-hidden rounded-lg border border-cardBorder bg-white"
+                >
                   <img
                     src={form.images[0]}
                     alt="Cover preview"
                     draggable={false}
                     onDragStart={(e) => e.preventDefault()}
-                    className="h-full w-full select-none object-cover"
+                    className="h-full w-full pointer-events-none select-none object-cover"
                   />
                 </div>
                 <div className="mb-2.5 flex flex-wrap gap-2">
                   {form.images.map((src, idx) => (
                     <div
                       key={`${src.slice(0, 32)}-${idx}`}
-                      className={`group relative h-14 w-14 overflow-hidden rounded-lg border-2 bg-white ${
+                      draggable
+                      onDragStart={(e) => {
+                        dragThumbIdxRef.current = idx;
+                        e.dataTransfer.effectAllowed = 'move';
+                        e.dataTransfer.setData('text/m9-thumb-idx', String(idx));
+                      }}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        const fromIdx = dragThumbIdxRef.current;
+                        dragThumbIdxRef.current = null;
+                        if (fromIdx !== null && fromIdx !== idx) {
+                          reorderFormImages(fromIdx, idx);
+                        }
+                      }}
+                      onDragEnd={() => {
+                        dragThumbIdxRef.current = null;
+                      }}
+                      className={`group relative h-14 w-14 cursor-grab overflow-hidden rounded-lg border-2 bg-white active:cursor-grabbing ${
                         idx === 0 ? 'border-gold' : 'border-cardBorder'
                       }`}
                     >
                       <button
                         type="button"
                         draggable={false}
-                        onDragStart={(e) => e.preventDefault()}
                         onClick={() => setCoverImage(idx)}
-                        title={idx === 0 ? 'Cover image' : 'Set as cover image'}
+                        title={idx === 0 ? 'Cover image' : 'Set as cover image (or drag to reorder)'}
                         className="h-full w-full"
                       >
                         <img
                           src={src}
                           alt={`Product ${idx + 1}`}
                           draggable={false}
-                          onDragStart={(e) => e.preventDefault()}
-                          className="h-full w-full select-none object-cover"
+                          className="h-full w-full pointer-events-none select-none object-cover"
                         />
                       </button>
                       {idx === 0 && (
@@ -472,7 +563,32 @@ export default function ProductsPage() {
               </div>
             )}
             <div className="space-y-2">
-              <div className="flex flex-wrap items-center gap-2">
+              <div
+                onDragOver={(e) => {
+                  if (
+                    dragThumbIdxRef.current === null &&
+                    !e.dataTransfer?.types?.includes('text/m9-thumb-idx') &&
+                    e.dataTransfer?.types?.includes('Files')
+                  ) {
+                    e.preventDefault();
+                  }
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (
+                    dragThumbIdxRef.current !== null ||
+                    e.dataTransfer?.types?.includes('text/m9-thumb-idx')
+                  ) {
+                    dragThumbIdxRef.current = null;
+                    return;
+                  }
+                  if (e.dataTransfer?.files?.length) {
+                    processFiles(e.dataTransfer.files);
+                  }
+                }}
+                className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-cardBorder bg-white/60 p-2"
+              >
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
