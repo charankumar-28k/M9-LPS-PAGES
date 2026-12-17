@@ -13,6 +13,39 @@ const TABS = [
   { key: 'products', label: 'Products', icon: Package, itemField: 'Product', addLabel: 'Add Product' },
 ];
 
+const CATEGORY_OPTIONS = {
+  products: ['Frames', 'Albums', 'Calendars', 'Polaroids', 'Combos', 'Add-ons', 'General'],
+  services: ['Photography', 'Videography', 'Album Design', 'Decor', 'Printing', 'Beauty', 'Food', 'General'],
+};
+
+const PRODUCT_CAT_ALIASES = {
+  frame: 'Frames',
+  frames: 'Frames',
+  album: 'Albums',
+  albums: 'Albums',
+  calendar: 'Calendars',
+  calendars: 'Calendars',
+  polaroid: 'Polaroids',
+  polaroids: 'Polaroids',
+  combo: 'Combos',
+  combos: 'Combos',
+  'add-on': 'Add-ons',
+  'add-ons': 'Add-ons',
+  addon: 'Add-ons',
+  addons: 'Add-ons',
+};
+
+function normalizeCategoryForSelect(raw, tab) {
+  const cleaned = String(raw || '').trim();
+  if (!cleaned) return '';
+  const options = CATEGORY_OPTIONS[tab] || CATEGORY_OPTIONS.products;
+  if (tab === 'products' && PRODUCT_CAT_ALIASES[cleaned.toLowerCase()]) {
+    return PRODUCT_CAT_ALIASES[cleaned.toLowerCase()];
+  }
+  const exact = options.find((opt) => opt.toLowerCase() === cleaned.toLowerCase());
+  return exact || cleaned;
+}
+
 function getRowImages(row) {
   if (!row || typeof row !== 'object') return [];
   const list = Array.isArray(row.images)
@@ -72,7 +105,9 @@ export default function ProductsPage() {
   const [modal, setModal] = useState(null); // { type: 'add' | 'edit' | 'view' | 'delete', row? }
   const [form, setForm] = useState({ name: '', category: '', price: '', status: 'Available', image: '', images: [], description: '' });
   const [urlInput, setUrlInput] = useState('');
+  const [customCatMode, setCustomCatMode] = useState(false);
   const fileInputRef = useRef(null);
+  const categoryOptions = CATEGORY_OPTIONS[activeTab] || CATEGORY_OPTIONS.products;
 
   const tabCfg = TABS.find((t) => t.key === activeTab);
   const rows = activeTab === 'services' ? services : products;
@@ -98,21 +133,25 @@ export default function ProductsPage() {
 
   const openAdd = () => {
     setForm({ name: '', category: '', price: '', status: 'Available', image: '', images: [], description: '' });
+    setCustomCatMode(false);
     setUrlInput('');
     setModal({ type: 'add' });
   };
 
   const openEdit = (row) => {
     const initialImages = getRowImages(row);
+    const normalizedCat = normalizeCategoryForSelect(row.Category, activeTab);
+    const isStandard = !normalizedCat || categoryOptions.includes(normalizedCat);
     setForm({
       name: row[itemField] || '',
-      category: row.Category || '',
+      category: normalizedCat,
       price: row.Price || '',
       status: row.Status || 'Available',
       image: initialImages[0] || '',
       images: initialImages,
       description: row.description || '',
     });
+    setCustomCatMode(!isStandard);
     setUrlInput('');
     setModal({ type: 'edit', row });
   };
@@ -358,10 +397,16 @@ export default function ProductsPage() {
       >
         <form id="catalog-item-form" onSubmit={saveForm} className="space-y-3">
           <div
-            onDragOver={(e) => e.preventDefault()}
+            onDragOver={(e) => {
+              if (e.dataTransfer?.types?.includes('Files')) {
+                e.preventDefault();
+              }
+            }}
             onDrop={(e) => {
               e.preventDefault();
-              processFiles(e.dataTransfer?.files);
+              if (e.dataTransfer?.files?.length) {
+                processFiles(e.dataTransfer.files);
+              }
             }}
             className="rounded-xl border border-cardBorder bg-beige/60 p-3"
           >
@@ -374,9 +419,15 @@ export default function ProductsPage() {
               )}
             </div>
             {(form.images || []).length > 0 && (
-              <>
+              <div onDragStart={(e) => e.preventDefault()}>
                 <div className="mb-2.5 h-36 w-full overflow-hidden rounded-lg border border-cardBorder bg-white">
-                  <img src={form.images[0]} alt="Cover preview" className="h-full w-full object-cover" />
+                  <img
+                    src={form.images[0]}
+                    alt="Cover preview"
+                    draggable={false}
+                    onDragStart={(e) => e.preventDefault()}
+                    className="h-full w-full select-none object-cover"
+                  />
                 </div>
                 <div className="mb-2.5 flex flex-wrap gap-2">
                   {form.images.map((src, idx) => (
@@ -388,11 +439,19 @@ export default function ProductsPage() {
                     >
                       <button
                         type="button"
+                        draggable={false}
+                        onDragStart={(e) => e.preventDefault()}
                         onClick={() => setCoverImage(idx)}
                         title={idx === 0 ? 'Cover image' : 'Set as cover image'}
                         className="h-full w-full"
                       >
-                        <img src={src} alt={`Product ${idx + 1}`} className="h-full w-full object-cover" />
+                        <img
+                          src={src}
+                          alt={`Product ${idx + 1}`}
+                          draggable={false}
+                          onDragStart={(e) => e.preventDefault()}
+                          className="h-full w-full select-none object-cover"
+                        />
                       </button>
                       {idx === 0 && (
                         <span className="pointer-events-none absolute bottom-0 left-0 right-0 bg-gold/90 text-center text-[9px] font-semibold text-white">
@@ -410,7 +469,7 @@ export default function ProductsPage() {
                     </div>
                   ))}
                 </div>
-              </>
+              </div>
             )}
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
@@ -473,21 +532,37 @@ export default function ProductsPage() {
           <div className="grid grid-cols-2 gap-3">
             <label className="block text-xs font-medium text-muted">
               Category
-              <input
+              <select
+                required
                 className="input mt-1"
-                list="m9-catalog-categories"
-                value={form.category}
-                onChange={(e) => setForm({ ...form, category: e.target.value })}
-                placeholder={activeTab === 'products' ? 'e.g. Frames, Albums' : 'e.g. Photography'}
-              />
-              <datalist id="m9-catalog-categories">
-                <option value="Frames" />
-                <option value="Albums" />
-                <option value="Calendars" />
-                <option value="Polaroids" />
-                <option value="Combos" />
-                <option value="Add-ons" />
-              </datalist>
+                value={customCatMode ? '__custom__' : form.category}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === '__custom__') {
+                    setCustomCatMode(true);
+                    setForm((prev) => ({ ...prev, category: '' }));
+                  } else {
+                    setCustomCatMode(false);
+                    setForm((prev) => ({ ...prev, category: val }));
+                  }
+                }}
+              >
+                <option value="">Select category…</option>
+                {categoryOptions.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+                <option value="__custom__">+ Custom Category…</option>
+              </select>
+              {customCatMode && (
+                <input
+                  className="input mt-1.5"
+                  value={form.category}
+                  onChange={(e) => setForm({ ...form, category: e.target.value })}
+                  placeholder="Enter custom category"
+                />
+              )}
             </label>
             <label className="block text-xs font-medium text-muted">
               Price
