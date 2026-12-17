@@ -9,6 +9,7 @@ import {
   isCustomerAuthenticated,
   redirectToLogin,
   signOutCustomer,
+  subscribeAuthChanges,
 } from '../utils/dashboardUrl';
 
 const MEGA_MENUS = {
@@ -157,6 +158,12 @@ export default function Header() {
       window.removeEventListener('resize', updateScroll);
     };
   }, [isHome, path]);
+
+  useEffect(() => {
+    const syncAuth = () => setIsSignedIn(isCustomerAuthenticated());
+    syncAuth();
+    return subscribeAuthChanges(syncAuth);
+  }, []);
 
   useEffect(() => {
     setOpenMenu(null);
@@ -423,9 +430,20 @@ export default function Header() {
                           type="button"
                           role="menuitem"
                           onClick={() => {
+                            const isProtected = [
+                              '/wishlist',
+                              '/cart',
+                              '/checkout',
+                              '/order-review',
+                              '/payment',
+                              '/order-confirmation',
+                            ].includes(location.pathname);
+                            setProfileMenuOpen(false);
+                            if (isProtected) {
+                              navigate('/', { replace: true });
+                            }
                             signOutCustomer();
                             setIsSignedIn(false);
-                            setProfileMenuOpen(false);
                           }}
                           className="m9-profile-popover-item"
                         >

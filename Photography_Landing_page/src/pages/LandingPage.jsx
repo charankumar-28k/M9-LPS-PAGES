@@ -1,7 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import ExperienceSelectionCards from '../components/ExperienceSelectionCards';
 import SiteFooter from '../components/SiteFooter';
 import { prefetchAuthVideo } from '../components/AuthLayout';
+import { useSharedCustomerProfile } from '../shared/customerProfileStore';
+import CustomerAvatar from '../dashboard/components/CustomerAvatar';
 
 const HERO_SLIDES = [
   {
@@ -114,12 +116,50 @@ const PLACEHOLDER_TESTIMONIALS = [
   },
 ];
 
-export default function LandingPage({ onNavigateLogin }) {
+export default function LandingPage({
+  isAuthenticated = false,
+  userEmail = '',
+  onNavigateLogin,
+  onOpenDashboard,
+  onSignOut,
+}) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [firstImageLoaded, setFirstImageLoaded] = useState(false);
   const [testimonialDirection, setTestimonialDirection] = useState('left');
   const [testimonialPaused, setTestimonialPaused] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const testimonialTouchX = React.useRef(null);
+  const profileWrapRef = useRef(null);
+  const profileCloseTimerRef = useRef(null);
+  const { profile } = useSharedCustomerProfile();
+
+  useEffect(() => {
+    const onDocClick = (e) => {
+      if (profileWrapRef.current && !profileWrapRef.current.contains(e.target)) {
+        setProfileMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setProfileMenuOpen(false);
+    };
+    document.addEventListener('click', onDocClick);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('click', onDocClick);
+      document.removeEventListener('keydown', onKeyDown);
+      clearTimeout(profileCloseTimerRef.current);
+    };
+  }, []);
+
+  const openProfileMenu = () => {
+    clearTimeout(profileCloseTimerRef.current);
+    setProfileMenuOpen(true);
+  };
+
+  const scheduleCloseProfileMenu = () => {
+    clearTimeout(profileCloseTimerRef.current);
+    profileCloseTimerRef.current = setTimeout(() => setProfileMenuOpen(false), 160);
+  };
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -202,15 +242,108 @@ export default function LandingPage({ onNavigateLogin }) {
                   </svg>
                 </a>
 
-                <button
-                  type="button"
-                  onMouseEnter={prefetchAuthVideo}
-                  onFocus={prefetchAuthVideo}
-                  onClick={() => onNavigateLogin && onNavigateLogin(null)}
-                  className="h-10 px-4 sm:px-5 rounded-full bg-dark-roast-charcoal/65 backdrop-blur-md border border-antique-ochre-gold/65 text-pure-white hover:bg-antique-ochre-gold hover:text-dark-roast-charcoal hover:border-antique-ochre-gold font-body text-[13px] font-semibold tracking-wide whitespace-nowrap flex items-center justify-center transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-antique-ochre-gold"
-                >
-                  Sign In
-                </button>
+                {isAuthenticated ? (
+                  <div
+                    ref={profileWrapRef}
+                    className="relative"
+                    onMouseEnter={openProfileMenu}
+                    onMouseLeave={scheduleCloseProfileMenu}
+                  >
+                    <button
+                      type="button"
+                      aria-label="Account profile"
+                      aria-expanded={profileMenuOpen}
+                      aria-haspopup="menu"
+                      onClick={() => setProfileMenuOpen((v) => !v)}
+                      className="flex items-center gap-2 h-10 pl-1 pr-3 rounded-full bg-dark-roast-charcoal/70 backdrop-blur-md border border-antique-ochre-gold/65 text-pure-white hover:border-antique-ochre-gold hover:bg-dark-roast-charcoal/90 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-antique-ochre-gold"
+                    >
+                      <CustomerAvatar
+                        src=""
+                        name={profile.fullName || userEmail || 'Customer'}
+                        sizeClass="w-8 h-8"
+                        textSizeClass="text-[12px]"
+                      />
+                      <span className="hidden sm:inline font-body text-[13px] font-semibold tracking-wide max-w-[120px] truncate">
+                        {(profile.fullName || 'Account').trim().split(/\s+/)[0]}
+                      </span>
+                      <span className="material-symbols-outlined text-[18px] text-antique-ochre-gold" aria-hidden="true">
+                        expand_more
+                      </span>
+                    </button>
+
+                    {profileMenuOpen && (
+                      <div
+                        role="menu"
+                        aria-label="Account options"
+                        className="absolute right-0 top-[calc(100%+10px)] w-60 rounded-2xl bg-pure-white text-dark-roast-charcoal border border-border-beige shadow-xl z-50 overflow-hidden text-left"
+                      >
+                        <div className="px-4 py-3.5 border-b border-border-beige/70">
+                          <p className="text-[14px] font-semibold text-dark-roast-charcoal truncate">
+                            {profile.fullName || 'Welcome back'}
+                          </p>
+                          <p className="text-[12px] text-secondary-text break-all mt-0.5">
+                            {userEmail || profile.email || 'Signed in to Memories 9'}
+                          </p>
+                        </div>
+
+                        <div className="p-1.5 flex flex-col gap-0.5">
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setProfileMenuOpen(false);
+                              onOpenDashboard?.('overview');
+                            }}
+                            className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13px] font-medium text-dark-roast-charcoal hover:bg-soft-cream-ivory hover:text-antique-ochre-gold transition-colors cursor-pointer text-left"
+                          >
+                            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                              space_dashboard
+                            </span>
+                            <span>User Dashboard</span>
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setProfileMenuOpen(false);
+                              onOpenDashboard?.('profile');
+                            }}
+                            className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13px] font-medium text-dark-roast-charcoal hover:bg-soft-cream-ivory hover:text-antique-ochre-gold transition-colors cursor-pointer text-left"
+                          >
+                            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                              person
+                            </span>
+                            <span>My Profile</span>
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setProfileMenuOpen(false);
+                              onSignOut?.();
+                            }}
+                            className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13px] font-medium text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer text-left"
+                          >
+                            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                              logout
+                            </span>
+                            <span>Sign Out</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onMouseEnter={prefetchAuthVideo}
+                    onFocus={prefetchAuthVideo}
+                    onClick={() => onNavigateLogin && onNavigateLogin(null)}
+                    className="h-10 px-4 sm:px-5 rounded-full bg-dark-roast-charcoal/65 backdrop-blur-md border border-antique-ochre-gold/65 text-pure-white hover:bg-antique-ochre-gold hover:text-dark-roast-charcoal hover:border-antique-ochre-gold font-body text-[13px] font-semibold tracking-wide whitespace-nowrap flex items-center justify-center transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-antique-ochre-gold"
+                  >
+                    Sign In
+                  </button>
+                )}
               </div>
             </div>
           </header>

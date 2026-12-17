@@ -11,6 +11,25 @@ import DashboardApp from './dashboard/DashboardApp';
 import { customerProfileRepository } from './shared/customerProfileStore';
 
 const AUTH_STORAGE_KEY = 'm9_customer_session';
+const AUTH_SYNC_CHANNEL = 'm9_auth_sync_v1';
+const AUTH_LOCAL_EVENT = 'm9-customer-auth-changed';
+
+function broadcastAuthChange(type) {
+  try {
+    window.dispatchEvent(new CustomEvent(AUTH_LOCAL_EVENT, { detail: { type } }));
+  } catch {
+    // Ignore custom event errors
+  }
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      const ch = new BroadcastChannel(AUTH_SYNC_CHANNEL);
+      ch.postMessage({ type, at: Date.now() });
+      ch.close();
+    }
+  } catch {
+    // Ignore BroadcastChannel errors
+  }
+}
 
 const VALID_DASHBOARD_TABS = new Set([
   'overview',
@@ -114,7 +133,8 @@ export default function App() {
 
   useEffect(() => {
     try {
-      if (signedInEmail) {
+      const existing = readStoredSession();
+      if (signedInEmail && existing) {
         const payload = JSON.stringify({ email: signedInEmail, journey, authenticated: true });
         localStorage.setItem(AUTH_STORAGE_KEY, payload);
         sessionStorage.setItem(AUTH_STORAGE_KEY, payload);
@@ -124,6 +144,52 @@ export default function App() {
     }
   }, [signedInEmail, journey]);
 
+  useEffect(() => {
+    const syncAuthFromStorage = () => {
+      const stored = readStoredSession();
+      if (!stored?.email) {
+        setSignedInEmail((prev) => {
+          if (!prev) return prev;
+          setPendingDashboardTab(null);
+          setPendingReturnUrl(null);
+          setJourney(null);
+          setDashboardTab('overview');
+          setScreen((curr) =>
+            curr === 'dashboard' || curr === 'select-experience' ? 'landing' : curr
+          );
+          return '';
+        });
+      } else {
+        setSignedInEmail((prev) => (prev === stored.email ? prev : stored.email));
+      }
+    };
+
+    const onStorage = (e) => {
+      if (!e.key || e.key === AUTH_STORAGE_KEY) {
+        syncAuthFromStorage();
+      }
+    };
+
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('focus', syncAuthFromStorage);
+    window.addEventListener('pageshow', syncAuthFromStorage);
+    window.addEventListener(AUTH_LOCAL_EVENT, syncAuthFromStorage);
+
+    let channel = null;
+    if (typeof BroadcastChannel !== 'undefined') {
+      channel = new BroadcastChannel(AUTH_SYNC_CHANNEL);
+      channel.onmessage = () => syncAuthFromStorage();
+    }
+
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('focus', syncAuthFromStorage);
+      window.removeEventListener('pageshow', syncAuthFromStorage);
+      window.removeEventListener(AUTH_LOCAL_EVENT, syncAuthFromStorage);
+      if (channel) channel.close();
+    };
+  }, []);
+
   const goHome = () => {
     try {
       localStorage.removeItem(AUTH_STORAGE_KEY);
@@ -131,6 +197,7 @@ export default function App() {
     } catch {
       // Ignore storage errors
     }
+    broadcastAuthChange('logout');
     setSignedInEmail('');
     setPendingDashboardTab(null);
     setPendingReturnUrl(null);
@@ -158,6 +225,7 @@ export default function App() {
     } catch {
       // Ignore storage errors in restricted browsers
     }
+    broadcastAuthChange('login');
 
     if (pendingDashboardTab) {
       const targetTab = pendingDashboardTab;
@@ -192,7 +260,15 @@ export default function App() {
   if (screen === 'landing') {
     return (
       <LandingPage
+        isAuthenticated={Boolean(signedInEmail)}
+        userEmail={signedInEmail}
         onNavigateLogin={(selectedJourney) => goLogin(selectedJourney)}
+        onOpenDashboard={(tab = 'overview') => {
+          setDashboardTab(tab);
+          setSelectionKey((k) => k + 1);
+          setScreen('dashboard');
+        }}
+        onSignOut={goHome}
       />
     );
   }

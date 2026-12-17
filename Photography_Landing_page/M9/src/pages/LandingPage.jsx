@@ -11,6 +11,7 @@ import {
   getUserDashboardUrl,
   isCustomerAuthenticated,
   signOutCustomer,
+  subscribeAuthChanges,
 } from '../utils/dashboardUrl';
 
 const pub = (path) => `${import.meta.env.BASE_URL}${path.replace(/^\//, '')}`;
@@ -68,6 +69,12 @@ export default function LandingPage() {
   const [isSignedIn, setIsSignedIn] = useState(() => isCustomerAuthenticated());
   const profileWrapRef = useRef(null);
   const profileCloseTimerRef = useRef(null);
+
+  useEffect(() => {
+    const syncAuth = () => setIsSignedIn(isCustomerAuthenticated());
+    syncAuth();
+    return subscribeAuthChanges(syncAuth);
+  }, []);
 
   useEffect(() => {
     const onDocClick = (e) => {
