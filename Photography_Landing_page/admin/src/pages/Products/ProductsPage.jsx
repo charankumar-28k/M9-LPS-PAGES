@@ -141,7 +141,6 @@ export default function ProductsPage() {
   const [urlInput, setUrlInput] = useState('');
   const [customCatMode, setCustomCatMode] = useState(false);
   const fileInputRef = useRef(null);
-  const dragThumbIdxRef = useRef(null);
   const latestImagesRef = useRef([]);
   latestImagesRef.current = form.images || [];
   const categoryOptions = CATEGORY_OPTIONS[activeTab] || CATEGORY_OPTIONS.products;
@@ -249,17 +248,6 @@ export default function ProductsPage() {
       return { ...prev, images: merged, image: merged[0] || '' };
     });
     setUrlInput('');
-  };
-
-  const reorderFormImages = (fromIdx, toIdx) => {
-    if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0) return;
-    setForm((prev) => {
-      const list = [...(prev.images || [])];
-      if (fromIdx >= list.length || toIdx >= list.length) return prev;
-      const [moved] = list.splice(fromIdx, 1);
-      list.splice(toIdx, 0, moved);
-      return { ...prev, images: list, image: list[0] || '' };
-    });
   };
 
   const removeFormImage = (idx) => {
@@ -475,23 +463,12 @@ export default function ProductsPage() {
                 Display Images ({(form.images || []).length})
               </p>
               {(form.images || []).length > 1 && (
-                <span className="text-[11px] text-muted">Drag to reorder · Click to set Cover</span>
+                <span className="text-[11px] text-muted">Click any thumbnail to set Cover</span>
               )}
             </div>
             {(form.images || []).length > 0 && (
               <div>
-                <div
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                  }}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    dragThumbIdxRef.current = null;
-                  }}
-                  className="mb-2.5 h-32 w-full overflow-hidden rounded-lg border border-cardBorder bg-white"
-                >
+                <div className="mb-2.5 h-32 w-full overflow-hidden rounded-lg border border-cardBorder bg-white">
                   <img
                     src={form.images[0]}
                     alt="Cover preview"
@@ -504,29 +481,7 @@ export default function ProductsPage() {
                   {form.images.map((src, idx) => (
                     <div
                       key={`${src.slice(0, 32)}-${idx}`}
-                      draggable
-                      onDragStart={(e) => {
-                        dragThumbIdxRef.current = idx;
-                        e.dataTransfer.effectAllowed = 'move';
-                        e.dataTransfer.setData('text/m9-thumb-idx', String(idx));
-                      }}
-                      onDragOver={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                      }}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        const fromIdx = dragThumbIdxRef.current;
-                        dragThumbIdxRef.current = null;
-                        if (fromIdx !== null && fromIdx !== idx) {
-                          reorderFormImages(fromIdx, idx);
-                        }
-                      }}
-                      onDragEnd={() => {
-                        dragThumbIdxRef.current = null;
-                      }}
-                      className={`group relative h-14 w-14 cursor-grab overflow-hidden rounded-lg border-2 bg-white active:cursor-grabbing ${
+                      className={`group relative h-14 w-14 overflow-hidden rounded-lg border-2 bg-white ${
                         idx === 0 ? 'border-gold' : 'border-cardBorder'
                       }`}
                     >
@@ -534,7 +489,7 @@ export default function ProductsPage() {
                         type="button"
                         draggable={false}
                         onClick={() => setCoverImage(idx)}
-                        title={idx === 0 ? 'Cover image' : 'Set as cover image (or drag to reorder)'}
+                        title={idx === 0 ? 'Cover image' : 'Set as cover image'}
                         className="h-full w-full"
                       >
                         <img
@@ -563,32 +518,7 @@ export default function ProductsPage() {
               </div>
             )}
             <div className="space-y-2">
-              <div
-                onDragOver={(e) => {
-                  if (
-                    dragThumbIdxRef.current === null &&
-                    !e.dataTransfer?.types?.includes('text/m9-thumb-idx') &&
-                    e.dataTransfer?.types?.includes('Files')
-                  ) {
-                    e.preventDefault();
-                  }
-                }}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  if (
-                    dragThumbIdxRef.current !== null ||
-                    e.dataTransfer?.types?.includes('text/m9-thumb-idx')
-                  ) {
-                    dragThumbIdxRef.current = null;
-                    return;
-                  }
-                  if (e.dataTransfer?.files?.length) {
-                    processFiles(e.dataTransfer.files);
-                  }
-                }}
-                className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-cardBorder bg-white/60 p-2"
-              >
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
@@ -606,7 +536,7 @@ export default function ProductsPage() {
                   className="hidden"
                 />
                 <span className="text-[11px] text-muted">
-                  Select multiple files or drag &amp; drop here
+                  Select multiple images from your device
                 </span>
               </div>
               <div className="flex gap-2">
