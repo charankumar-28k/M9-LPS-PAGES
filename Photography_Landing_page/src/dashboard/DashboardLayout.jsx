@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useSharedCustomerProfile } from '../shared/customerProfileStore';
 import CustomerAvatar from './components/CustomerAvatar';
 
@@ -38,6 +38,25 @@ export default function DashboardLayout({
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const notifRef = useRef(null);
+
+  useEffect(() => {
+    if (!notifOpen) return;
+    const handlePointerDown = (e) => {
+      if (notifRef.current && !notifRef.current.contains(e.target)) {
+        setNotifOpen(false);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setNotifOpen(false);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [notifOpen]);
   const { profile } = useSharedCustomerProfile();
   const firstName = (profile.fullName || 'Customer').trim().split(/\s+/)[0];
 
@@ -356,7 +375,7 @@ export default function DashboardLayout({
               />
             </label>
 
-            <div className="relative">
+            <div ref={notifRef} className="relative">
               <button
                 type="button"
                 onClick={() => {
@@ -452,7 +471,7 @@ export default function DashboardLayout({
               )}
             </div>
 
-            <div className="relative">
+            <div ref={notifRef} className="relative">
               <button
                 type="button"
                 onClick={() => setProfileMenuOpen((v) => !v)}

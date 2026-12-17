@@ -242,7 +242,11 @@ export default function LandingPage({ onNavigateLogin }) {
                         return (
                           <span
                             key={`${word}-${wIdx}`}
-                            className={`inline-block hero-focus-word ${isAccent ? 'text-antique-ochre-gold' : ''}`}
+                            className={`inline-block hero-focus-word ${
+                              isAccent
+                                ? 'bg-gradient-to-r from-[#fff9d6] via-[#f4c430] to-[#9e7312] bg-clip-text text-transparent drop-shadow-[0_2px_12px_rgba(244,196,48,0.35)]'
+                                : ''
+                            }`}
                             style={{ '--word-delay': `${delay}ms` }}
                           >
                             {word}
