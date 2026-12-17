@@ -1,7 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useStore } from '../context/StoreContext';
-import { getUserDashboardUrl, isCustomerAuthenticated, redirectToLogin } from '../utils/dashboardUrl';
+import {
+  getCustomerEmail,
+  getLoginRedirectUrl,
+  getRegisterRedirectUrl,
+  getUserDashboardUrl,
+  isCustomerAuthenticated,
+  redirectToLogin,
+  signOutCustomer,
+  subscribeAuthChanges,
+} from '../utils/dashboardUrl';
 
 const MEGA_MENUS = {
   Shop: {
@@ -110,14 +119,17 @@ export default function Header() {
   const location = useLocation();
   const navigate = useNavigate();
   const { wishlistIds, cartCount } = useStore();
-  const isSignedIn = isCustomerAuthenticated();
+  const [isSignedIn, setIsSignedIn] = useState(() => isCustomerAuthenticated());
+  const customerEmail = isSignedIn ? getCustomerEmail() : '';
 
   const [openMenu, setOpenMenu] = useState(null);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [overHero, setOverHero] = useState(true);
   const headerRef = useRef(null);
   const closeTimerRef = useRef(null);
+  const profileCloseTimerRef = useRef(null);
 
   const path = location.pathname;
   const isHome = path === '/' || path === '/index';
@@ -148,7 +160,14 @@ export default function Header() {
   }, [isHome, path]);
 
   useEffect(() => {
+    const syncAuth = () => setIsSignedIn(isCustomerAuthenticated());
+    syncAuth();
+    return subscribeAuthChanges(syncAuth);
+  }, []);
+
+  useEffect(() => {
     setOpenMenu(null);
+    setProfileMenuOpen(false);
     setMobileMenuOpen(false);
   }, [location.pathname, location.search]);
 
@@ -156,11 +175,13 @@ export default function Header() {
     const onDocClick = (e) => {
       if (headerRef.current && !headerRef.current.contains(e.target)) {
         setOpenMenu(null);
+        setProfileMenuOpen(false);
       }
     };
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
         setOpenMenu(null);
+        setProfileMenuOpen(false);
         setMobileMenuOpen(false);
       }
     };
@@ -170,11 +191,13 @@ export default function Header() {
       document.removeEventListener('click', onDocClick);
       document.removeEventListener('keydown', onKeyDown);
       clearTimeout(closeTimerRef.current);
+      clearTimeout(profileCloseTimerRef.current);
     };
   }, []);
 
   const showMenu = (key) => {
     clearTimeout(closeTimerRef.current);
+    setProfileMenuOpen(false);
     setOpenMenu(key);
   };
 
@@ -182,6 +205,22 @@ export default function Header() {
     clearTimeout(closeTimerRef.current);
     closeTimerRef.current = setTimeout(() => setOpenMenu(null), 160);
   };
+
+  const openProfileMenu = () => {
+    clearTimeout(profileCloseTimerRef.current);
+    setOpenMenu(null);
+    setProfileMenuOpen(true);
+  };
+
+  const scheduleCloseProfileMenu = () => {
+    clearTimeout(profileCloseTimerRef.current);
+    profileCloseTimerRef.current = setTimeout(() => setProfileMenuOpen(false), 160);
+  };
+
+  const currentReturnPath =
+    typeof window !== 'undefined'
+      ? `${window.location.pathname}${window.location.search}${window.location.hash}`
+      : '/products/';
 
   const isHeroGlass = isHome && overHero && !openMenu && !mobileMenuOpen;
 
@@ -316,30 +355,147 @@ export default function Header() {
               </svg>
             </button>
 
-            <button
-              aria-label="Account"
-              title="Open User Dashboard"
-              onClick={() => {
-                window.location.assign(getUserDashboardUrl('overview'));
-              }}
-              className="m9-prod-iconbtn p-1.5 rounded-full hover:text-primary hover:bg-surface-container transition-colors duration-200"
-              type="button"
+            <div
+              className={`m9-profile-wrap${profileMenuOpen ? ' is-open' : ''}`}
+              onMouseEnter={openProfileMenu}
+              onMouseLeave={scheduleCloseProfileMenu}
             >
-              <svg
-                viewBox="0 0 24 24"
-                width="22"
-                height="22"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
+              <button
+                aria-label="Account"
+                aria-expanded={profileMenuOpen}
+                aria-haspopup="menu"
+                onClick={() => setProfileMenuOpen((v) => !v)}
+                className="m9-prod-iconbtn p-1.5 rounded-full hover:text-primary hover:bg-surface-container transition-colors duration-200"
+                type="button"
               >
-                <circle cx="12" cy="8" r="4" />
-                <path d="M4.5 20.5c.8-4 3.8-6 7.500-6s6.700 2 7.500 6" />
-              </svg>
-            </button>
+                <svg
+                  viewBox="0 0 24 24"
+                  width="22"
+                  height="22"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="8" r="4" />
+                  <path d="M4.5 20.5c.8-4 3.8-6 7.500-6s6.700 2 7.500 6" />
+                </svg>
+              </button>
+
+              {profileMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="Account options"
+                  className="m9-profile-popover"
+                >
+                  <div className="m9-profile-popover-head">
+                    {isSignedIn ? (
+                      <>
+                        <p className="m9-profile-popover-title">Welcome back</p>
+                        <p className="m9-profile-popover-sub">
+                          {customerEmail || 'Signed in to Memories 9'}
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="m9-profile-popover-title">Welcome to Memories 9</p>
+                        <p className="m9-profile-popover-sub">Sign in to access your account</p>
+                      </>
+                    )}
+                  </div>
+
+                  <div className="m9-profile-popover-list">
+                    {isSignedIn ? (
+                      <>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setProfileMenuOpen(false);
+                            window.location.assign(getUserDashboardUrl('overview'));
+                          }}
+                          className="m9-profile-popover-item"
+                        >
+                          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <rect x="3" y="3" width="7" height="9" rx="1" />
+                            <rect x="14" y="3" width="7" height="5" rx="1" />
+                            <rect x="14" y="12" width="7" height="9" rx="1" />
+                            <rect x="3" y="16" width="7" height="5" rx="1" />
+                          </svg>
+                          <span>User Dashboard</span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            const isProtected = [
+                              '/wishlist',
+                              '/cart',
+                              '/checkout',
+                              '/order-review',
+                              '/payment',
+                              '/order-confirmation',
+                            ].includes(location.pathname);
+                            setProfileMenuOpen(false);
+                            if (isProtected) {
+                              navigate('/', { replace: true });
+                            }
+                            signOutCustomer();
+                            setIsSignedIn(false);
+                          }}
+                          className="m9-profile-popover-item"
+                        >
+                          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                            <polyline points="16 17 21 12 16 7" />
+                            <line x1="21" y1="12" x2="9" y2="12" />
+                          </svg>
+                          <span>Sign Out</span>
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setProfileMenuOpen(false);
+                            window.location.assign(getLoginRedirectUrl(currentReturnPath));
+                          }}
+                          className="m9-profile-popover-item"
+                        >
+                          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+                            <polyline points="10 17 15 12 10 7" />
+                            <line x1="15" y1="12" x2="3" y2="12" />
+                          </svg>
+                          <span>Log In</span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setProfileMenuOpen(false);
+                            window.location.assign(getRegisterRedirectUrl(currentReturnPath));
+                          }}
+                          className="m9-profile-popover-item"
+                        >
+                          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                            <circle cx="9" cy="7" r="4" />
+                            <line x1="19" y1="8" x2="19" y2="14" />
+                            <line x1="22" y1="11" x2="16" y2="11" />
+                          </svg>
+                          <span>Register</span>
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
 
             <button
               aria-label="Wishlist"

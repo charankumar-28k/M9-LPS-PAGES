@@ -1,8 +1,13 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { StoreProvider } from './context/StoreContext';
 import Layout from './components/Layout';
-import { getUserDashboardUrl, isCustomerAuthenticated, redirectToLogin } from './utils/dashboardUrl';
+import {
+  getUserDashboardUrl,
+  isCustomerAuthenticated,
+  redirectToLogin,
+  subscribeAuthChanges,
+} from './utils/dashboardUrl';
 
 import HomePage from './pages/HomePage';
 import ShopPage from './pages/ShopPage';
@@ -23,7 +28,13 @@ import PoliciesPage from './pages/PoliciesPage';
 
 function RequireAuth({ children }) {
   const location = useLocation();
-  const isAuthed = isCustomerAuthenticated();
+  const [isAuthed, setIsAuthed] = useState(() => isCustomerAuthenticated());
+
+  useEffect(() => {
+    const sync = () => setIsAuthed(isCustomerAuthenticated());
+    sync();
+    return subscribeAuthChanges(sync);
+  }, []);
 
   useEffect(() => {
     if (!isAuthed) {

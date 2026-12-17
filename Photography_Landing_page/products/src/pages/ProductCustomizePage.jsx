@@ -28,7 +28,6 @@ export default function ProductCustomizePage() {
 
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
   const [isUploading, setIsUploading] = useState(false);
-  const [isDraggingOver, setIsDraggingOver] = useState(false);
 
   useEffect(() => {
     if (activePhotoIdx >= uploadedPhotos.length) {
@@ -56,11 +55,29 @@ export default function ProductCustomizePage() {
     e.target.value = '';
   };
 
-  const handleDropPhotos = async (e) => {
-    e.preventDefault();
-    setIsDraggingOver(false);
-    await processSelectedFiles(e.dataTransfer?.files);
-  };
+  useEffect(() => {
+    const blockDragDrop = (e) => {
+      e.preventDefault();
+      if (e.dataTransfer) {
+        e.dataTransfer.dropEffect = 'none';
+      }
+    };
+    const blockDragStart = (e) => {
+      if (e.target && e.target.tagName === 'IMG') {
+        e.preventDefault();
+      }
+    };
+    window.addEventListener('dragenter', blockDragDrop, true);
+    window.addEventListener('dragover', blockDragDrop, true);
+    window.addEventListener('drop', blockDragDrop, true);
+    window.addEventListener('dragstart', blockDragStart, true);
+    return () => {
+      window.removeEventListener('dragenter', blockDragDrop, true);
+      window.removeEventListener('dragover', blockDragDrop, true);
+      window.removeEventListener('drop', blockDragDrop, true);
+      window.removeEventListener('dragstart', blockDragStart, true);
+    };
+  }, []);
 
   const activePhoto = uploadedPhotos[activePhotoIdx] || uploadedPhotos[0] || null;
   const hasUploadedPhotos = uploadedPhotos.length > 0;
@@ -68,7 +85,15 @@ export default function ProductCustomizePage() {
   const previewSrc = activePhoto?.dataUrl || selectedProduct?.img || './images/hq-product-03-12-x-18-wooden-photo-frame.jpg';
 
   return (
-    <main className="max-w-[1440px] mx-auto w-full px-4 sm:px-6 lg:px-10 py-8">
+    <main
+      onDragEnter={(e) => e.preventDefault()}
+      onDragOver={(e) => {
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'none';
+      }}
+      onDrop={(e) => e.preventDefault()}
+      className="max-w-[1440px] mx-auto w-full px-4 sm:px-6 lg:px-10 py-8"
+    >
       <nav
         aria-label="Breadcrumb"
         className="mb-6 flex flex-wrap items-center gap-2 font-body-sm text-body-sm text-on-surface-variant"
@@ -125,6 +150,9 @@ export default function ProductCustomizePage() {
                   <img
                     src={previewSrc}
                     alt={activePhoto?.name || selectedProduct?.name || 'Custom preview'}
+                    draggable={false}
+                    onDragStart={(e) => e.preventDefault()}
+                    style={{ WebkitUserDrag: 'none', userSelect: 'none' }}
                     className="w-full h-full object-cover"
                   />
                 </div>
@@ -316,24 +344,14 @@ export default function ProductCustomizePage() {
         </section>
       </div>
 
-      <section
-        onDragOver={(e) => {
-          e.preventDefault();
-          setIsDraggingOver(true);
-        }}
-        onDragLeave={() => setIsDraggingOver(false)}
-        onDrop={handleDropPhotos}
-        className={`mt-8 rounded-xl border border-dashed p-5 sm:p-6 transition-colors ${
-          isDraggingOver ? 'border-[#3F2512] bg-[#F3E6D3]/60' : 'border-[#B88846] bg-[#FBF8F3]'
-        }`}
-      >
+      <section className="mt-8 rounded-xl border border-dashed border-[#B88846] bg-[#FBF8F3] p-5 sm:p-6 transition-colors">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
           <div>
             <h2 className="font-headline-sm text-headline-sm text-[#1E1712]">
               Uploaded Photographs ({uploadedPhotos.length})
             </h2>
             <p className="font-body-sm text-body-sm text-[#6B4B2E] mt-0.5">
-              Upload or drop JPG/PNG images from your device. Your uploaded photos are shown below and sent in a ZIP file with your order to the Product Manager.
+              Upload JPG/PNG images from your device. Your uploaded photos are shown below and sent in a ZIP file with your order to the Product Manager.
             </p>
           </div>
           <div className="flex items-center gap-2.5 shrink-0">
@@ -362,7 +380,7 @@ export default function ProductCustomizePage() {
 
         {uploadedPhotos.length === 0 ? (
           <p className="text-center py-8 rounded-xl bg-white border border-[#E8DAC7] font-body-sm text-body-sm text-[#6B4B2E]">
-            No photos uploaded yet. Click &quot;Upload Photos&quot; or drop images here to view your photo cards.
+            No photos uploaded yet. Click &quot;Upload Photos&quot; above to select images from your device.
           </p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
@@ -388,6 +406,9 @@ export default function ProductCustomizePage() {
                         <img
                           src={photo.dataUrl}
                           alt={photo.name}
+                          draggable={false}
+                          onDragStart={(e) => e.preventDefault()}
+                          style={{ WebkitUserDrag: 'none', userSelect: 'none' }}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         />
                       </button>

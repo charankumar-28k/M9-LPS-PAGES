@@ -109,7 +109,12 @@ iframe::-webkit-scrollbar { display: none; }
   text-decoration: underline;
   text-underline-offset: 5px;
 }
-.m9-landing-header nav a.m9-profile-btn {
+.m9-landing-header .m9-profile-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.m9-landing-header button.m9-profile-btn {
   width: 40px;
   height: 40px;
   padding: 0;
@@ -117,10 +122,87 @@ iframe::-webkit-scrollbar { display: none; }
   align-items: center;
   justify-content: center;
   border-radius: 999px;
+  color: inherit;
+  border: 1.5px solid #ffffff88;
+  background: #00000033;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
 }
-.m9-landing-header nav a.m9-profile-btn:hover {
-  text-decoration: none;
-  background: rgba(255, 255, 255, 0.22);
+.m9-landing-header button.m9-profile-btn:hover,
+.m9-landing-header .m9-profile-wrap.is-open button.m9-profile-btn {
+  background: rgba(255, 255, 255, 0.24);
+  border-color: #ffffffcc;
+}
+.m9-profile-popover {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 248px;
+  background: #FFFFFF;
+  color: #1E293B;
+  border: 1px solid #EAE5DE;
+  border-radius: 16px;
+  box-shadow: 0 18px 42px -10px rgba(30, 23, 18, 0.26), 0 4px 14px rgba(30, 23, 18, 0.08);
+  z-index: 120;
+  overflow: hidden;
+  text-align: left;
+  animation: m9-popover-in 0.16s ease-out;
+}
+@keyframes m9-popover-in {
+  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.m9-profile-popover-head {
+  padding: 16px 18px 13px;
+  border-bottom: 1px solid #F1ECE4;
+}
+.m9-profile-popover-title {
+  margin: 0 0 3px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #1E1712;
+  line-height: 1.3;
+}
+.m9-profile-popover-sub {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 400;
+  color: #6B7280;
+  line-height: 1.4;
+  word-break: break-word;
+}
+.m9-profile-popover-list {
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.m9-profile-popover-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #1E1712;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.m9-profile-popover-item:hover {
+  background: #FBF8F3;
+  color: #7F5618;
+}
+.m9-profile-popover-item svg {
+  color: #475569;
+  flex-shrink: 0;
+}
+.m9-profile-popover-item:hover svg {
+  color: #B88846;
 }
 
 .m9-hero {
