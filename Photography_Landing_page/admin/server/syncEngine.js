@@ -296,15 +296,17 @@ export function bridgeRmToAdmin(state) {
   const rm = state.rm || {};
   const enquiries = Array.isArray(rm.memories9_enquiries_v1) ? rm.memories9_enquiries_v1 : [];
   const bookings = Array.isArray(rm.memories9_bookings_v1) ? rm.memories9_bookings_v1 : [];
+  const quotations = Array.isArray(rm.memories9_quotations_v1) ? rm.memories9_quotations_v1 : [];
   const progressMap = rm.memories9_booking_progress_v1 || {};
   const verifications = rm.memories9_verifications_v3 || {};
   const pmOrders = Array.isArray(rm.memories9_pm_orders_v1) ? rm.memories9_pm_orders_v1 : [];
 
   if (Array.isArray(rm.memories9_pm_services_v1)) admin.m9_services_tab = rm.memories9_pm_services_v1;
   if (Array.isArray(rm.memories9_pm_products_v1)) admin.m9_products_tab = rm.memories9_pm_products_v1;
+  admin.m9_user_quotations = quotations.filter((q) => q && q.status !== 'Draft');
 
   const currentOrders = Array.isArray(admin.m9_user_orders) ? [...admin.m9_user_orders] : [];
-  if (currentOrders.length === 0 && enquiries.length === 0 && pmOrders.length === 0) return { ...state, admin };
+  if (currentOrders.length === 0 && enquiries.length === 0 && pmOrders.length === 0 && admin.m9_user_quotations.length === 0) return { ...state, admin };
 
   const updatedOrders = currentOrders.map((order) => {
     const orderRef = order.orderId || order.id;
@@ -339,8 +341,13 @@ export function bridgeRmToAdmin(state) {
         b.sourceOrderId === orderRef ||
         (b.customer && normalizeText(b.customer) === normalizeText(order.customerName))
     );
+    const linkedQuote = admin.m9_user_quotations.find(
+      (q) =>
+        (q.enquiryId && (q.enquiryId === orderRef || q.enquiryId === order.linkedEnquiryId || q.enquiryId === linkedEnq?.id)) ||
+        (q.customer && normalizeText(q.customer) === normalizeText(order.customerName))
+    ) || null;
 
-    if (!linkedEnq && !linkedBkg) return order;
+    if (!linkedEnq && !linkedBkg && !linkedQuote) return order;
 
     const prog = linkedBkg ? progressMap[linkedBkg.id] : null;
     const ver = linkedEnq ? verifications[linkedEnq.id] : null;
@@ -389,6 +396,7 @@ export function bridgeRmToAdmin(state) {
       ...order,
       linkedEnquiryId: linkedEnq?.id || order.linkedEnquiryId,
       status: nextStatus,
+      quotation: linkedQuote || order.quotation || null,
       checklist: nextChecklist,
       payment: nextPayment,
       assignedRm:
@@ -415,10 +423,16 @@ export function bridgeRmToAdmin(state) {
         normalizeText(o.customerName) === normalizeText(enq.customer)
     );
     if (!alreadyExists) {
+      const enqQuote = admin.m9_user_quotations.find(
+        (q) =>
+          q.enquiryId === enq.id ||
+          (q.customer && normalizeText(q.customer) === normalizeText(enq.customer))
+      ) || null;
       updatedOrders.unshift({
         id: enq.id,
         orderId: enq.id,
         linkedEnquiryId: enq.id,
+        quotation: enqQuote,
         customerName: enq.customer,
         email: enq.email || 'client@memories9.com',
         phone: enq.phone || '+91 98000 00000',

@@ -59,8 +59,17 @@ export default function EnquiriesPage({ onNavigate }) {
   });
 
   const existingIds = new Set(mergedBaseAndSynced.map((e) => e.id));
+  const attachedQuoteIds = new Set(
+    mergedBaseAndSynced.map((e) => e.quotation?.id).filter(Boolean)
+  );
   const standaloneQuoteEnquiries = syncedQuotations
-    .filter((q) => q && q.sentToDashboard && (!q.enquiryId || !existingIds.has(q.enquiryId)))
+    .filter(
+      (q) =>
+        q &&
+        q.sentToDashboard &&
+        !attachedQuoteIds.has(q.id) &&
+        (!q.enquiryId || !existingIds.has(q.enquiryId))
+    )
     .map((q) => ({
       id: q.enquiryId || q.id,
       title: q.packageName || 'Photography Quotation',
