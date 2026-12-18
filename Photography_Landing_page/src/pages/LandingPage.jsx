@@ -198,7 +198,7 @@ export default function LandingPage({
           <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-dark-roast-charcoal/75 to-transparent" />
 
           {/* Blended Top Navigation */}
-          <header className="relative z-10 w-full">
+          <header className="relative z-30 w-full">
             <div className="max-w-7xl lg:max-w-none mx-auto lg:mx-0 px-4 sm:px-8 lg:px-12 pt-5 sm:pt-6 pb-2 flex items-center justify-between gap-4 sm:gap-6">
               <a
                 href="#top"
@@ -275,7 +275,7 @@ export default function LandingPage({
                       <div
                         role="menu"
                         aria-label="Account options"
-                        className="absolute right-0 top-[calc(100%+10px)] w-60 rounded-2xl bg-pure-white text-dark-roast-charcoal border border-border-beige shadow-xl z-50 overflow-hidden text-left"
+                        className="absolute right-0 top-[calc(100%+10px)] w-60 max-w-[calc(100vw-2rem)] rounded-2xl bg-pure-white text-dark-roast-charcoal border border-border-beige shadow-xl z-50 overflow-hidden text-left"
                       >
                         <div className="px-4 py-3.5 border-b border-border-beige/70">
                           <p className="text-[14px] font-semibold text-dark-roast-charcoal truncate">
