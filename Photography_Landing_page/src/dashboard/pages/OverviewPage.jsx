@@ -36,27 +36,27 @@ export default function OverviewPage({ onNavigate }) {
             </p>
           </div>
         </div>
-        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 shrink-0 w-full md:w-auto">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3 shrink-0 w-full md:w-auto">
           <a
             href="/m9/"
-            className="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 rounded-xl bg-[#F7F6F3]/80 text-primary border border-black/[0.12] text-[13px] font-medium whitespace-nowrap hover:bg-white/80 hover:border-accent/40 transition-colors duration-state-change cursor-pointer w-full sm:w-auto"
+            className="inline-flex items-center justify-center min-h-[42px] px-3 sm:px-5 py-2 rounded-xl bg-[#F7F6F3]/80 text-primary border border-black/[0.12] text-[13px] font-medium whitespace-nowrap hover:bg-white/80 hover:border-accent/40 transition-colors duration-state-change cursor-pointer"
           >
             Book Any Event
           </a>
           <a
             href="/products/"
-            className="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 rounded-xl bg-accent text-on-accent border border-accent text-[13px] font-semibold whitespace-nowrap hover:bg-gold-hover hover:text-pure-white transition-colors duration-state-change cursor-pointer w-full sm:w-auto"
+            className="inline-flex items-center justify-center min-h-[42px] px-3 sm:px-5 py-2 rounded-xl bg-accent text-on-accent border border-accent text-[13px] font-semibold whitespace-nowrap hover:bg-gold-hover hover:text-pure-white transition-colors duration-state-change cursor-pointer"
           >
             Order Products
           </a>
         </div>
       </section>
 
-      {/* Account Overview Metrics (4 columns) */}
-      <section aria-label="Account overview statistics" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 items-stretch">
+      {/* Account Overview Metrics (2x2 grid on mobile, 4 columns on desktop) */}
+      <section aria-label="Account overview statistics" className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5 items-stretch">
         <article
           style={{ '--dash-i': 1 }}
-          className="group dash-stagger dash-card-interactive bg-surface border border-black/[0.04] rounded-3xl p-5 flex flex-col justify-between gap-4 shadow-[0_4px_20px_rgba(0,0,0,0.03)]"
+          className="group dash-stagger dash-card-interactive bg-surface border border-black/[0.04] rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-3 sm:gap-4 shadow-[0_4px_20px_rgba(0,0,0,0.03)]"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-[13px] font-medium text-secondary-text">Event Enquiries</span>
@@ -74,7 +74,7 @@ export default function OverviewPage({ onNavigate }) {
 
         <article
           style={{ '--dash-i': 2 }}
-          className="group dash-stagger dash-card-interactive bg-surface border border-black/[0.04] rounded-3xl p-5 flex flex-col justify-between gap-4 shadow-[0_4px_20px_rgba(0,0,0,0.03)]"
+          className="group dash-stagger dash-card-interactive bg-surface border border-black/[0.04] rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-3 sm:gap-4 shadow-[0_4px_20px_rgba(0,0,0,0.03)]"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-[13px] font-medium text-secondary-text">Confirmed Bookings</span>
@@ -90,7 +90,7 @@ export default function OverviewPage({ onNavigate }) {
 
         <article
           style={{ '--dash-i': 3 }}
-          className="group dash-stagger dash-card-interactive bg-surface border border-black/[0.04] rounded-3xl p-5 flex flex-col justify-between gap-4 shadow-[0_4px_20px_rgba(0,0,0,0.03)]"
+          className="group dash-stagger dash-card-interactive bg-surface border border-black/[0.04] rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-3 sm:gap-4 shadow-[0_4px_20px_rgba(0,0,0,0.03)]"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-[13px] font-medium text-secondary-text">Photo-Product Orders</span>
@@ -108,7 +108,7 @@ export default function OverviewPage({ onNavigate }) {
 
         <article
           style={{ '--dash-i': 4 }}
-          className="group dash-stagger dash-card-interactive bg-surface border border-black/[0.04] rounded-3xl p-5 flex flex-col justify-between gap-4 shadow-[0_4px_20px_rgba(0,0,0,0.03)]"
+          className="group dash-stagger dash-card-interactive bg-surface border border-black/[0.04] rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-3 sm:gap-4 shadow-[0_4px_20px_rgba(0,0,0,0.03)]"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-[13px] font-medium text-secondary-text">Available Loyalty</span>
@@ -163,7 +163,7 @@ export default function OverviewPage({ onNavigate }) {
                 <button
                   type="button"
                   onClick={() => onNavigate('bookings')}
-                  className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[40px] w-full sm:w-auto px-5 py-2 rounded-xl bg-[#F7F6F3]/80 text-primary border border-black/[0.12] text-[13px] font-medium whitespace-nowrap hover:bg-white/80 hover:border-accent/40 shrink-0 transition-colors duration-state-change cursor-pointer self-start sm:self-center"
+                  className="inline-flex items-center justify-center min-h-[38px] px-4 sm:px-5 py-2 rounded-xl bg-[#F7F6F3]/80 text-primary border border-black/[0.12] text-[13px] font-medium whitespace-nowrap hover:bg-white/80 hover:border-accent/40 shrink-0 transition-colors duration-state-change cursor-pointer self-end sm:self-center"
                 >
                   View Booking
                 </button>
@@ -184,7 +184,7 @@ export default function OverviewPage({ onNavigate }) {
                 <button
                   type="button"
                   onClick={() => onNavigate('bookings')}
-                  className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[40px] w-full sm:w-auto px-5 py-2 rounded-xl bg-[#F7F6F3]/80 text-primary border border-black/[0.12] text-[13px] font-medium whitespace-nowrap hover:bg-white/80 hover:border-accent/40 shrink-0 transition-colors duration-state-change cursor-pointer self-start sm:self-center"
+                  className="inline-flex items-center justify-center min-h-[38px] px-4 sm:px-5 py-2 rounded-xl bg-[#F7F6F3]/80 text-primary border border-black/[0.12] text-[13px] font-medium whitespace-nowrap hover:bg-white/80 hover:border-accent/40 shrink-0 transition-colors duration-state-change cursor-pointer self-end sm:self-center"
                 >
                   View Booking
                 </button>
@@ -233,7 +233,7 @@ export default function OverviewPage({ onNavigate }) {
                 <button
                   type="button"
                   onClick={() => onNavigate('orders')}
-                  className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[40px] w-full sm:w-auto px-5 py-2 rounded-xl bg-[#F7F6F3]/80 text-primary border border-black/[0.12] text-[13px] font-medium whitespace-nowrap hover:bg-white/80 hover:border-accent/40 shrink-0 transition-colors duration-state-change cursor-pointer self-start sm:self-center"
+                  className="inline-flex items-center justify-center min-h-[38px] px-4 sm:px-5 py-2 rounded-xl bg-[#F7F6F3]/80 text-primary border border-black/[0.12] text-[13px] font-medium whitespace-nowrap hover:bg-white/80 hover:border-accent/40 shrink-0 transition-colors duration-state-change cursor-pointer self-end sm:self-center"
                 >
                   View Order
                 </button>
@@ -261,7 +261,7 @@ export default function OverviewPage({ onNavigate }) {
                 <button
                   type="button"
                   onClick={() => onNavigate('orders')}
-                  className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[40px] w-full sm:w-auto px-5 py-2 rounded-xl bg-[#F7F6F3]/80 text-primary border border-black/[0.12] text-[13px] font-medium whitespace-nowrap hover:bg-white/80 hover:border-accent/40 shrink-0 transition-colors duration-state-change cursor-pointer self-start sm:self-center"
+                  className="inline-flex items-center justify-center min-h-[38px] px-4 sm:px-5 py-2 rounded-xl bg-[#F7F6F3]/80 text-primary border border-black/[0.12] text-[13px] font-medium whitespace-nowrap hover:bg-white/80 hover:border-accent/40 shrink-0 transition-colors duration-state-change cursor-pointer self-end sm:self-center"
                 >
                   View Order
                 </button>
