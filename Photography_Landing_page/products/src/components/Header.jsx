@@ -42,7 +42,6 @@ const MEGA_MENUS = {
         items: [
           ['My Wishlist', '/wishlist'],
           ['My Cart', '/cart'],
-          ['My Orders', 'orders', false, true],
           ['Order Tracking', 'orders', false, true],
         ],
       },
@@ -524,11 +523,6 @@ export default function Header() {
               >
                 <path d="M12 20S3.500 15 3.500 8.800C3.500 6.100 5.500 4.200 8 4.200c1.700 0 3.200.9 4 2.300.8-1.400 2.300-2.300 4-2.300 2.500 0 4.500 1.900 4.500 4.600C20.500 15 12 20 12 20Z" />
               </svg>
-              {isSignedIn && (
-                <span className="absolute -top-1 -right-1 bg-[#3F2512] text-white font-label-sm text-[10px] w-4 h-4 rounded-full flex items-center justify-center">
-                  {wishlistIds.length}
-                </span>
-              )}
             </button>
 
             <button

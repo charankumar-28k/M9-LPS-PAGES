@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from '../components/Icon';
+import { getUserDashboardUrl } from '../utils/dashboardUrl';
 
 const FAQ_ITEMS = [
   {
@@ -174,18 +175,18 @@ export default function ContactPage() {
             <p className="font-body-md text-body-md text-on-surface-variant">Get help choosing the right photography product</p>
             <span className="inline-flex items-center gap-1.5 font-label-lg text-label-lg text-primary mt-auto pt-2"><span>Visit Shop</span><Icon name="arrow_forward" className="text-base" /></span>
           </Link>
-          <Link className="group bg-surface-container-lowest border border-outline-variant rounded-xl p-8 flex flex-col items-start gap-4 hover:border-primary-container transition-colors duration-200" to="/orders">
+          <a className="group bg-surface-container-lowest border border-outline-variant rounded-xl p-8 flex flex-col items-start gap-4 hover:border-primary-container transition-colors duration-200" href={getUserDashboardUrl('orders')}>
             <div className="w-12 h-12 rounded-lg bg-surface-container-low border border-outline-variant flex items-center justify-center text-primary-container"><Icon name="local_shipping" /></div>
             <h3 className="font-headline-sm text-headline-sm text-on-surface group-hover:text-primary transition-colors duration-200">Order Assistance</h3>
             <p className="font-body-md text-body-md text-on-surface-variant">Get support regarding order status, delivery and product customization</p>
             <span className="inline-flex items-center gap-1.5 font-label-lg text-label-lg text-primary mt-auto pt-2"><span>Go to My Orders</span><Icon name="arrow_forward" className="text-base" /></span>
-          </Link>
-          <Link className="group bg-surface-container-lowest border border-outline-variant rounded-xl p-8 flex flex-col items-start gap-4 hover:border-primary-container transition-colors duration-200" to="/loyalty">
+          </a>
+          <a className="group bg-surface-container-lowest border border-outline-variant rounded-xl p-8 flex flex-col items-start gap-4 hover:border-primary-container transition-colors duration-200" href={getUserDashboardUrl('loyalty')}>
             <div className="w-12 h-12 rounded-lg bg-surface-container-low border border-outline-variant flex items-center justify-center text-primary-container"><Icon name="stars" /></div>
             <h3 className="font-headline-sm text-headline-sm text-on-surface group-hover:text-primary transition-colors duration-200">Loyalty Assistance</h3>
             <p className="font-body-md text-body-md text-on-surface-variant">Get help understanding your Memories 9 rewards and loyalty points</p>
             <span className="inline-flex items-center gap-1.5 font-label-lg text-label-lg text-primary mt-auto pt-2"><span>View My Loyalty</span><Icon name="arrow_forward" className="text-base" /></span>
-          </Link>
+          </a>
         </div>
       </section>
       <section className="w-full max-w-4xl mx-auto px-4 sm:px-8 py-12" id="faq">
