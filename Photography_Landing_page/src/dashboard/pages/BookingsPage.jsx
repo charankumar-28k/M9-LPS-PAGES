@@ -229,7 +229,7 @@ export default function BookingsPage({ onNavigate }) {
                   {bk.date} · {bk.venue}
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-3" onClick={(e) => e.stopPropagation()}>
+              <div className="flex flex-wrap items-center justify-end gap-3 self-end sm:self-center" onClick={(e) => e.stopPropagation()}>
                 <button
                   type="button"
                   onClick={() => setSelectedBooking(bk)}

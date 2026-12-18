@@ -124,7 +124,7 @@ export default function EnquiriesPage({ onNavigate }) {
                 <button
                   type="button"
                   onClick={() => setSelectedId(expanded ? null : enq.id)}
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-5 py-2 rounded-xl bg-[#F7F6F3]/80 text-primary border border-black/[0.12] text-[13px] font-medium whitespace-nowrap hover:bg-white/80 hover:border-accent/40 shrink-0 transition-colors duration-state-change cursor-pointer self-start sm:self-center"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-5 py-2 rounded-xl bg-[#F7F6F3]/80 text-primary border border-black/[0.12] text-[13px] font-medium whitespace-nowrap hover:bg-white/80 hover:border-accent/40 shrink-0 transition-colors duration-state-change cursor-pointer self-end sm:self-center"
                 >
                   {expanded ? 'Hide Details' : 'View Details'}
                 </button>
