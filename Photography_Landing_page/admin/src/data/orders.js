@@ -7,25 +7,42 @@ export const RM_LIST = [
   { id: 'rm-4', name: 'Ananya Rao', region: 'Trichy & Puducherry', phone: '+91 98431 44556', email: 'ananya.rm@memories9.com' },
 ];
 
-const EVENT_TYPES = ['Wedding', 'Reception', 'Engagement', 'Birthday Party', 'Corporate Gala', 'Baby Shower'];
+const EVENT_TYPES = [
+  'Wedding Photography',
+  'Pre-Wedding Shoot',
+  'Engagement Ceremony',
+  'Reception Coverage',
+  'Maternity & Newborn',
+  'Corporate Event Coverage',
+];
 const BUDGETS = ['₹1,50,000', '₹2,80,000', '₹4,50,000', '₹95,000', '₹6,00,000', '₹1,20,000'];
 const ADVANCE_AMOUNTS = ['₹50,000', '₹1,00,000', '₹1,50,000', '₹35,000', '₹2,00,000', '₹40,000'];
 const BALANCE_AMOUNTS = ['₹1,00,000', '₹1,80,000', '₹3,00,000', '₹60,000', '₹4,00,000', '₹80,000'];
 const VENUES = ['Grand Palace Convention', 'Bayview Lawn & Resort', 'Taj Coromandel Hall', 'Lotus Courtyard', 'Emerald Banquet', 'Skyline Terrace'];
 const SOURCES = ['Website', 'Instagram', 'Referral', 'Walk-in'];
 const NOTES = [
-  'Looking for full-service decor, candid photography, and catering for dinner.',
-  'Prefers pastel floral theme with live acoustic music and stage lighting.',
-  'Needs end-to-end vendor coordination and guest hospitality desk.',
-  'Requires custom stage backdrop, DJ setup, and return gift hampers.',
+  'Looking for 2-day candid wedding photography, cinematic highlight film, and heirloom flush-mount album.',
+  'Prefers editorial pre-wedding shoot with drone aerial coverage and fine-art print box.',
+  'Needs engagement ceremony coverage with lead photographer, same-day reel, and online digital gallery.',
+  'Requires full wedding + reception cinematography, 2 candid photographers, and edited photo gallery.',
+];
+const PACKAGE_TYPES = [
+  'Signature Wedding Package',
+  'Pre-Wedding Editorial Package',
+  'Candid & Cinema Package',
+];
+const SERVICE_PRESETS = [
+  ['Candid Photography', 'Cinematic Video', 'Flush-Mount Album'],
+  ['Lead Photographer', 'Drone Coverage', 'Fine-Art Print Box'],
+  ['Candid Photography', 'Same-Day Reel', 'Edited Digital Gallery'],
 ];
 
 export const DEFAULT_CHECKLIST = [
-  { id: 'chk-1', label: 'Initial customer call & requirement confirmation', done: true },
-  { id: 'chk-2', label: 'Venue & theme moodboard finalized', done: true },
-  { id: 'chk-3', label: 'Vendor quote & budget approved', done: false },
+  { id: 'chk-1', label: 'Initial customer call & shoot brief confirmation', done: true },
+  { id: 'chk-2', label: 'Photography shot-list & venue timeline finalized', done: true },
+  { id: 'chk-3', label: 'Quotation & package approved', done: false },
   { id: 'chk-4', label: 'Advance payment verified', done: false },
-  { id: 'chk-5', label: 'Final event execution & handover', done: false },
+  { id: 'chk-5', label: 'Final gallery editing & album handover', done: false },
 ];
 
 export const INITIAL_ORDERS = Array.from({ length: 9 }, (_, i) => {
@@ -52,9 +69,9 @@ export const INITIAL_ORDERS = Array.from({ length: 9 }, (_, i) => {
     notes: NOTES[i % NOTES.length],
     status: isCompletedSeed ? 'Completed' : isInProgressSeed ? 'In Progress' : ['Pending', 'New', 'In Progress'][i % 3],
     assignedRm: isCompletedSeed
-      ? { id: 'rm-1', name: 'Rohan Kulkarni', region: 'Chennai & South', assignedAt: '02 Nov 2026', note: 'Full package confirmed.' }
+      ? { id: 'rm-1', name: 'Rohan Kulkarni', region: 'Chennai & South', assignedAt: '02 Nov 2026', note: 'Full wedding photography package confirmed.' }
       : isInProgressSeed
-      ? { id: 'rm-2', name: 'Sneha Nair', region: 'Bengaluru & Kochi', assignedAt: '05 Nov 2026', note: 'Coordinate decor & catering.' }
+      ? { id: 'rm-2', name: 'Sneha Nair', region: 'Bengaluru & Kochi', assignedAt: '05 Nov 2026', note: 'Coordinate shoot schedule & camera crew.' }
       : null,
     checklist: DEFAULT_CHECKLIST.map((item, idx) => ({
       ...item,
@@ -73,12 +90,13 @@ export const INITIAL_ORDERS = Array.from({ length: 9 }, (_, i) => {
     enquiryDetails: {
       source: SOURCES[i % SOURCES.length],
       enquiryDate: dateOf(i),
-      packageType: ['Premium Full Package', 'Custom Decor + Photo', 'Standard Event Plan'][i % 3],
+      packageType: PACKAGE_TYPES[i % PACKAGE_TYPES.length],
+      selectedServices: SERVICE_PRESETS[i % SERVICE_PRESETS.length],
       specialRequests: NOTES[i % NOTES.length],
     },
     screenshots: [
       { id: `ss-${i}-1`, title: 'Payment Receipt Screenshot', uploadedAt: dateOf(i), type: 'Payment Proof' },
-      { id: `ss-${i}-2`, title: 'Event Decor Reference', uploadedAt: dateOf(i + 1), type: 'Enquiry Attachment' },
+      { id: `ss-${i}-2`, title: 'Photography Moodboard Reference', uploadedAt: dateOf(i + 1), type: 'Enquiry Attachment' },
     ],
   };
 });
