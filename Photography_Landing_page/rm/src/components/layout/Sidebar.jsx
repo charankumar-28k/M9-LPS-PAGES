@@ -149,7 +149,7 @@ export default function Sidebar({ isOpen, onClose }) {
 
                 <NavLink to="/tasks" onClick={onClose} className={navLinkClass}>
                   <CheckSquare className="w-4 h-4 shrink-0" />
-                  <span className="font-label text-label-md">Tasks &amp; Reminders</span>
+                  <span className="font-label text-label-md">Reminders &amp; Tasks</span>
                 </NavLink>
               </>
             )}

@@ -36,12 +36,8 @@ import {
 
 const SEGMENT_TABS = [
   'All Customers',
-  'New Leads',
-  'Active Customers',
-  'Proposal Sent',
-  'Booked Customers',
-  'Returning Customers',
-  'Inactive Customers',
+  'Confirmed',
+  'Completed',
 ];
 
 const SEGMENT_BADGE = {
@@ -159,11 +155,11 @@ export default function CustomersPage() {
 
   // Segment tab counts
   const segmentCounts = useMemo(() => {
-    const map = { 'All Customers': enrichedCustomers.length };
-    SEGMENT_TABS.slice(1).forEach((seg) => {
-      map[seg] = enrichedCustomers.filter((c) => c._segment === seg).length;
-    });
-    return map;
+    return {
+      'All Customers': enrichedCustomers.length,
+      Confirmed: enrichedCustomers.filter((c) => c._statusLabel === 'Confirmed').length,
+      Completed: enrichedCustomers.filter((c) => c._statusLabel === 'Completed').length,
+    };
   }, [enrichedCustomers]);
 
   const uniqueLocations = useMemo(
@@ -203,7 +199,7 @@ export default function CustomersPage() {
   const filteredCustomers = useMemo(() => {
     const q = (localSearch || searchQuery).trim().toLowerCase();
     const list = enrichedCustomers.filter((c) => {
-      if (activeSegment !== 'All Customers' && c._segment !== activeSegment) {
+      if (activeSegment !== 'All Customers' && c._statusLabel !== activeSegment) {
         return false;
       }
       if (locationFilter !== 'All' && c.city !== locationFilter) return false;
@@ -317,7 +313,7 @@ export default function CustomersPage() {
               ))}
             </div>
 
-            {isAdmin ? (
+            {isAdmin && (
               <button
                 type="button"
                 onClick={() => setAddModalOpen(true)}
@@ -326,24 +322,11 @@ export default function CustomersPage() {
                 <Plus className="w-4 h-4" />
                 <span className="font-label text-label-md font-semibold">Add New Customer</span>
               </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() =>
-                  showToast('Customer registration request sent to Studio Admin')
-                }
-                className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-full border border-champagne-gold text-champagne-gold-deep hover:bg-champagne-gold-tint transition-colors duration-state-change shrink-0"
-              >
-                <UserPlus className="w-4 h-4" />
-                <span className="font-label text-label-md font-semibold">
-                  Request New Customer
-                </span>
-              </button>
             )}
           </div>
 
           {/* Search & Filters */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-gutter-sm items-end pt-gutter-sm border-t border-light-outline">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-sm items-end pt-gutter-sm border-t border-light-outline">
             <div className="lg:col-span-2 relative">
               <Search className="w-4 h-4 text-light-on-surface-variant absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
@@ -357,60 +340,6 @@ export default function CustomersPage() {
                 aria-label="Search customers"
                 className="w-full pl-10 pr-4 py-2 rounded-full bg-light-surface-container-high border border-light-outline text-body-sm focus:border-champagne-gold focus:ring-champagne-gold"
               />
-            </div>
-
-            <div>
-              <select
-                value={locationFilter}
-                onChange={(e) => {
-                  setLocationFilter(e.target.value);
-                  setCurrentPage(1);
-                }}
-                aria-label="Filter by location"
-                className="w-full rounded-md border-light-outline text-body-sm focus:border-champagne-gold focus:ring-champagne-gold"
-              >
-                <option value="All">All Locations</option>
-                {uniqueLocations.map((loc) => (
-                  <option key={loc} value={loc}>
-                    {loc}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <select
-                value={bookingStatusFilter}
-                onChange={(e) => {
-                  setBookingStatusFilter(e.target.value);
-                  setCurrentPage(1);
-                }}
-                aria-label="Filter by booking status"
-                className="w-full rounded-md border-light-outline text-body-sm focus:border-champagne-gold focus:ring-champagne-gold"
-              >
-                <option value="All">All Booking Status</option>
-                <option value="Booked">Has Confirmed Booking</option>
-                <option value="Unbooked">No Booking Yet</option>
-              </select>
-            </div>
-
-            <div>
-              <select
-                value={rmFilter}
-                onChange={(e) => {
-                  setRmFilter(e.target.value);
-                  setCurrentPage(1);
-                }}
-                aria-label="Filter by assigned RM"
-                className="w-full rounded-md border-light-outline text-body-sm focus:border-champagne-gold focus:ring-champagne-gold"
-              >
-                <option value="All">All RMs</option>
-                {uniqueRms.map((rm) => (
-                  <option key={rm} value={rm}>
-                    {rm}
-                  </option>
-                ))}
-              </select>
             </div>
 
             <div>

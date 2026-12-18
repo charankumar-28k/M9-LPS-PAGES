@@ -1,21 +1,24 @@
-import { IndianRupee, Repeat, UserPlus, Users } from 'lucide-react';
+import { IndianRupee, UserPlus, Users } from 'lucide-react';
 import { formatInr } from '../../utils/customerUtils';
 
 export default function CustomerSummaryCards({
   totalCustomers,
   newCustomers,
-  returningCustomers,
   totalBookedRevenue,
   onSelectSegment,
 }) {
   const cards = [
     {
-      id: 'New Leads',
+      id: 'All Customers',
       label: 'New Customers',
       description: 'Fresh leads awaiting booking',
       value: newCustomers,
       icon: UserPlus,
-      iconClass: 'bg-[#E8F0FE] text-[#3B6FC4]',
+      cardClass: 'bg-[#E8F0FE] border-[#C6DAF9] hover:border-[#3B6FC4]',
+      titleClass: 'text-[#1E4B94]',
+      descClass: 'text-[#3B6FC4]',
+      valueClass: 'text-[#1E4B94]',
+      iconClass: 'bg-white/80 text-[#1D5FBF]',
     },
     {
       id: 'All Customers',
@@ -23,30 +26,30 @@ export default function CustomerSummaryCards({
       description: 'Profiles in your directory',
       value: totalCustomers,
       icon: Users,
-      iconClass: 'bg-[#F8F9FA] text-[#64748B]',
+      cardClass: 'bg-[#FFF3D8] border-[#FDE68A] hover:border-[#D97706]',
+      titleClass: 'text-[#956716]',
+      descClass: 'text-[#B45309]',
+      valueClass: 'text-[#956716]',
+      iconClass: 'bg-white/80 text-[#B45309]',
     },
     {
-      id: 'Returning Customers',
-      label: 'Returning Customers',
-      description: 'Repeat studio clients',
-      value: returningCustomers,
-      icon: Repeat,
-      iconClass: 'bg-success-tint text-on-success-tint',
-    },
-    {
-      id: 'Booked Customers',
+      id: 'Completed',
       label: 'Total Booked Revenue',
       description: 'Confirmed bookings only',
       value: formatInr(totalBookedRevenue),
       icon: IndianRupee,
-      iconClass: 'bg-champagne-gold-tint text-champagne-gold-deep',
+      cardClass: 'bg-[#E5F5ED] border-[#B7E4C7] hover:border-[#176B42]',
+      titleClass: 'text-[#176B42]',
+      descClass: 'text-[#218653]',
+      valueClass: 'text-[#176B42]',
+      iconClass: 'bg-white/80 text-[#176B42]',
     },
   ];
 
   return (
     <section
       aria-label="Customer Directory Summary"
-      className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md"
+      className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md"
     >
       {cards.map((card) => {
         const Icon = card.icon;
@@ -55,10 +58,10 @@ export default function CustomerSummaryCards({
             key={card.label}
             type="button"
             onClick={() => onSelectSegment?.(card.id)}
-            className="text-left bg-light-surface-container rounded-lg border border-light-outline p-gutter-md shadow-sm hover:-translate-y-1 hover:scale-[1.015] hover:shadow-lg hover:border-champagne-gold transition-all duration-state-change ease-state-change flex flex-col justify-between gap-gutter-sm"
+            className={`text-left rounded-lg border p-gutter-md shadow-sm hover:-translate-y-1 hover:scale-[1.015] hover:shadow-lg transition-all duration-state-change ease-state-change flex flex-col justify-between gap-gutter-sm ${card.cardClass}`}
           >
             <div className="flex items-start justify-between gap-gutter-sm w-full">
-              <span className="font-title text-title-md text-light-on-surface">
+              <span className={`font-title text-title-md ${card.titleClass}`}>
                 {card.label}
               </span>
               <span
@@ -68,10 +71,10 @@ export default function CustomerSummaryCards({
               </span>
             </div>
             <div>
-              <p className="font-title text-headline-lg font-normal tracking-tight text-light-on-surface tabular-nums">
+              <p className={`font-title text-headline-lg font-normal tracking-tight tabular-nums ${card.valueClass}`}>
                 {card.value}
               </p>
-              <p className="font-body text-body-sm text-light-on-surface-variant">
+              <p className={`font-body text-body-sm ${card.descClass}`}>
                 {card.description}
               </p>
             </div>

@@ -5,7 +5,13 @@ import UpcomingEventCard from '../components/dashboard/UpcomingEventCard';
 import FollowUpCard from '../components/dashboard/FollowUpCard';
 import { useApp } from '../context/AppContext';
 import { TODAYS_FOLLOWUP, UPCOMING_EVENT } from '../data/dashboardData';
-import { getLocalDateStr } from '../utils/followUpUtils';
+import {
+  classifyFollowUp,
+  formatDateDisplay,
+  formatTime12h,
+  getLocalDateStr,
+  offsetDateStr,
+} from '../utils/followUpUtils';
 
 export default function DashboardOverview() {
   const { enquiries, bookings, followUps, quotations, searchQuery } = useApp();
@@ -148,13 +154,44 @@ export default function DashboardOverview() {
   }, [enquiries, searchQuery]);
 
   const pendingReminders = useMemo(() => {
+    const now = new Date();
+    const todayStr = getLocalDateStr(now);
+    const tomorrowStr = offsetDateStr(1);
+
+    const getUrgencyRank = (f) => {
+      if (f.scheduledDate === todayStr) return 0;
+      if (f.scheduledDate === tomorrowStr) return 1;
+      if (classifyFollowUp(f, now) === 'overdue') return 2;
+      return 3;
+    };
+
     return followUps
       .filter((f) => f.status === 'Pending' && f.reminderNotification !== false)
       .slice()
       .sort((a, b) => {
+        const rankCmp = getUrgencyRank(a) - getUrgencyRank(b);
+        if (rankCmp !== 0) return rankCmp;
         const dateCmp = (a.scheduledDate || '').localeCompare(b.scheduledDate || '');
         if (dateCmp !== 0) return dateCmp;
         return (a.scheduledTime || '').localeCompare(b.scheduledTime || '');
+      })
+      .map((f) => {
+        const bucket = classifyFollowUp(f, now);
+        const deadlineLabel =
+          f.scheduledDate === todayStr
+            ? 'Due Today'
+            : f.scheduledDate === tomorrowStr
+            ? 'Due Tomorrow'
+            : bucket === 'overdue'
+            ? 'Overdue'
+            : 'Upcoming';
+        return {
+          ...f,
+          deadlineLabel,
+          dueTime: f.scheduledDate
+            ? `${formatDateDisplay(f.scheduledDate)} · ${formatTime12h(f.scheduledTime)}`
+            : f.dueTime,
+        };
       });
   }, [followUps]);
 

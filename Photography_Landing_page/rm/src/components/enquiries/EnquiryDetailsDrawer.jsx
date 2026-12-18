@@ -672,59 +672,6 @@ export default function EnquiryDetailsDrawer({
               </div>
             )}
           </section>
-
-          {/* 5. FOLLOW-UP INFORMATION */}
-          <section className="rounded-lg border border-light-outline p-gutter-md">
-            <h3 className="font-label text-label-md text-champagne-gold-deep uppercase tracking-wider mb-gutter-sm">
-              Follow-up Information
-            </h3>
-            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm text-body-sm mb-gutter-md">
-              <div>
-                <dt className="text-light-on-surface-variant">Last Contacted Date</dt>
-                <dd className="text-light-on-surface">
-                  {enquiry.lastContactedDate || 'Not contacted yet'}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-light-on-surface-variant">Next Follow-up Date</dt>
-                <dd className="text-light-on-surface">
-                  {activeFollowUp
-                    ? activeFollowUp.dueTime
-                    : enquiry.nextFollowUpDate || 'Not scheduled'}
-                </dd>
-              </div>
-              <div className="sm:col-span-2">
-                <dt className="text-light-on-surface-variant">Communication Notes</dt>
-                <dd className="text-light-on-surface">
-                  {activeFollowUp ? activeFollowUp.note : enquiry.notes}
-                </dd>
-              </div>
-            </dl>
-
-            <h4 className="font-title text-title-md text-light-on-surface mb-gutter-xs">
-              Previous Interaction History
-            </h4>
-            {history.length === 0 ? (
-              <p className="font-body text-body-sm text-light-on-surface-variant">
-                No previous interactions logged for this enquiry yet.
-              </p>
-            ) : (
-              <div className="flex flex-col gap-gutter-xs">
-                {history.map((item) => (
-                  <div
-                    key={item.id}
-                    className="p-gutter-sm rounded-md bg-light-surface-container-high border border-light-outline text-body-sm"
-                  >
-                    <div className="flex items-center justify-between text-label-sm text-champagne-gold-deep">
-                      <span>{item.channel}</span>
-                      <span>{item.timestamp}</span>
-                    </div>
-                    <p className="text-light-on-surface mt-0.5">{item.summary}</p>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
         </div>
       </aside>
     </div>

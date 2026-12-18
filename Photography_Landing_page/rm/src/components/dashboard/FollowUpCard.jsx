@@ -15,17 +15,31 @@ export default function FollowUpCard({ followUp, reminders = [] }) {
   };
 
   const timeBadge = followUp.dueTime || followUp.time || 'Scheduled';
-  const extraReminders = reminders.slice(1, 3);
+  const deadlineLabel = followUp.deadlineLabel || '';
+  const extraReminders = reminders.slice(1, 4);
 
   return (
     <article className="bg-light-surface-container rounded-lg border border-light-outline p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
       <header className="flex items-start justify-between gap-gutter-sm">
         <div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 flex-wrap">
             <Bell className="w-4 h-4 text-champagne-gold-deep" />
             <h2 className="font-title text-title-lg text-light-on-surface">
               Follow-up Reminder
             </h2>
+            {deadlineLabel && (
+              <span
+                className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                  deadlineLabel === 'Overdue'
+                    ? 'bg-[#FCE4E4] text-[#C45151]'
+                    : deadlineLabel === 'Due Today'
+                    ? 'bg-[#FFF3D8] text-[#956716]'
+                    : 'bg-[#E8F0FE] text-[#1D5FBF]'
+                }`}
+              >
+                {deadlineLabel}
+              </span>
+            )}
           </div>
           <p className="font-body text-body-sm text-light-on-surface-variant mt-0.5">
             {followUp.customer} · {followUp.enquiryId}
@@ -52,6 +66,7 @@ export default function FollowUpCard({ followUp, reminders = [] }) {
                 {rem.customer} · {rem.channel}
               </span>
               <span className="text-[#888888] shrink-0 tabular-nums">
+                {rem.deadlineLabel ? `${rem.deadlineLabel} · ` : ''}
                 {rem.dueTime}
               </span>
             </div>

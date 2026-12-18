@@ -10,6 +10,8 @@ import {
   Clock,
   CreditCard,
   Download,
+  Edit3,
+  Eye,
   MapPin,
   Maximize2,
   RotateCcw,
@@ -39,6 +41,7 @@ export default function BookingTrackPage() {
     toggleBookingStageDelay,
     recordBookingPayment,
     verifyBalancePayment,
+    updateBookingAdditionalPayment,
     verifyBookingAdditionalPayment,
   } = useApp();
   const { user } = useAuth();
@@ -69,6 +72,21 @@ export default function BookingTrackPage() {
     method: 'UPI',
     reference: '',
     remarks: '',
+    proofName: '',
+    proofDataUrl: '',
+  });
+
+  const [previewPayment, setPreviewPayment] = useState(null);
+  const [editingPaymentId, setEditingPaymentId] = useState(null);
+  const [editPayError, setEditPayError] = useState('');
+  const [editPayForm, setEditPayForm] = useState({
+    amount: '',
+    date: getLocalDateStr(),
+    method: 'UPI',
+    reference: '',
+    remarks: '',
+    proofName: '',
+    proofDataUrl: undefined,
   });
 
   const booking = useMemo(
@@ -152,37 +170,18 @@ export default function BookingTrackPage() {
     setRevertReason('');
   };
 
-  const handlePayProofFileChange = (e) => {
+  const handleBalanceProofFileChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      setPayForm((prev) => ({
+      setBalanceForm((prev) => ({
         ...prev,
         proofName: file.name,
         proofDataUrl: typeof reader.result === 'string' ? reader.result : '',
       }));
     };
     reader.readAsDataURL(file);
-  };
-
-  const handleRecordPayment = (e) => {
-    e.preventDefault();
-    setPayError('');
-    const res = recordBookingPayment(booking.id, payForm, user?.name, user?.role);
-    if (!res.success) {
-      setPayError(res.error);
-      return;
-    }
-    setPayForm({
-      amount: '',
-      date: getLocalDateStr(),
-      method: 'UPI',
-      reference: '',
-      proofName: '',
-      proofDataUrl: '',
-    });
-    setShowPayForm(false);
   };
 
   const handleOpenBalanceVerify = () => {
@@ -193,6 +192,8 @@ export default function BookingTrackPage() {
       method: 'UPI',
       reference: '',
       remarks: 'Final balance payment received & verified',
+      proofName: '',
+      proofDataUrl: '',
     });
     setShowBalanceVerifyForm((prev) => !prev);
   };
@@ -206,6 +207,51 @@ export default function BookingTrackPage() {
       return;
     }
     setShowBalanceVerifyForm(false);
+  };
+
+  const startEditingPayment = (pay) => {
+    setEditPayError('');
+    setEditingPaymentId(pay.id);
+    setEditPayForm({
+      amount: String(pay.amount || ''),
+      date: pay.date || getLocalDateStr(),
+      method: pay.method || 'UPI',
+      reference: pay.reference || '',
+      remarks: pay.remarks || '',
+      proofName: pay.proofName || '',
+      proofDataUrl: pay.proofDataUrl || '',
+    });
+  };
+
+  const handleEditPayProofFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      setEditPayForm((prev) => ({
+        ...prev,
+        proofName: file.name,
+        proofDataUrl: typeof reader.result === 'string' ? reader.result : '',
+      }));
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSaveEditPayment = (e) => {
+    e.preventDefault();
+    setEditPayError('');
+    const res = updateBookingAdditionalPayment(
+      booking.id,
+      editingPaymentId,
+      editPayForm,
+      user?.name,
+      user?.role
+    );
+    if (!res?.success) {
+      setEditPayError(res?.error || 'Could not update payment.');
+      return;
+    }
+    setEditingPaymentId(null);
   };
 
   const deliveredStageMeta =
@@ -720,6 +766,16 @@ export default function BookingTrackPage() {
                   }
                   className="rounded-md border-[#B7E4C7] bg-white text-[13px]"
                 />
+                <label className="inline-flex items-center gap-1.5 text-[12px] text-[#292929] cursor-pointer px-3 py-1.5 rounded-full bg-white border border-[#B7E4C7] hover:border-[#176B42]">
+                  <Upload className="w-3.5 h-3.5 text-[#176B42]" />
+                  <span>{balanceForm.proofName || 'Upload Balance Payment Screenshot (optional)'}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleBalanceProofFileChange}
+                  />
+                </label>
                 <button
                   type="submit"
                   className="py-1.5 rounded-full bg-[#176B42] text-white text-[12px] font-semibold hover:opacity-90"
@@ -729,132 +785,168 @@ export default function BookingTrackPage() {
               </form>
             )}
 
-            <button
-              type="button"
-              onClick={() => setShowPayForm((p) => !p)}
-              className="w-full py-2 rounded-full bg-[#F8F2E8] border border-[#C5A46D] text-[13px] font-semibold text-[#292929] hover:bg-[#F3E5D0]"
-            >
-              {showPayForm ? 'Cancel' : '+ Enter Remaining Payment & Upload Proof'}
-            </button>
-
-            {showPayForm && (
-              <form
-                onSubmit={handleRecordPayment}
-                className="rounded-md bg-[#F8F9FA] border border-[#E5E7EB] p-3 flex flex-col gap-2"
-              >
-                {payError && <span className="text-[12px] text-[#C45151]">{payError}</span>}
-                <input
-                  type="number"
-                  min="1"
-                  required
-                  placeholder="Remaining Amount Received (INR) *"
-                  value={payForm.amount}
-                  onChange={(e) => setPayForm({ ...payForm, amount: e.target.value })}
-                  className="rounded-md border-[#E5E7EB] bg-white text-[13px]"
-                />
-                <input
-                  type="text"
-                  required
-                  placeholder="Transaction Reference *"
-                  value={payForm.reference}
-                  onChange={(e) => setPayForm({ ...payForm, reference: e.target.value })}
-                  className="rounded-md border-[#E5E7EB] bg-white text-[13px]"
-                />
-                <div className="grid grid-cols-2 gap-2">
-                  <select
-                    value={payForm.method}
-                    onChange={(e) => setPayForm({ ...payForm, method: e.target.value })}
-                    className="rounded-md border-[#E5E7EB] bg-white text-[13px]"
-                  >
-                    <option>UPI</option>
-                    <option>Bank Transfer</option>
-                    <option>Card</option>
-                    <option>Cash</option>
-                  </select>
-                  <input
-                    type="date"
-                    value={payForm.date}
-                    onChange={(e) => setPayForm({ ...payForm, date: e.target.value })}
-                    className="rounded-md border-[#E5E7EB] bg-white text-[13px]"
-                  />
-                </div>
-                <label className="inline-flex items-center gap-1.5 text-[12px] text-[#292929] cursor-pointer px-3 py-1.5 rounded-full bg-white border border-[#EAE5DC] hover:border-[#C5A46D]">
-                  <Upload className="w-3.5 h-3.5 text-[#C5A46D]" />
-                  <span>{payForm.proofName || 'Upload Remaining Payment Screenshot'}</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={handlePayProofFileChange}
-                  />
-                </label>
-                <button
-                  type="submit"
-                  className="py-1.5 rounded-full bg-[#252525] text-white text-[12px] font-semibold"
-                >
-                  Save Remaining Payment
-                </button>
-              </form>
-            )}
-
             {(progressRecord.additionalPayments || []).length > 0 && (
               <div className="flex flex-col gap-2 pt-1">
-                {progressRecord.additionalPayments.map((pay) => (
-                  <div
-                    key={pay.id}
-                    className="p-2.5 rounded-md border border-[#EAE5DC] text-[12px] flex flex-col gap-2"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div>
-                        <strong className="text-[#292929] tabular-nums">
-                          {formatInr(pay.amount)} · {pay.method}
-                        </strong>
-                        <span className="block text-[#888888]">
-                          {pay.date} · Ref: {pay.reference}
-                        </span>
+                {progressRecord.additionalPayments.map((pay) => {
+                  const isEditingThis = editingPaymentId === pay.id;
+                  return (
+                    <div
+                      key={pay.id}
+                      className="p-2.5 rounded-md border border-[#EAE5DC] text-[12px] flex flex-col gap-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <strong className="text-[#292929] tabular-nums">
+                            {formatInr(pay.amount)} · {pay.method}
+                          </strong>
+                          <span className="block text-[#888888]">
+                            {pay.date} · Ref: {pay.reference}
+                          </span>
+                        </div>
+                        {pay.verified ? (
+                          <span className="px-2 py-0.5 rounded-full bg-[#DDF3E5] text-[#176B42] font-semibold">
+                            Verified
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              verifyBookingAdditionalPayment(
+                                booking.id,
+                                pay.id,
+                                user?.name,
+                                user?.role,
+                                user?.id || user?.email
+                              )
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#218653] text-white font-semibold"
+                          >
+                            <ShieldCheck className="w-3 h-3" /> Verify Remaining Payment
+                          </button>
+                        )}
                       </div>
-                      {pay.verified ? (
-                        <span className="px-2 py-0.5 rounded-full bg-[#DDF3E5] text-[#176B42] font-semibold">
-                          Verified
-                        </span>
-                      ) : (
+
+                      <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[#EAE5DC]">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewPayment(pay)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FAF9F6] border border-[#EAE5DC] text-[#292929] hover:border-[#C5A46D]"
+                        >
+                          <Eye className="w-3 h-3 text-[#C5A46D]" /> Preview
+                        </button>
                         <button
                           type="button"
                           onClick={() =>
-                            verifyBookingAdditionalPayment(
-                              booking.id,
-                              pay.id,
-                              user?.name,
-                              user?.role,
-                              user?.id || user?.email
-                            )
+                            isEditingThis ? setEditingPaymentId(null) : startEditingPayment(pay)
                           }
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#218653] text-white font-semibold"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-[#EAE5DC] text-[#292929] hover:border-[#C5A46D]"
                         >
-                          <ShieldCheck className="w-3 h-3" /> Verify Remaining Payment
+                          <Edit3 className="w-3 h-3 text-[#64748B]" />{' '}
+                          {isEditingThis ? 'Cancel Edit' : 'Edit'}
                         </button>
+                        {pay.proofDataUrl && (
+                          <a
+                            href={pay.proofDataUrl}
+                            download={pay.proofName || `payment-${pay.id}.png`}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-[#EAE5DC] text-[#292929] hover:border-[#C5A46D]"
+                          >
+                            <Download className="w-3 h-3" /> Download
+                          </a>
+                        )}
+                      </div>
+
+                      {isEditingThis && (
+                        <form
+                          onSubmit={handleSaveEditPayment}
+                          className="rounded-md bg-[#FAF9F6] border border-[#EAE5DC] p-2.5 flex flex-col gap-2 mt-1"
+                        >
+                          {editPayError && (
+                            <span className="text-[12px] text-[#C45151]">{editPayError}</span>
+                          )}
+                          <input
+                            type="number"
+                            min="1"
+                            required
+                            placeholder="Amount (INR) *"
+                            value={editPayForm.amount}
+                            onChange={(e) =>
+                              setEditPayForm({ ...editPayForm, amount: e.target.value })
+                            }
+                            className="rounded-md border-[#EAE5DC] bg-white text-[12px]"
+                          />
+                          <div className="grid grid-cols-2 gap-2">
+                            <select
+                              value={editPayForm.method}
+                              onChange={(e) =>
+                                setEditPayForm({ ...editPayForm, method: e.target.value })
+                              }
+                              className="rounded-md border-[#EAE5DC] bg-white text-[12px]"
+                            >
+                              <option>UPI</option>
+                              <option>Bank Transfer</option>
+                              <option>Card</option>
+                              <option>Cash</option>
+                            </select>
+                            <input
+                              type="date"
+                              value={editPayForm.date}
+                              onChange={(e) =>
+                                setEditPayForm({ ...editPayForm, date: e.target.value })
+                              }
+                              className="rounded-md border-[#EAE5DC] bg-white text-[12px]"
+                            />
+                          </div>
+                          <input
+                            type="text"
+                            required
+                            placeholder="Transaction Reference *"
+                            value={editPayForm.reference}
+                            onChange={(e) =>
+                              setEditPayForm({ ...editPayForm, reference: e.target.value })
+                            }
+                            className="rounded-md border-[#EAE5DC] bg-white text-[12px]"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Remarks (optional)"
+                            value={editPayForm.remarks}
+                            onChange={(e) =>
+                              setEditPayForm({ ...editPayForm, remarks: e.target.value })
+                            }
+                            className="rounded-md border-[#EAE5DC] bg-white text-[12px]"
+                          />
+                          <label className="inline-flex items-center gap-1.5 text-[11px] text-[#292929] cursor-pointer px-2.5 py-1 rounded-full bg-white border border-[#EAE5DC] hover:border-[#C5A46D]">
+                            <Upload className="w-3 h-3 text-[#C5A46D]" />
+                            <span>
+                              {editPayForm.proofName || 'Upload / Replace Screenshot (optional)'}
+                            </span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={handleEditPayProofFileChange}
+                            />
+                          </label>
+                          <div className="flex justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setEditingPaymentId(null)}
+                              className="px-3 py-1 rounded-full border border-[#EAE5DC] bg-white text-[11px]"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="submit"
+                              className="px-3 py-1 rounded-full bg-[#176B42] text-white text-[11px] font-semibold"
+                            >
+                              Save Changes
+                            </button>
+                          </div>
+                        </form>
                       )}
                     </div>
-                    {pay.proofDataUrl && (
-                      <div className="flex items-center gap-2 pt-1 border-t border-[#EAE5DC]">
-                        <button
-                          type="button"
-                          onClick={() => setPreviewProofUrl(pay.proofDataUrl)}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-[#EAE5DC] text-[#292929]"
-                        >
-                          <Maximize2 className="w-3 h-3" /> Preview Proof
-                        </button>
-                        <a
-                          href={pay.proofDataUrl}
-                          download={pay.proofName || `payment-${pay.id}.png`}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-[#EAE5DC] text-[#292929]"
-                        >
-                          <Download className="w-3 h-3" /> Download
-                        </a>
-                      </div>
-                    )}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </section>
@@ -1013,6 +1105,104 @@ export default function BookingTrackPage() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Payment Details Preview Modal */}
+      {previewPayment && (
+        <div
+          className="fixed inset-0 z-[60] bg-black/50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setPreviewPayment(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-[14px] border border-[#EAE5DC] shadow-2xl max-w-lg w-full overflow-hidden flex flex-col"
+          >
+            <div className="flex items-center justify-between px-gutter-lg py-gutter-md border-b border-[#EAE5DC] bg-[#FAF9F6]">
+              <div>
+                <span className="text-[11px] font-semibold text-[#C5A46D] uppercase tracking-wider">
+                  {previewPayment.id}
+                </span>
+                <h3 className="text-[16px] font-semibold text-[#292929]">
+                  Payment Preview
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewPayment(null)}
+                aria-label="Close payment preview"
+                className="p-1.5 rounded-full text-[#888888] hover:bg-[#EAE5DC]/40"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-gutter-lg flex flex-col gap-3 text-[13px]">
+              <dl className="grid grid-cols-2 gap-3 rounded-lg bg-[#FAF9F6] border border-[#EAE5DC] p-3">
+                <div>
+                  <dt className="text-[11px] text-[#888888]">Amount</dt>
+                  <dd className="font-semibold text-[#292929] tabular-nums">
+                    {formatInr(previewPayment.amount)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[11px] text-[#888888]">Status</dt>
+                  <dd className="font-semibold text-[#176B42]">
+                    {previewPayment.verified ? 'Verified' : 'Pending Verification'}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[11px] text-[#888888]">Method</dt>
+                  <dd className="text-[#292929]">{previewPayment.method}</dd>
+                </div>
+                <div>
+                  <dt className="text-[11px] text-[#888888]">Date</dt>
+                  <dd className="text-[#292929] tabular-nums">{previewPayment.date}</dd>
+                </div>
+                <div className="col-span-2">
+                  <dt className="text-[11px] text-[#888888]">Transaction Reference</dt>
+                  <dd className="text-[#292929] font-medium">{previewPayment.reference}</dd>
+                </div>
+                {previewPayment.remarks && (
+                  <div className="col-span-2">
+                    <dt className="text-[11px] text-[#888888]">Remarks</dt>
+                    <dd className="text-[#292929]">{previewPayment.remarks}</dd>
+                  </div>
+                )}
+                {previewPayment.verifiedBy && (
+                  <div className="col-span-2">
+                    <dt className="text-[11px] text-[#888888]">Verified By</dt>
+                    <dd className="text-[#292929]">
+                      {previewPayment.verifiedBy}
+                      {previewPayment.verifiedAt ? ` · ${previewPayment.verifiedAt}` : ''}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+
+              {previewPayment.proofDataUrl ? (
+                <div className="rounded-lg border border-[#EAE5DC] p-2 bg-[#FAF9F6] flex flex-col gap-2">
+                  <img
+                    src={previewPayment.proofDataUrl}
+                    alt="Payment proof"
+                    className="w-full max-h-[300px] object-contain rounded"
+                  />
+                  <div className="flex justify-end">
+                    <a
+                      href={previewPayment.proofDataUrl}
+                      download={previewPayment.proofName || `payment-${previewPayment.id}.png`}
+                      className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white border border-[#EAE5DC] text-[12px] text-[#292929]"
+                    >
+                      <Download className="w-3.5 h-3.5" /> Download Screenshot
+                    </a>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-[12px] text-[#888888]">No payment screenshot uploaded.</p>
+              )}
+            </div>
+          </div>
         </div>
       )}
 

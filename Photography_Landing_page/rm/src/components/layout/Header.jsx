@@ -94,8 +94,8 @@ const PAGE_META = {
     subtitle: 'Chronological log of calls, WhatsApp chats, and emails.',
   },
   '/tasks': {
-    breadcrumb: 'Tasks & Reminders',
-    title: 'Tasks & Reminders',
+    breadcrumb: 'Reminders & Tasks',
+    title: 'Reminders & Tasks',
     subtitle: 'Your daily action items and studio preparation checklists.',
   },
   '/notifications': {

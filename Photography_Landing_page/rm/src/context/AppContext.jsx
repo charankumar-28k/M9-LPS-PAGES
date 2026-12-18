@@ -1959,7 +1959,7 @@ export function AppProvider({ children }) {
   const verifyBalancePayment = useCallback(
     (
       bookingId,
-      { amount, date, method, reference, remarks },
+      { amount, date, method, reference, remarks, proofName, proofDataUrl },
       actorName,
       actorRole
     ) => {
@@ -1989,6 +1989,8 @@ export function AppProvider({ children }) {
           method: method || 'UPI',
           reference: reference.trim(),
           remarks: (remarks || '').trim(),
+          proofName: proofName || '',
+          proofDataUrl: proofDataUrl || '',
           verified: true,
           verifiedBy: actorName || profile.name,
           verifiedAt: timestamp,
@@ -2017,6 +2019,57 @@ export function AppProvider({ children }) {
         };
       });
       showToast(`Balance payment of ₹${amt.toLocaleString('en-IN')} verified and confirmed`);
+      return { success: true };
+    },
+    [getBookingProgress, profile.name, showToast]
+  );
+
+  const updateBookingAdditionalPayment = useCallback(
+    (bookingId, paymentId, patch, actorName, actorRole) => {
+      if (actorRole !== 'Admin' && actorRole !== 'RM') {
+        showToast('Only an authorized CRM Manager can edit payments');
+        return { success: false, error: 'Unauthorized' };
+      }
+      const amt = Number(patch.amount);
+      if (!amt || amt <= 0) {
+        return { success: false, error: 'Enter a valid payment amount.' };
+      }
+      if (!patch.reference?.trim()) {
+        return { success: false, error: 'Transaction reference is required.' };
+      }
+      const now = new Date();
+      const timestamp = `${getLocalDateStr(now)} · ${now.toLocaleTimeString('en-IN', {
+        hour: '2-digit',
+        minute: '2-digit',
+      })}`;
+
+      setBookingProgressMap((prev) => {
+        const base = prev[bookingId] || getBookingProgress(bookingId);
+        const updatedList = (base.additionalPayments || []).map((p) =>
+          p.id === paymentId
+            ? {
+                ...p,
+                amount: amt,
+                date: patch.date || p.date,
+                method: patch.method || p.method,
+                reference: patch.reference.trim(),
+                remarks: (patch.remarks ?? p.remarks ?? '').trim(),
+                proofName: patch.proofName !== undefined ? patch.proofName : p.proofName,
+                proofDataUrl: patch.proofDataUrl !== undefined ? patch.proofDataUrl : p.proofDataUrl,
+                updatedBy: actorName || profile.name,
+                updatedAt: timestamp,
+              }
+            : p
+        );
+        return {
+          ...prev,
+          [bookingId]: {
+            ...base,
+            additionalPayments: updatedList,
+          },
+        };
+      });
+      showToast('Payment details updated');
       return { success: true };
     },
     [getBookingProgress, profile.name, showToast]
@@ -2103,6 +2156,7 @@ export function AppProvider({ children }) {
     toggleBookingStageDelay,
     recordBookingPayment,
     verifyBalancePayment,
+    updateBookingAdditionalPayment,
     verifyBookingAdditionalPayment,
     addEnquiry,
     addCustomer,
