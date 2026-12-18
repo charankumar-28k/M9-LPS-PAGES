@@ -6,6 +6,7 @@ export default function SelectExperiencePage({
   userEmail,
   onSelectExperience,
   onOpenDashboard,
+  onGoLanding,
   onSignOut,
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -33,14 +34,19 @@ export default function SelectExperiencePage({
     <div className="min-h-screen flex flex-col bg-soft-cream-ivory text-dark-roast-charcoal font-body">
       {/* Top Bar */}
       <header className="relative z-20 w-full px-5 sm:px-10 py-4 flex items-center justify-between gap-4 bg-pure-white border-b border-soft-sand-beige">
-        <div className="text-left">
+        <button
+          type="button"
+          onClick={() => (onGoLanding ? onGoLanding() : window.location.assign('/?home=1'))}
+          aria-label="Memories 9 Home"
+          className="text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-antique-ochre-gold rounded"
+        >
           <span className="font-brand text-brand-script-mobile sm:text-brand-script text-antique-ochre-gold block leading-none">
             Memories 9
           </span>
           <span className="font-body text-label-sm text-warm-chestnut-brown">
             Preserving Memories Since 2001
           </span>
-        </div>
+        </button>
 
         <div className="flex items-center gap-2.5 sm:gap-3">
           {/* User Account Icon & Dropdown */}
@@ -191,7 +197,14 @@ export default function SelectExperiencePage({
       {/* Footer */}
       <footer className="w-full bg-pure-white border-t border-soft-sand-beige">
         <div className="max-w-7xl mx-auto px-4 sm:px-8 py-4 flex flex-wrap items-center justify-between gap-3">
-          <span className="font-brand text-brand-watermark text-antique-ochre-gold">Memories 9</span>
+          <button
+            type="button"
+            onClick={() => (onGoLanding ? onGoLanding() : window.location.assign('/?home=1'))}
+            aria-label="Memories 9 Home"
+            className="font-brand text-brand-watermark text-antique-ochre-gold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-antique-ochre-gold rounded"
+          >
+            Memories 9
+          </button>
           <p className="font-body text-label-md text-warm-chestnut-brown">
             Established 2001 · Over 2 Lakh Customers Worldwide
           </p>

@@ -60,11 +60,12 @@ function readAuthParams() {
     const params = new URLSearchParams(window.location.search);
     const auth = params.get('auth');
     const returnTo = params.get('returnTo');
+    const home = params.get('home') === '1' || params.get('landing') === '1';
     const safeReturnTo =
       returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : null;
-    return { auth, returnTo: safeReturnTo };
+    return { auth, returnTo: safeReturnTo, home };
   } catch {
-    return { auth: null, returnTo: null };
+    return { auth: null, returnTo: null, home: false };
   }
 }
 
@@ -109,6 +110,9 @@ export default function App() {
     if (initialAuthParams.auth === 'login') {
       return 'login';
     }
+    if (initialAuthParams.home) {
+      return 'landing';
+    }
     return isInitiallyAuthenticated ? 'select-experience' : 'landing';
   });
   const [journey, setJourney] = useState(initialSession?.journey ?? null);
@@ -118,18 +122,20 @@ export default function App() {
   const [selectionKey, setSelectionKey] = useState(0);
 
   useEffect(() => {
-    if (initialDashboardParam || initialAuthParams.auth) {
+    if (initialDashboardParam || initialAuthParams.auth || initialAuthParams.home) {
       try {
         const url = new URL(window.location.href);
         url.searchParams.delete('dashboard');
         url.searchParams.delete('auth');
         url.searchParams.delete('returnTo');
+        url.searchParams.delete('home');
+        url.searchParams.delete('landing');
         window.history.replaceState({}, '', url.pathname + url.hash);
       } catch {
         // Ignore history errors
       }
     }
-  }, [initialDashboardParam, initialAuthParams.auth]);
+  }, [initialDashboardParam, initialAuthParams.auth, initialAuthParams.home]);
 
   useEffect(() => {
     try {
@@ -268,6 +274,14 @@ export default function App() {
           setSelectionKey((k) => k + 1);
           setScreen('dashboard');
         }}
+        onGoLanding={() => {
+          try {
+            window.history.replaceState({}, '', '/');
+          } catch {
+            // Ignore history errors
+          }
+          setScreen('landing');
+        }}
         onSignOut={goHome}
       />
     );
@@ -369,6 +383,14 @@ export default function App() {
           setDashboardTab(tab);
           setSelectionKey((k) => k + 1);
           setScreen('dashboard');
+        }}
+        onGoLanding={() => {
+          try {
+            window.history.replaceState({}, '', '/');
+          } catch {
+            // Ignore history errors
+          }
+          setScreen('landing');
         }}
         onSignOut={goHome}
       />

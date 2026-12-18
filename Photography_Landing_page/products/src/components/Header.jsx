@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useStore } from '../context/StoreContext';
 import {
   getCustomerEmail,
+  getHomeLandingUrl,
   getLoginRedirectUrl,
   getRegisterRedirectUrl,
   getUserDashboardUrl,
@@ -247,12 +248,13 @@ export default function Header() {
     >
       <div className="flex justify-between items-center w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-4">
         <div className="flex items-center gap-6 lg:gap-10">
-          <Link
+          <a
             className="m9-prod-brand whitespace-nowrap transition-colors duration-200"
-            to="/"
+            href={getHomeLandingUrl()}
+            aria-label="Memories 9 Home"
           >
             Memories 9
-          </Link>
+          </a>
 
           <nav className="relative hidden md:flex items-center gap-6 lg:gap-7 font-label-lg text-label-lg">
             <Link

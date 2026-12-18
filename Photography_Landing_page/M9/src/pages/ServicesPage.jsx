@@ -2,7 +2,6 @@ import { useNavigate } from 'react-router-dom';
 import { useBooking } from '../context/BookingContext';
 import {
   EVENTS_CONFIG,
-  UNIQUE_FEATURES_CONFIG,
   getServicesForEvent,
   getCombinedSelections,
 } from '../config';
@@ -24,12 +23,9 @@ export default function ServicesPage() {
   const { services, additionalFeatures, specialRequirements, event } = formData;
   const activeEvent = EVENTS_CONFIG.find((ev) => ev.id === event);
 
-  const combinedItems = event
-    ? getServicesForEvent(event).map((item) => ({ ...item, kind: 'service' }))
-    : [
-        ...getServicesForEvent(null).map((item) => ({ ...item, kind: 'service' })),
-        ...UNIQUE_FEATURES_CONFIG.map((item) => ({ ...item, kind: 'feature' })),
-      ];
+  const combinedItems = activeEvent
+    ? getServicesForEvent(activeEvent.id).map((item) => ({ ...item, kind: 'service' }))
+    : [];
 
   const totalSelected = getCombinedSelections(services, additionalFeatures).length;
 
@@ -53,11 +49,37 @@ export default function ServicesPage() {
         <h2 style={S.heading}>
           {activeEvent
             ? `${activeEvent.name.replace(/\s+Memories$/i, '')} Services`
-            : 'Services & Special Features'}
+            : 'Select an Event'}
         </h2>
         <span style={S.badge}>{totalSelected} selected</span>
       </div>
 
+      {!activeEvent ? (
+        <div
+          style={{
+            background: '#FFFFFF',
+            border: '1px solid #E5E7EB',
+            borderRadius: 12,
+            padding: '32px 24px',
+            textAlign: 'center',
+            maxWidth: 520,
+            margin: '16px auto',
+          }}
+        >
+          <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 14, color: '#4B5563', margin: '0 0 16px' }}>
+            Please choose an event first to view the services curated for that occasion.
+          </p>
+          <button
+            type="button"
+            className="m9-service-btn"
+            style={S.contBtn(false)}
+            onClick={() => navigate('/#events')}
+          >
+            Choose an Event
+            <span className="material-symbols-outlined" style={{ fontSize: 18 }}>arrow_forward</span>
+          </button>
+        </div>
+      ) : (
       <div className="m9-grid-services">
         {combinedItems.map((item) => {
           const isSelected =
@@ -102,6 +124,7 @@ export default function ServicesPage() {
           );
         })}
       </div>
+      )}
 
       <div className="m9-req-notes-box">
         <label style={S.label}>Any other special requirements?</label>

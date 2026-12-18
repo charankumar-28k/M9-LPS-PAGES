@@ -46,7 +46,7 @@ function Cart({ onClose }) {
           <div>
             <div style={dt}>Event</div>
             {eventObj
-              ? <ItemRow label={eventObj.name} onRemove={() => update({ event: null })} />
+              ? <ItemRow label={eventObj.name} onRemove={() => update({ event: null, services: [], additionalFeatures: [] })} />
               : <span style={empty}>Not selected</span>}
           </div>
           <div>

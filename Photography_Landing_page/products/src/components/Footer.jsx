@@ -1,19 +1,20 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import Icon from './Icon';
-import { getUserDashboardUrl } from '../utils/dashboardUrl';
+import { getHomeLandingUrl, getUserDashboardUrl } from '../utils/dashboardUrl';
 
 export default function Footer() {
   return (
     <footer className="bg-[#6B4B2E] text-[#FBF8F3] border-t border-[#B88846]/40 mt-10" id="footer">
       <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10">
         <div>
-          <Link
+          <a
             className="m9-prod-brand text-[#FBF8F3] block mb-2 whitespace-nowrap"
-            to="/"
+            href={getHomeLandingUrl()}
+            aria-label="Memories 9 Home"
           >
             Memories 9
-          </Link>
+          </a>
           <p className="font-body-sm text-body-sm text-[#B88846] font-medium mb-3">
             Every Picture Holds a Story. Every Story Deserves to Last.
           </p>
