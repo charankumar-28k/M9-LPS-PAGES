@@ -196,7 +196,7 @@ export default function LandingPage({
           {/* Subtle Dark Translucent Overlay (left text scrim only; clear on right) */}
           <div className="absolute inset-0 bg-gradient-to-r from-dark-roast-charcoal/85 via-dark-roast-charcoal/40 via-45% to-transparent" />
           <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-dark-roast-charcoal/75 to-transparent" />
-          <div className="sm:hidden absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-dark-roast-charcoal/85 via-dark-roast-charcoal/35 to-transparent" />
+          <div className="sm:hidden absolute inset-x-0 bottom-0 h-[62%] bg-gradient-to-t from-dark-roast-charcoal/90 via-dark-roast-charcoal/55 to-transparent" />
 
           {/* Blended Top Navigation */}
           <header className="relative z-30 w-full">
@@ -350,10 +350,10 @@ export default function LandingPage({
           </header>
 
           {/* Stationary Foreground Content & Business Stats */}
-          <div className="relative z-10 flex-1 max-w-7xl lg:max-w-none w-full mx-auto lg:mx-0 px-5 sm:px-8 lg:px-12 pt-6 pb-6 sm:py-14 flex flex-col justify-between">
+          <div className="relative z-10 flex-1 max-w-7xl lg:max-w-none w-full mx-auto lg:mx-0 px-5 sm:px-8 lg:px-12 pt-6 pb-5 sm:py-14 flex flex-col justify-end sm:justify-between">
             <div
               key={firstImageLoaded ? currentIndex : 'loading'}
-              className={`max-w-[700px] my-auto py-4 flex flex-col gap-3.5 sm:gap-5 transition-opacity duration-200 ${firstImageLoaded ? 'opacity-100' : 'opacity-0'
+              className={`max-w-[700px] mt-auto mb-1 sm:my-auto pt-4 pb-2 sm:py-4 flex flex-col gap-3 sm:gap-5 transition-opacity duration-200 ${firstImageLoaded ? 'opacity-100' : 'opacity-0'
                 }`}
             >
               <p className="hero-text-eyebrow font-body text-[11px] sm:text-[12px] lg:text-[13px] font-medium uppercase tracking-[2px] text-antique-ochre-gold">
@@ -404,7 +404,7 @@ export default function LandingPage({
                 {HERO_SLIDES[currentIndex].description}
               </p>
 
-              <div className="pt-3 sm:pt-2">
+              <div className="pt-2">
                 <a
                   href="#choose-experience"
                   className="hero-focus-cta inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-dark-roast-charcoal/55 backdrop-blur-md border border-antique-ochre-gold/75 text-[13px] font-semibold text-pure-white hover:border-antique-ochre-gold sm:px-0 sm:py-0 sm:rounded-none sm:bg-transparent sm:backdrop-blur-none sm:border-0 sm:text-label-md sm:text-pure-white/90 sm:hover:text-pure-white transition-colors duration-200"
@@ -417,7 +417,7 @@ export default function LandingPage({
               </div>
             </div>
 
-            <div className="mt-4 sm:mt-0 pt-3 sm:pt-5 grid grid-cols-[auto_1px_minmax(0,1fr)_1px_minmax(0,1fr)] sm:flex sm:flex-wrap items-center gap-3 sm:gap-8">
+            <div className="mt-2 sm:mt-0 pt-2 sm:pt-5 grid grid-cols-[auto_1px_minmax(0,1fr)_1px_minmax(0,1fr)] sm:flex sm:flex-wrap items-center gap-3 sm:gap-8">
               <div className="min-w-0">
                 <p className="font-headline text-[20px] leading-[24px] font-semibold sm:font-normal sm:text-headline-md text-pure-white tabular-nums">2001</p>
                 <p className="font-body text-[9.5px] leading-[13px] sm:text-label-sm text-warm-champagne-beige uppercase tracking-wider mt-0.5 sm:mt-0">
@@ -444,7 +444,7 @@ export default function LandingPage({
             <div
               role="tablist"
               aria-label="Hero showcase slides"
-              className="mt-5 flex items-center justify-center gap-2"
+              className="mt-4 sm:mt-5 flex items-center justify-center gap-2"
             >
               {HERO_IMAGES.map((img, idx) => {
                 const isActive = idx === currentIndex;
