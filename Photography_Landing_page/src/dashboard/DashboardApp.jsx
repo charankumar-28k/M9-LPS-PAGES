@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import DashboardLayout from './DashboardLayout';
+import { useSyncedDashboardData } from './syncedStore';
 import OverviewPage from './pages/OverviewPage';
 import ProfilePage from './pages/ProfilePage';
 import EnquiriesPage from './pages/EnquiriesPage';
@@ -92,6 +93,34 @@ export default function DashboardApp({ journey, initialTab, onChangeExperience, 
   }, [initialTab]);
   const [searchQuery, setSearchQuery] = useState('');
   const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS);
+  const { quotations: syncedQuotations = [] } = useSyncedDashboardData();
+
+  useEffect(() => {
+    const sentQuotes = syncedQuotations.filter((q) => q && q.sentToDashboard);
+    if (sentQuotes.length === 0) return;
+
+    setNotifications((prev) => {
+      const existingIds = new Set(prev.map((n) => n.id));
+      const newNotifs = [];
+      for (const q of sentQuotes) {
+        const notifId = `qtn-${q.id}`;
+        if (existingIds.has(notifId)) continue;
+        const amt =
+          typeof q.finalPayable === 'number' && q.finalPayable > 0
+            ? `₹${q.finalPayable.toLocaleString('en-IN')}`
+            : q.amount || '';
+        newNotifs.push({
+          id: notifId,
+          icon: 'description',
+          title: `New Quotation Received (${q.id})`,
+          detail: `${q.packageName || 'Photography Package'}${amt ? ` · ${amt}` : ''} sent by ${q.sentBy || 'your Relationship Manager'}.`,
+          time: q.sentDate || 'Just now',
+          unread: true,
+        });
+      }
+      return newNotifs.length > 0 ? [...newNotifs, ...prev] : prev;
+    });
+  }, [syncedQuotations]);
 
   const unreadCount = notifications.filter((n) => n.unread).length;
   const meta = PAGE_META[activeTab] || PAGE_META.overview;
