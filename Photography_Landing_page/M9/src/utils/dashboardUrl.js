@@ -19,6 +19,10 @@ function broadcastAuthChange(type) {
   }
 }
 
+export function getHomeLandingUrl() {
+  return '/?home=1';
+}
+
 export function getUserDashboardUrl(tab = 'overview') {
   const safeTab = encodeURIComponent(tab || 'overview');
   return `/?dashboard=${safeTab}`;

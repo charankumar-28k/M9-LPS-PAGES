@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { getHomeLandingUrl } from '../utils/dashboardUrl';
 
 export const STEPS = [
   { id: 1, label: 'Event',            path: '/#events' },
@@ -61,7 +62,12 @@ export default function Sidebar({ currentPath, sticky = false }) {
   return (
     <aside className={`m9-sidebar${sticky ? ' m9-sidebar--sticky' : ''}`}>
       <div className="m9-sidebar-brand">
-        <div className="m9-sidebar-brand-left">
+        <a
+          href={getHomeLandingUrl()}
+          aria-label="Memories 9 Home"
+          className="m9-sidebar-brand-left"
+          style={{ textDecoration: 'none' }}
+        >
           <span style={{
             width: 32, height: 32, borderRadius: '50%', background: '#F9FAFB',
             border: '1px solid #E5E7EB', display: 'inline-flex', alignItems: 'center',
@@ -70,7 +76,7 @@ export default function Sidebar({ currentPath, sticky = false }) {
             <span className="material-symbols-outlined" style={{ fontSize: 16 }}>photo_camera</span>
           </span>
           <img src={`${import.meta.env.BASE_URL}memories-9-logo.png`} alt="Memories 9" style={{ height: 24, width: 'auto', display: 'block' }} />
-        </div>
+        </a>
         <span className="m9-sidebar-step-counter">Step {currentId} of {STEPS.length}</span>
       </div>
 

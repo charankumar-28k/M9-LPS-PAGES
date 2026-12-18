@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { useBooking } from '../context/BookingContext';
 import { EVENTS_CONFIG, PACKAGES_CONFIG, BUDGETS_CONFIG } from '../config';
-import { getUserDashboardUrl } from '../utils/dashboardUrl';
+import { getHomeLandingUrl, getUserDashboardUrl } from '../utils/dashboardUrl';
 
 const GOLD = '#B88846';
 
@@ -16,12 +16,16 @@ export default function ThankYouPage() {
 
   return (
     <div className="m9-ty-page">
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+      <a
+        href={getHomeLandingUrl()}
+        aria-label="Memories 9 Home"
+        style={{ display: 'inline-flex', alignItems: 'center', gap: 10, textDecoration: 'none' }}
+      >
         <div style={{ width: 48, height: 48, borderRadius: '50%', background: '#F9FAFB', border: `2px solid ${GOLD}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <span className="material-symbols-outlined" style={{ fontSize: 24, color: '#111827' }}>photo_camera</span>
         </div>
         <img src={`${import.meta.env.BASE_URL}memories-9-logo.png`} alt="Memories 9" style={{ height: 36, width: 'auto', display: 'block' }} />
-      </div>
+      </a>
 
       <div style={{ textAlign: 'center' }}>
         <h1 style={{ fontFamily: "'Inter', sans-serif", fontSize: 32, fontWeight: 700, color: '#111827', marginBottom: 8 }}>

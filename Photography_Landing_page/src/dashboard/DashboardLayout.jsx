@@ -84,12 +84,17 @@ export default function DashboardLayout({
         <div className="flex flex-col gap-gutter-lg">
           <div className="px-gutter-xs pt-gutter-xs pb-gutter-md border-b border-border-beige flex items-center justify-between gap-2">
             {!sidebarCollapsed && (
-              <div className="min-w-0">
+              <button
+                type="button"
+                onClick={() => (onChangeExperience ? onChangeExperience() : window.location.assign('/?home=1'))}
+                aria-label="Memories 9 Home"
+                className="min-w-0 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
+              >
                 <span className="font-brand text-brand-wordmark text-antique-ochre-gold block leading-tight whitespace-nowrap">Memories 9</span>
                 <span className="text-[11px] font-medium text-secondary-text uppercase tracking-wider block mt-0.5 whitespace-nowrap">
                   Customer Atelier
                 </span>
-              </div>
+              </button>
             )}
             <button
               type="button"
@@ -216,10 +221,15 @@ export default function DashboardLayout({
               menu
             </span>
           </button>
-          <div className="min-w-0">
+          <button
+            type="button"
+            onClick={() => (onChangeExperience ? onChangeExperience() : window.location.assign('/?home=1'))}
+            aria-label="Memories 9 Home"
+            className="min-w-0 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
+          >
             <span className="font-brand text-2xl text-antique-ochre-gold block leading-none">Memories 9</span>
             <span className="text-label-sm text-secondary-text truncate block">{pageTitle}</span>
-          </div>
+          </button>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -260,12 +270,24 @@ export default function DashboardLayout({
           <aside className="dash-drawer-enter relative w-72 max-w-[85vw] bg-sidebar-bg border-r border-border-beige min-h-full flex flex-col justify-between p-5 z-10 overflow-y-auto">
             <div className="flex flex-col gap-5">
               <div className="flex items-center justify-between pb-4 border-b border-border-beige">
-                <div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDrawerOpen(false);
+                    if (onChangeExperience) {
+                      onChangeExperience();
+                    } else {
+                      window.location.assign('/?home=1');
+                    }
+                  }}
+                  aria-label="Memories 9 Home"
+                  className="text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
+                >
                   <span className="font-brand text-brand-wordmark text-antique-ochre-gold block">Memories 9</span>
                   <span className="text-label-sm text-secondary-text uppercase tracking-wider">
                     Customer Atelier
                   </span>
-                </div>
+                </button>
                 <button
                   type="button"
                   aria-label="Close navigation menu"
