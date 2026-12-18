@@ -105,10 +105,10 @@ export default function App() {
       return isInitiallyAuthenticated ? 'dashboard' : 'login';
     }
     if (initialAuthParams.auth === 'signup') {
-      return 'signup';
+      return isInitiallyAuthenticated ? 'landing' : 'signup';
     }
     if (initialAuthParams.auth === 'login') {
-      return 'login';
+      return isInitiallyAuthenticated ? 'landing' : 'login';
     }
     if (initialAuthParams.home) {
       return 'landing';
@@ -122,6 +122,10 @@ export default function App() {
   const [selectionKey, setSelectionKey] = useState(0);
 
   useEffect(() => {
+    if (isInitiallyAuthenticated && initialAuthParams.auth && initialAuthParams.returnTo) {
+      window.location.replace(initialAuthParams.returnTo);
+      return;
+    }
     if (initialDashboardParam || initialAuthParams.auth || initialAuthParams.home) {
       try {
         const url = new URL(window.location.href);
@@ -135,7 +139,7 @@ export default function App() {
         // Ignore history errors
       }
     }
-  }, [initialDashboardParam, initialAuthParams.auth, initialAuthParams.home]);
+  }, [initialDashboardParam, initialAuthParams.auth, initialAuthParams.home, initialAuthParams.returnTo, isInitiallyAuthenticated]);
 
   useEffect(() => {
     try {
@@ -219,6 +223,27 @@ export default function App() {
     setScreen('login');
   };
 
+  const navigateToExperience = (selectedJourney) => {
+    const activeEmail = signedInEmail || readStoredSession()?.email || '';
+    if (activeEmail && (selectedJourney === 'event' || selectedJourney === 'products')) {
+      setJourney(selectedJourney);
+      try {
+        const payload = JSON.stringify({
+          email: activeEmail,
+          journey: selectedJourney,
+          authenticated: true,
+        });
+        localStorage.setItem(AUTH_STORAGE_KEY, payload);
+        sessionStorage.setItem(AUTH_STORAGE_KEY, payload);
+      } catch {
+        // Ignore storage errors in restricted browsers
+      }
+      window.location.assign(selectedJourney === 'event' ? '/m9/' : '/products/');
+      return;
+    }
+    goLogin(selectedJourney);
+  };
+
   const handleAuthSuccess = (email = '') => {
     const activeEmail = email || signedInEmail || 'customer@memories9.com';
     setSignedInEmail(activeEmail);
@@ -268,19 +293,11 @@ export default function App() {
       <LandingPage
         isAuthenticated={Boolean(signedInEmail)}
         userEmail={signedInEmail}
-        onNavigateLogin={(selectedJourney) => goLogin(selectedJourney)}
+        onNavigateLogin={navigateToExperience}
         onOpenDashboard={(tab = 'overview') => {
           setDashboardTab(tab);
           setSelectionKey((k) => k + 1);
           setScreen('dashboard');
-        }}
-        onGoLanding={() => {
-          try {
-            window.history.replaceState({}, '', '/');
-          } catch {
-            // Ignore history errors
-          }
-          setScreen('landing');
         }}
         onSignOut={goHome}
       />
@@ -366,15 +383,11 @@ export default function App() {
         journey={journey}
         userEmail={signedInEmail}
         onSelectExperience={(selected) => {
+          if (selected === 'event' || selected === 'products') {
+            navigateToExperience(selected);
+            return;
+          }
           setJourney(selected);
-          if (selected === 'event') {
-            window.location.assign('/m9/');
-            return;
-          }
-          if (selected === 'products') {
-            window.location.assign('/products/');
-            return;
-          }
           setDashboardTab('overview');
           setSelectionKey((k) => k + 1);
           setScreen('dashboard');
