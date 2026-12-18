@@ -5,6 +5,16 @@ const ORDERS_KEY = 'm9_synced_orders';
 const WISHLIST_KEY = 'm9_synced_wishlist';
 const CART_COUNT_KEY = 'm9_synced_cart_count';
 const SESSION_KEY = 'm9_customer_session';
+const RM_QUOTATIONS_KEY = 'memories9_quotations_v1';
+
+function formatQuoteInr(q) {
+  if (!q) return 'Pending Quotation';
+  const raw =
+    typeof q.finalPayable === 'number' && q.finalPayable > 0
+      ? q.finalPayable
+      : Number(String(q.amount || '0').replace(/[^0-9]/g, '')) || 0;
+  return raw > 0 ? `₹${raw.toLocaleString('en-IN')}` : q.amount || 'Pending Quotation';
+}
 
 function safeReadJson(key, fallback) {
   try {
@@ -37,9 +47,12 @@ async function fetchAdminSyncState() {
   return null;
 }
 
-function mapAdminOrdersToCustomerData(adminOrders) {
+function mapAdminOrdersToCustomerData(adminOrders, adminQuotations = []) {
   const serverEnquiries = [];
   const serverOrders = [];
+  const nonDraftQuotes = (Array.isArray(adminQuotations) ? adminQuotations : []).filter(
+    (q) => q && q.status !== 'Draft'
+  );
 
   for (const ord of adminOrders || []) {
     if (!ord) continue;
@@ -90,7 +103,23 @@ function mapAdminOrdersToCustomerData(adminOrders) {
     } else if (isEventBooking) {
       const id = ord.linkedEnquiryId || ord.orderId || ord.id;
       const rmName = ord.assignedRm?.name;
-      const statusText = rmName
+      const matchedQuote =
+        ord.quotation ||
+        nonDraftQuotes.find(
+          (q) =>
+            q.enquiryId === id ||
+            q.enquiryId === ord.orderId ||
+            (q.customer &&
+              ord.customerName &&
+              q.customer.trim().toLowerCase() === ord.customerName.trim().toLowerCase())
+        ) ||
+        null;
+
+      const statusText = matchedQuote
+        ? matchedQuote.status === 'Approved'
+          ? 'Quotation Approved'
+          : 'Quotation Shared'
+        : rmName
         ? ord.status === 'Completed'
           ? 'Confirmed'
           : ord.status === 'In Progress'
@@ -105,23 +134,24 @@ function mapAdminOrdersToCustomerData(adminOrders) {
         location: [ord.venue, ord.city].filter(Boolean).join(', ') || 'Location TBD',
         status: statusText,
         badgeClass:
-          ord.status === 'Completed'
+          ord.status === 'Completed' || matchedQuote?.status === 'Approved'
             ? 'bg-success-tint text-on-success-tint'
-            : rmName
+            : matchedQuote || rmName
             ? 'bg-accent-tint text-on-accent-tint'
             : 'bg-warning-tint text-on-warning-tint',
-        rm: rmName || 'Pending Assignment',
+        rm: rmName || matchedQuote?.sentBy || 'Pending Assignment',
         notes:
           ord.assignedRm?.note ||
           ord.notes ||
           'Submitted from Book Any Event flow.',
-        quoteAmount: ord.budget || 'Pending Quotation',
+        quoteAmount: matchedQuote ? formatQuoteInr(matchedQuote) : ord.budget || 'Pending Quotation',
+        quotation: matchedQuote,
         syncedFrom: 'service',
       });
     }
   }
 
-  return { serverEnquiries, serverOrders };
+  return { serverEnquiries, serverOrders, serverQuotations: nonDraftQuotes };
 }
 
 function mergeById(primary, secondary) {
@@ -154,6 +184,14 @@ export function readSyncedSnapshot(serverData = null) {
 
   const safeLocalEnquiries = Array.isArray(localEnquiries) ? localEnquiries : [];
   const safeLocalOrders = Array.isArray(localOrders) ? localOrders : [];
+  const localRmQuotations = safeReadJson(RM_QUOTATIONS_KEY, []);
+  const safeLocalQuotes = Array.isArray(localRmQuotations)
+    ? localRmQuotations.filter((q) => q && q.status !== 'Draft')
+    : [];
+
+  const quotations = serverData?.serverQuotations?.length
+    ? mergeById(serverData.serverQuotations, safeLocalQuotes)
+    : safeLocalQuotes;
 
   const enquiries = serverData?.serverEnquiries?.length
     ? mergeById(serverData.serverEnquiries, safeLocalEnquiries)
@@ -165,6 +203,7 @@ export function readSyncedSnapshot(serverData = null) {
   return {
     enquiries,
     orders,
+    quotations,
     wishlist: Array.isArray(wishlist) ? wishlist : [],
     cartCount,
     session,
@@ -180,8 +219,11 @@ export function useSyncedDashboardData() {
 
     const pullFromServer = async () => {
       const data = await fetchAdminSyncState();
-      if (!active || !data?.admin?.m9_user_orders) return;
-      const mapped = mapAdminOrdersToCustomerData(data.admin.m9_user_orders);
+      if (!active || !data?.admin) return;
+      const mapped = mapAdminOrdersToCustomerData(
+        data.admin.m9_user_orders || [],
+        data.admin.m9_user_quotations || []
+      );
       serverDataRef.current = mapped;
       setSnapshot(readSyncedSnapshot(mapped));
     };
