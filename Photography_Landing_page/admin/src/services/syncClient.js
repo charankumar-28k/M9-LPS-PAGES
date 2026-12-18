@@ -10,6 +10,7 @@ let pendingPatch = {};
 let flushTimer = null;
 let started = false;
 let channel = null;
+let pollTimer = null;
 
 function getChannel() {
   if (!channel && typeof BroadcastChannel !== 'undefined') {
@@ -95,6 +96,13 @@ export async function pullAdminSync(force = false) {
     const res = await fetch(`/api/admin/sync${query}`, { cache: 'no-store' });
     if (!res.ok) return;
     const data = await res.json();
+    if (data?.offline) {
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+      return;
+    }
     if (!data?.unchanged) {
       applyRemoteSnapshot(data);
     }
@@ -118,13 +126,15 @@ async function flushAdminPatch() {
     });
     if (res.ok) {
       const data = await res.json();
-      applyRemoteSnapshot(data);
-      getChannel()?.postMessage({
-        origin: 'admin_portal',
-        revision: data.revision || lastRevision,
-        keys: Object.keys(patch),
-      });
-      return;
+      if (!data?.offline) {
+        applyRemoteSnapshot(data);
+        getChannel()?.postMessage({
+          origin: 'admin_portal',
+          revision: data.revision || lastRevision,
+          keys: Object.keys(patch),
+        });
+        return;
+      }
     }
   } catch {
     // Fall back to browser BroadcastChannel sync when server is not running
@@ -180,7 +190,7 @@ export function ensureAdminSyncStarted() {
   });
 
   window.addEventListener('focus', () => pullAdminSync(false));
-  setInterval(() => pullAdminSync(false), 4500);
+  pollTimer = setInterval(() => pullAdminSync(false), 4500);
 }
 
 export { SYNC_EVENT };

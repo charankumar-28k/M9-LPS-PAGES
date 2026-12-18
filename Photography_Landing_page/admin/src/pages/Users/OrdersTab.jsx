@@ -190,6 +190,20 @@ export default function OrdersTab() {
                       {isProductOrder(order) ? 'Not assigned to a PM yet' : 'Not assigned to an RM yet'}
                     </span>
                   )}
+                  {(order.quotation || Array.isArray(order.checklist)) && (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                      {order.quotation && (
+                        <span className="rounded-full bg-white px-2 py-0.5 font-medium text-ink border border-cardBorder">
+                          Quote: {order.quotation.status}
+                        </span>
+                      )}
+                      {Array.isArray(order.checklist) && order.checklist.length > 0 && (
+                        <span className="rounded-full bg-white px-2 py-0.5 font-medium text-muted border border-cardBorder">
+                          RM Progress: {order.checklist.filter((c) => c.done).length}/{order.checklist.length}
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -212,6 +226,7 @@ export default function OrdersTab() {
         open={Boolean(viewOrder)}
         title={viewOrder ? `${viewOrder.customerName} (${viewOrder.orderId})` : 'Order Info'}
         onClose={() => setViewOrder(null)}
+        maxWidth="max-w-5xl"
         footer={
           viewOrder && (
             <>
@@ -238,40 +253,184 @@ export default function OrdersTab() {
         }
       >
         {viewOrder && (
-          <div className="space-y-2.5 text-sm">
-            {[
-              ['Customer Name', viewOrder.customerName],
-              ['Email', viewOrder.email],
-              ['Phone', viewOrder.phone],
-              ['City', viewOrder.city],
-              ['Event Type', viewOrder.eventType],
-              ['Event Date', viewOrder.eventDate],
-              ['Budget', viewOrder.budget],
-              ['Guest Count', `${viewOrder.guests} guests`],
-              ['Venue', viewOrder.venue],
-              ['Package', viewOrder.enquiryDetails?.packageType || 'Standard Event Plan'],
-              ['Selected Services', Array.isArray(viewOrder.enquiryDetails?.selectedServices) && viewOrder.enquiryDetails.selectedServices.length > 0 ? viewOrder.enquiryDetails.selectedServices.join(', ') : '—'],
-              ...(viewOrder.enquiryDetails?.preferredContactTime ? [['Preferred Contact Time', viewOrder.enquiryDetails.preferredContactTime]] : []),
-              ...(viewOrder.enquiryDetails?.specialInstructions ? [['Special Instructions', viewOrder.enquiryDetails.specialInstructions]] : []),
-              ['Booking Source', viewOrder.enquiryDetails?.source || 'Website'],
-              ['Order Status', viewOrder.status],
-              [
-                isProductOrder(viewOrder) ? 'Assigned PM' : 'Assigned RM',
-                viewOrder.assignedRm
-                  ? `${viewOrder.assignedRm.name} (${viewOrder.assignedRm.region})`
-                  : viewOrder.assignedPm
-                  ? viewOrder.assignedPm.name
-                  : 'Unassigned',
-              ],
-            ].map(([label, value]) => (
-              <div key={label} className="flex justify-between gap-4 border-b border-cardBorder/60 py-2 last:border-0">
-                <span className="text-muted">{label}</span>
-                <span className="text-right font-medium text-ink">{value}</span>
+          <div className="space-y-4 text-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* Customer & Contact Box */}
+              <div className="rounded-xl border border-cardBorder bg-beige/40 p-4 space-y-2.5">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted">
+                  Customer &amp; Contact
+                </p>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <span className="block text-xs text-muted">Customer Name</span>
+                    <strong className="text-[15px] text-ink">{viewOrder.customerName}</strong>
+                  </div>
+                  <div>
+                    <span className="block text-xs text-muted">City</span>
+                    <strong className="text-[15px] text-ink">{viewOrder.city || '—'}</strong>
+                  </div>
+                  <div>
+                    <span className="block text-xs text-muted">Phone</span>
+                    <strong className="text-[15px] text-ink">{viewOrder.phone || '—'}</strong>
+                  </div>
+                  <div>
+                    <span className="block text-xs text-muted">Email</span>
+                    <strong className="text-[15px] text-ink break-all">{viewOrder.email || '—'}</strong>
+                  </div>
+                </div>
               </div>
-            ))}
-            <div className="rounded-xl bg-beige p-3 text-xs text-muted">
-              <p className="mb-1 font-medium text-ink">Requirements / Notes</p>
-              <p>{viewOrder.notes}</p>
+
+              {/* Assignment & Status Box */}
+              <div className="rounded-xl border border-cardBorder bg-beige/40 p-4 space-y-2.5">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted">
+                  Assignment &amp; Status
+                </p>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <span className="block text-xs text-muted">Order Status</span>
+                    <strong className="text-[15px] text-ink">{viewOrder.status}</strong>
+                  </div>
+                  <div>
+                    <span className="block text-xs text-muted">Booking Source</span>
+                    <strong className="text-[15px] text-ink">{viewOrder.enquiryDetails?.source || 'Website'}</strong>
+                  </div>
+                  <div className="col-span-2">
+                    <span className="block text-xs text-muted">
+                      {isProductOrder(viewOrder) ? 'Assigned PM' : 'Assigned RM'}
+                    </span>
+                    <strong className="text-[15px] text-ink">
+                      {viewOrder.assignedRm
+                        ? `${viewOrder.assignedRm.name} (${viewOrder.assignedRm.region})`
+                        : viewOrder.assignedPm
+                        ? viewOrder.assignedPm.name
+                        : 'Unassigned'}
+                    </strong>
+                  </div>
+                </div>
+              </div>
+
+              {/* Event & Photography Details Box */}
+              <div className="rounded-xl border border-cardBorder bg-white p-4 space-y-2.5 sm:col-span-2">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted">
+                  Event &amp; Photography Services
+                </p>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  <div>
+                    <span className="block text-xs text-muted">Event Type</span>
+                    <strong className="text-[15px] text-ink">{viewOrder.eventType}</strong>
+                  </div>
+                  <div>
+                    <span className="block text-xs text-muted">Event Date</span>
+                    <strong className="text-[15px] text-ink">{viewOrder.eventDate}</strong>
+                  </div>
+                  <div>
+                    <span className="block text-xs text-muted">Budget</span>
+                    <strong className="text-[15px] text-ink">{viewOrder.budget}</strong>
+                  </div>
+                  <div>
+                    <span className="block text-xs text-muted">Guest Count</span>
+                    <strong className="text-[15px] text-ink">{viewOrder.guests} guests</strong>
+                  </div>
+                  <div>
+                    <span className="block text-xs text-muted">Venue</span>
+                    <strong className="text-[15px] text-ink">{viewOrder.venue}</strong>
+                  </div>
+                  <div>
+                    <span className="block text-xs text-muted">Package</span>
+                    <strong className="text-[15px] text-ink">
+                      {viewOrder.enquiryDetails?.packageType || 'Signature Photography Package'}
+                    </strong>
+                  </div>
+                  {Array.isArray(viewOrder.enquiryDetails?.selectedServices) &&
+                    viewOrder.enquiryDetails.selectedServices.length > 0 && (
+                      <div className="col-span-2 sm:col-span-3">
+                        <span className="block text-xs text-muted mb-1.5">Selected Services</span>
+                        <div className="flex flex-wrap gap-2">
+                          {viewOrder.enquiryDetails.selectedServices.map((srv) => (
+                            <span
+                              key={srv}
+                              className="rounded-full bg-beige px-3 py-1 text-xs font-medium text-ink"
+                            >
+                              {srv}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="rounded-xl bg-beige p-4 text-sm text-ink">
+                <p className="mb-1.5 font-semibold text-ink">Requirements / Notes</p>
+                <p className="leading-relaxed text-muted">{viewOrder.notes}</p>
+              </div>
+
+              {viewOrder.quotation && (
+                <div className="rounded-xl border border-cardBorder bg-white p-4 text-sm">
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="font-semibold text-ink">
+                      RM Quotation · {viewOrder.quotation.id}
+                    </span>
+                    <span className="rounded-full bg-beige px-2.5 py-0.5 text-xs font-medium text-ink">
+                      {viewOrder.quotation.status}
+                    </span>
+                  </div>
+                  <p className="font-medium text-[15px] text-ink">{viewOrder.quotation.packageName}</p>
+                  <p className="mt-1 text-muted">
+                    Amount: <strong className="text-ink">{viewOrder.quotation.amount}</strong>
+                    {viewOrder.quotation.sentDate ? ` · Sent ${viewOrder.quotation.sentDate}` : ''}
+                  </p>
+                </div>
+              )}
+
+              {viewOrder.payment && (
+                <div className="rounded-xl border border-cardBorder bg-white p-4 text-sm">
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="font-semibold text-ink">Payment Progress</span>
+                    <span className="rounded-full bg-beige px-2.5 py-0.5 text-xs font-medium text-ink">
+                      {viewOrder.payment.paymentStatus || 'Pending'}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-3 text-muted">
+                    <div>
+                      <span className="block text-xs">Total</span>
+                      <strong className="text-[15px] text-ink">{viewOrder.payment.totalAmount || viewOrder.budget}</strong>
+                    </div>
+                    <div>
+                      <span className="block text-xs">Advance</span>
+                      <strong className="text-[15px] text-ink">{viewOrder.payment.advancePaid || '₹0'}</strong>
+                    </div>
+                    <div>
+                      <span className="block text-xs">Balance Due</span>
+                      <strong className="text-[15px] text-ink">{viewOrder.payment.balanceDue || '₹0'}</strong>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {Array.isArray(viewOrder.checklist) && viewOrder.checklist.length > 0 && (
+                <div className="rounded-xl border border-cardBorder bg-white p-4 text-sm">
+                  <p className="mb-2.5 font-semibold text-ink">
+                    RM Handling Progress ({viewOrder.checklist.filter((c) => c.done).length}/{viewOrder.checklist.length} steps)
+                  </p>
+                  <ul className="space-y-1.5">
+                    {viewOrder.checklist.map((step) => (
+                      <li key={step.id} className="flex items-center gap-2.5">
+                        <span
+                          className={`inline-block h-2.5 w-2.5 rounded-full shrink-0 ${
+                            step.done ? 'bg-emerald-600' : 'bg-stone-300'
+                          }`}
+                        />
+                        <span className={step.done ? 'text-ink font-medium' : 'text-muted'}>
+                          {step.label}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
           </div>
         )}

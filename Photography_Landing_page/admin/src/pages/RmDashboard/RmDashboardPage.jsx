@@ -28,7 +28,7 @@ function normalizeOrder(order) {
   const enquiryDetails = order.enquiryDetails || {
     source: 'Website',
     enquiryDate: order.eventDate,
-    packageType: 'Standard Event Plan',
+    packageType: 'Signature Photography Package',
     specialRequests: order.notes,
   };
   const screenshots = order.screenshots || [

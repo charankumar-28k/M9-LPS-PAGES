@@ -18,29 +18,30 @@ export default function AdminSidebar({ open, onClose }) {
   return (
     <>
       {open && <div className="fixed inset-0 z-30 bg-black/25 lg:hidden" onClick={onClose} />}
-      <aside className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col justify-between overflow-y-auto border-r border-headerBorder bg-white p-4 transition-transform duration-300 lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}>
-        <div>
-          <div className="mb-2 flex items-center justify-between px-2 pb-3 pt-1">
+      <aside className={`fixed inset-y-0 left-0 z-40 flex h-dvh w-64 flex-col justify-between overflow-hidden border-r border-headerBorder bg-white p-3 lg:p-4 transition-transform duration-300 lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}>
+        <div className="min-h-0 flex-1 overflow-y-auto lg:overflow-visible">
+          <div className="mb-1 flex items-center justify-between px-2 pb-2 pt-0.5 lg:mb-2 lg:pb-3 lg:pt-1">
             <img
               src={logo}
               alt="Memories 9"
-              className="h-10 w-auto max-w-[180px] object-contain"
+              className="h-8 w-auto max-w-[160px] object-contain lg:h-10 lg:max-w-[180px]"
             />
             <button className="rounded-full p-1 hover:bg-beige lg:hidden" onClick={onClose} aria-label="Close menu"><X size={18} /></button>
           </div>
           {groups.map((g) => (
-            <div key={g} className="mb-2">
-              <p className="px-3 pb-1.5 pt-4 text-xs font-medium tracking-wide text-muted">{g}</p>
+            <div key={g} className="mb-1 lg:mb-2">
+              <p className="px-3 pb-1 pt-2 text-[11px] font-medium tracking-wide text-muted lg:pb-1.5 lg:pt-4 lg:text-xs">{g}</p>
               <nav className="space-y-0.5">
                 {NAV_ITEMS.filter((n) => n.group === g).map(({ path, label, icon: Icon }) => (
                   <NavLink
                     key={path} to={path} end={path === '/'}
-                    className={({ isActive }) => `relative flex items-center gap-3 rounded-full px-3 py-2.5 transition-colors ${isActive ? 'font-medium text-[#252525]' : 'text-muted hover:bg-beige hover:text-ink'}`}
+                    onClick={() => onClose?.()}
+                    className={({ isActive }) => `relative flex items-center gap-2.5 rounded-full px-3 py-1.5 text-[13px] transition-colors lg:gap-3 lg:py-2.5 lg:text-sm ${isActive ? 'font-medium text-[#252525]' : 'text-muted hover:bg-beige hover:text-ink'}`}
                   >
                     {({ isActive }) => (
                       <>
                         {isActive && <motion.span layoutId="nav-pill" className="absolute inset-0 rounded-full bg-activeNav" transition={{ type: 'spring', stiffness: 400, damping: 36 }} />}
-                        <Icon size={18} className="relative z-10 flex-none" />
+                        <Icon size={17} className="relative z-10 flex-none" />
                         <span className="relative z-10">{label}</span>
                       </>
                     )}
@@ -51,13 +52,13 @@ export default function AdminSidebar({ open, onClose }) {
           ))}
         </div>
 
-        <div className="mt-4 border-t border-headerBorder pt-3">
+        <div className="mt-2 shrink-0 border-t border-headerBorder pt-2 lg:mt-4 lg:pt-3">
           <button
             type="button"
             onClick={handleSignOut}
-            className="flex w-full items-center gap-3 rounded-full px-3 py-2.5 text-sm font-medium text-danger transition-colors hover:bg-danger/10"
+            className="flex w-full items-center gap-2.5 rounded-full px-3 py-2 text-[13px] font-medium text-danger transition-colors hover:bg-danger/10 lg:gap-3 lg:py-2.5 lg:text-sm"
           >
-            <LogOut size={18} className="flex-none" />
+            <LogOut size={17} className="flex-none" />
             <span>Sign Out</span>
           </button>
         </div>
