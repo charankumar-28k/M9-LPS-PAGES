@@ -36,12 +36,12 @@ export default function AdminSidebar({ open, onClose }) {
                   <NavLink
                     key={path} to={path} end={path === '/'}
                     onClick={() => onClose?.()}
-                    className={({ isActive }) => `relative flex items-center gap-2.5 rounded-full px-3 py-1.5 text-[13px] transition-colors lg:gap-3 lg:py-2.5 lg:text-sm ${isActive ? 'font-medium text-[#252525]' : 'text-muted hover:bg-beige hover:text-ink'}`}
+                    className={({ isActive }) => `relative flex items-center gap-2.5 rounded-full px-3 py-1.5 text-[13px] leading-[18px] tracking-normal transition-colors lg:gap-3 lg:px-4 lg:py-2 ${isActive ? 'font-semibold text-[#252525]' : 'font-medium text-[#252525] hover:bg-[#F3E5D0]/70'}`}
                   >
                     {({ isActive }) => (
                       <>
-                        {isActive && <motion.span layoutId="nav-pill" className="absolute inset-0 rounded-full bg-activeNav" transition={{ type: 'spring', stiffness: 400, damping: 36 }} />}
-                        <Icon size={17} className="relative z-10 flex-none" />
+                        {isActive && <motion.span layoutId="nav-pill" className="absolute inset-0 rounded-full bg-[#F3E5D0] shadow-sm" transition={{ type: 'spring', stiffness: 400, damping: 36 }} />}
+                        <Icon size={16} className="relative z-10 flex-none text-[#252525]" />
                         <span className="relative z-10">{label}</span>
                       </>
                     )}
