@@ -1,40 +1,54 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useStore } from '../context/StoreContext';
 import { formatPrice } from '../data/products';
 import Icon from '../components/Icon';
+import { useSharedCustomerProfile } from '../../../src/shared/customerProfileStore';
 
 export default function OrderReviewPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const { profile } = useSharedCustomerProfile();
   const {
-    cartItems,
-    buyNowItem,
-    selectedProduct,
-    uploadedPhotos,
-    customization,
+    resolveCheckoutContext,
     selectedAddress,
     customerInfo,
     checkoutPrefs,
     updateCheckoutPrefs,
-    checkoutTotals,
     computeTotals,
     selectProduct,
+    loadCartItemIntoDraft,
   } = useStore();
 
-  const isBuyNow = searchParams.get('mode') === 'buy-now' && Boolean(buyNowItem);
-  const checkoutItems = isBuyNow ? [buyNowItem] : cartItems;
-  const checkoutCount = checkoutItems.reduce(
-    (sum, item) => sum + Math.max(1, Number(item.qty) || 1),
+  const { isBuyNow, mode, items: checkoutItems } = resolveCheckoutContext(
+    searchParams.get('mode')
+  );
+  const activeTotals = computeTotals(checkoutItems);
+
+  const resolvedCustomer = {
+    name: profile?.fullName || customerInfo?.name || 'Ananya Sharma',
+    email: profile?.email || customerInfo?.email || 'ananya.sharma@memories9.com',
+    phone: profile?.phone || customerInfo?.phone || '+91 98114 23890',
+  };
+
+  const totalUploadedPhotos = checkoutItems.reduce(
+    (sum, item) => sum + (Array.isArray(item.uploadedPhotos) ? item.uploadedPhotos.length : 0),
     0
   );
-  const activeTotals = isBuyNow ? computeTotals(checkoutItems) : checkoutTotals;
+  const incompletePhotoItemsCount = checkoutItems.filter(
+    (item) => !Array.isArray(item.uploadedPhotos) || item.uploadedPhotos.length === 0
+  ).length;
+  const completedPhotoItemsCount = checkoutItems.length - incompletePhotoItemsCount;
 
   const [pointsInput, setPointsInput] = useState(
     activeTotals.appliedPoints > 0 ? String(activeTotals.appliedPoints) : ''
   );
   const [agreedTerms, setAgreedTerms] = useState(true);
   const [termsError, setTermsError] = useState('');
+
+  useEffect(() => {
+    setPointsInput(activeTotals.appliedPoints > 0 ? String(activeTotals.appliedPoints) : '');
+  }, [activeTotals.appliedPoints]);
 
   const handleApplyPoints = () => {
     const num = parseInt(String(pointsInput || '0'), 10);
@@ -50,11 +64,19 @@ export default function OrderReviewPage() {
   };
 
   const handleContinuePayment = () => {
+    if (checkoutItems.length === 0) {
+      setTermsError('No items in active checkout session.');
+      return;
+    }
+    if (!selectedAddress) {
+      setTermsError('Please select a delivery address first.');
+      return;
+    }
     if (!agreedTerms) {
       setTermsError('Please accept the Terms & Conditions to continue.');
       return;
     }
-    navigate(isBuyNow ? '/payment?mode=buy-now' : '/payment');
+    navigate(`/payment?mode=${mode}`);
   };
 
   return (
@@ -65,18 +87,26 @@ export default function OrderReviewPage() {
       >
         <ol className="flex items-center justify-between min-w-[540px] max-w-4xl mx-auto">
           <li className="flex items-center gap-2.5 shrink-0">
-            <Link className="flex items-center gap-2.5 group" to="/cart">
+            <Link
+              className="flex items-center gap-2.5 group"
+              to={isBuyNow ? '/product-details' : '/cart'}
+              onClick={() => {
+                if (isBuyNow && checkoutItems[0]?.id) {
+                  selectProduct(checkoutItems[0].id);
+                }
+              }}
+            >
               <span className="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0">
                 <Icon name="check" className="text-[18px]" />
               </span>
               <span className="font-label-lg text-label-lg text-[#1E1712] group-hover:text-primary transition-colors">
-                Cart
+                {isBuyNow ? 'Product' : 'Cart'}
               </span>
             </Link>
           </li>
           <li aria-hidden="true" className="flex-1 h-px mx-3 bg-primary-container" />
           <li className="flex items-center gap-2.5 shrink-0">
-            <Link className="flex items-center gap-2.5 group" to={isBuyNow ? '/checkout?mode=buy-now' : '/checkout'}>
+            <Link className="flex items-center gap-2.5 group" to={`/checkout?mode=${mode}`}>
               <span className="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0">
                 <Icon name="check" className="text-[18px]" />
               </span>
@@ -116,7 +146,14 @@ export default function OrderReviewPage() {
       </nav>
 
       <div className="mb-8 pb-6 border-b border-outline-variant">
-        <h1 className="font-headline-lg text-headline-lg text-on-surface mb-2">Review Your Order</h1>
+        <div className="flex flex-wrap items-center gap-2.5 mb-2">
+          <h1 className="font-headline-lg text-headline-lg text-on-surface">Review Your Order</h1>
+          {isBuyNow && (
+            <span className="px-2.5 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm">
+              Buy Now Session
+            </span>
+          )}
+        </div>
         <p className="font-body-lg text-body-lg text-on-surface-variant">
           Verify your customized photo products, uploaded photographs, delivery address, and final price before payment.
         </p>
@@ -126,66 +163,108 @@ export default function OrderReviewPage() {
         <div className="lg:col-span-7 space-y-6">
           <div className="flex items-center justify-between">
             <h2 className="font-headline-md text-headline-md text-on-surface">
-              Selected Products ({checkoutCount} {checkoutCount === 1 ? 'Item' : 'Items'})
+              Selected Products ({activeTotals.distinctItemCount}{' '}
+              {activeTotals.distinctItemCount === 1 ? 'Item' : 'Items'} •{' '}
+              {activeTotals.totalUnitQuantity}{' '}
+              {activeTotals.totalUnitQuantity === 1 ? 'Unit' : 'Units'})
             </h2>
             <span className="font-body-sm text-body-sm text-on-surface-variant">
               All customizations &amp; uploads
             </span>
           </div>
 
-          {checkoutItems.map((item) => {
-            const qty = Math.max(1, Number(item.qty) || 1);
-            const lineTotal = (Number(item.unitPrice) || 0) * qty;
-            return (
-              <article
-                key={item.key}
-                className="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 transition-shadow duration-200 hover:shadow-sm"
+          {checkoutItems.length === 0 ? (
+            <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-8 text-center space-y-3">
+              <p className="font-body-md text-body-md text-on-surface-variant">
+                No products found in this checkout session.
+              </p>
+              <Link
+                to="/shop"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#B88846] text-white font-label-lg text-label-lg hover:bg-[#3F2512]"
               >
-                <div className="flex flex-col sm:flex-row gap-5">
-                  <img
-                    src={item.img}
-                    alt={item.name}
-                    className="w-full sm:w-28 h-28 object-cover rounded-lg border border-outline-variant shrink-0"
-                  />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-start justify-between gap-4">
-                      <div>
-                        <span className="inline-block px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm mb-1.5">
-                          {item.cat}
+                <span>Browse Products</span>
+                <Icon name="arrow_forward" className="text-[18px]" />
+              </Link>
+            </div>
+          ) : (
+            checkoutItems.map((item) => {
+              const qty = Math.max(1, Number(item.qty) || 1);
+              const lineTotal = (Number(item.unitPrice) || 0) * qty;
+              const itemPhotos = Array.isArray(item.uploadedPhotos) ? item.uploadedPhotos : [];
+              return (
+                <article
+                  key={item.key}
+                  className="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 transition-shadow duration-200 hover:shadow-sm"
+                >
+                  <div className="flex flex-col sm:flex-row gap-5">
+                    <img
+                      src={item.img}
+                      alt={item.name}
+                      className="w-full sm:w-28 h-28 object-cover rounded-lg border border-outline-variant shrink-0"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-start justify-between gap-4">
+                        <div>
+                          <span className="inline-block px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm mb-1.5">
+                            {item.cat}
+                          </span>
+                          <h3 className="font-headline-sm text-headline-sm text-on-surface">
+                            {item.name}
+                          </h3>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (isBuyNow) {
+                              selectProduct(item.id);
+                              navigate('/product-customize');
+                            } else {
+                              loadCartItemIntoDraft(item);
+                              navigate(`/product-customize?cartItemKey=${encodeURIComponent(item.key)}`);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 font-label-lg text-label-lg text-primary hover:text-on-primary-fixed-variant transition-colors shrink-0 cursor-pointer"
+                        >
+                          <Icon name="edit" className="text-[16px]" />
+                          Edit
+                        </button>
+                      </div>
+                      <p className="font-body-sm text-body-sm text-on-surface-variant mt-2">
+                        {item.specs || 'Custom Keepsake'} • Qty: {qty}
+                      </p>
+                      {item.engraving && (
+                        <p className="font-body-sm text-body-sm text-[#3F2512] mt-1">
+                          Engraving: “{item.engraving}”
+                        </p>
+                      )}
+                      {itemPhotos.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 mt-2.5">
+                          {itemPhotos.map((p) => (
+                            <img
+                              key={p.id}
+                              src={p.dataUrl}
+                              alt={p.name}
+                              title={p.name}
+                              className="w-10 h-10 rounded object-cover border border-outline-variant"
+                            />
+                          ))}
+                        </div>
+                      )}
+                      <div className="mt-4 pt-3 border-t border-outline-variant flex items-center justify-between gap-2 flex-wrap">
+                        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm">
+                          <Icon name="check_circle" className="text-[15px] material-symbols-filled" />
+                          Ready for Production
+                        </div>
+                        <span className="font-title-md text-title-md text-on-surface tabular-nums">
+                          {formatPrice(lineTotal)}
                         </span>
-                        <h3 className="font-headline-sm text-headline-sm text-on-surface">
-                          {item.name}
-                        </h3>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          selectProduct(item.id);
-                          navigate('/product-customize');
-                        }}
-                        className="inline-flex items-center gap-1 font-label-lg text-label-lg text-primary hover:text-on-primary-fixed-variant transition-colors shrink-0 cursor-pointer"
-                      >
-                        <Icon name="edit" className="text-[16px]" />
-                        Edit
-                      </button>
-                    </div>
-                    <p className="font-body-sm text-body-sm text-on-surface-variant mt-2">
-                      {item.specs || 'Custom Keepsake'} • Qty: {qty}
-                    </p>
-                    <div className="mt-4 pt-3 border-t border-outline-variant flex items-center justify-between gap-2 flex-wrap">
-                      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm">
-                        <Icon name="check_circle" className="text-[15px] material-symbols-filled" />
-                        Ready for Production
-                      </div>
-                      <span className="font-title-md text-title-md text-on-surface tabular-nums">
-                        {formatPrice(lineTotal)}
-                      </span>
                     </div>
                   </div>
-                </div>
-              </article>
-            );
-          })}
+                </article>
+              );
+            })
+          )}
 
           {selectedAddress && (
             <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-6">
@@ -193,7 +272,10 @@ export default function OrderReviewPage() {
                 <h3 className="font-headline-sm text-headline-sm text-on-surface">
                   Delivery Address ({selectedAddress.label})
                 </h3>
-                <Link className="font-label-lg text-label-lg text-primary hover:underline" to="/checkout">
+                <Link
+                  className="font-label-lg text-label-lg text-primary hover:underline"
+                  to={`/checkout?mode=${mode}`}
+                >
                   Change
                 </Link>
               </div>
@@ -207,7 +289,7 @@ export default function OrderReviewPage() {
                 {selectedAddress.country || 'India'}
               </p>
               <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">
-                Contact: {customerInfo.email} •{' '}
+                Contact: {resolvedCustomer.email} •{' '}
                 {checkoutPrefs.deliveryMethod === 'express'
                   ? 'Express Delivery (₹149)'
                   : 'Standard Delivery (Free)'}
@@ -227,27 +309,28 @@ export default function OrderReviewPage() {
                 </p>
               </div>
             </div>
-            {uploadedPhotos.length > 0 && (
-              <div className="mb-4 p-3 rounded-lg bg-surface-container-lowest border border-outline-variant">
-                <p className="font-label-sm text-label-sm text-primary mb-2">
-                  Customer Uploaded Photographs ({uploadedPhotos.length}) — {selectedProduct?.name}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {uploadedPhotos.map((p) => (
-                    <img
-                      key={p.id}
-                      src={p.dataUrl}
-                      alt={p.name}
-                      title={p.name}
-                      className="w-14 h-14 rounded-md object-cover border border-outline-variant"
-                    />
+            {totalUploadedPhotos > 0 && (
+              <div className="mb-4 p-3 rounded-lg bg-surface-container-lowest border border-outline-variant space-y-2.5">
+                {checkoutItems
+                  .filter((it) => Array.isArray(it.uploadedPhotos) && it.uploadedPhotos.length > 0)
+                  .map((it) => (
+                    <div key={it.key}>
+                      <p className="font-label-sm text-label-sm text-primary mb-1.5">
+                        {it.name} ({it.uploadedPhotos.length} photo(s))
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {it.uploadedPhotos.map((p) => (
+                          <img
+                            key={p.id}
+                            src={p.dataUrl}
+                            alt={p.name}
+                            title={p.name}
+                            className="w-14 h-14 rounded-md object-cover border border-outline-variant"
+                          />
+                        ))}
+                      </div>
+                    </div>
                   ))}
-                </div>
-                {customization?.engraving && (
-                  <p className="font-body-sm text-body-sm text-on-surface-variant mt-2">
-                    Engraving: {customization.engraving}
-                  </p>
-                )}
               </div>
             )}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -257,7 +340,7 @@ export default function OrderReviewPage() {
                   Upload Completed
                 </div>
                 <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">
-                  {uploadedPhotos.length > 0 ? `${uploadedPhotos.length} uploaded photo(s)` : 'Ready for ZIP'}
+                  {totalUploadedPhotos > 0 ? `${totalUploadedPhotos} uploaded photo(s)` : 'Ready for ZIP'}
                 </p>
               </div>
               <div className="bg-surface-container-lowest border border-outline-variant rounded-lg p-3">
@@ -265,7 +348,9 @@ export default function OrderReviewPage() {
                   <Icon name="pending" className="text-[16px]" />
                   Upload Incomplete
                 </div>
-                <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">0 items</p>
+                <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">
+                  {incompletePhotoItemsCount} {incompletePhotoItemsCount === 1 ? 'item' : 'items'}
+                </p>
               </div>
               <div className="bg-surface-container-lowest border border-outline-variant rounded-lg p-3">
                 <div className="flex items-center gap-1.5 text-on-primary-fixed font-label-sm text-label-sm">
@@ -273,7 +358,7 @@ export default function OrderReviewPage() {
                   Ready for Production
                 </div>
                 <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">
-                  {checkoutItems.length} item(s) verified
+                  {completedPhotoItemsCount} item(s) verified
                 </p>
               </div>
             </div>
@@ -287,16 +372,23 @@ export default function OrderReviewPage() {
             </h2>
             <dl className="mt-4 space-y-3 font-body-md text-body-md tabular-nums">
               <div className="flex justify-between">
-                <dt className="text-on-surface-variant">Product Item Price</dt>
+                <dt className="text-on-surface-variant">Items</dt>
+                <dd className="text-on-surface font-medium">
+                  {activeTotals.distinctItemCount}{' '}
+                  {activeTotals.distinctItemCount === 1 ? 'Item' : 'Items'} (
+                  {activeTotals.totalUnitQuantity}{' '}
+                  {activeTotals.totalUnitQuantity === 1 ? 'Unit' : 'Units'})
+                </dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-on-surface-variant">Product Subtotal</dt>
                 <dd className="text-on-surface font-medium">
                   ₹{activeTotals.subtotal.toLocaleString('en-IN')}
                 </dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-on-surface-variant">Quantity</dt>
-                <dd className="text-on-surface font-medium">
-                  {checkoutCount} Item(s) ({uploadedPhotos.length} Photos)
-                </dd>
+                <dt className="text-on-surface-variant">Uploaded Photos</dt>
+                <dd className="text-on-surface font-medium">{totalUploadedPhotos} Photos</dd>
               </div>
               <div className="flex justify-between">
                 <dt className="text-on-surface-variant">Delivery Charges</dt>
@@ -400,8 +492,9 @@ export default function OrderReviewPage() {
             {termsError && <p className="text-sm text-error font-medium">{termsError}</p>}
             <button
               type="button"
+              disabled={checkoutItems.length === 0}
               onClick={handleContinuePayment}
-              className="w-full py-3.5 px-6 rounded-lg bg-primary-container text-on-primary font-label-lg text-label-lg flex items-center justify-center gap-2 hover:bg-primary transition-colors duration-200 active:scale-[0.98] cursor-pointer"
+              className="w-full py-3.5 px-6 rounded-lg bg-primary-container text-on-primary font-label-lg text-label-lg flex items-center justify-center gap-2 hover:bg-primary transition-colors duration-200 active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <span>Continue to Payment</span>
               <Icon name="arrow_forward" className="text-[18px]" />

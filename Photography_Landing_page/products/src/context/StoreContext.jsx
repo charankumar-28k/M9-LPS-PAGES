@@ -13,32 +13,12 @@ const PID_STORAGE_KEY = 'm9.pid';
 const WISHLIST_STORAGE_KEY = 'm9_synced_wishlist';
 const CART_COUNT_STORAGE_KEY = 'm9_synced_cart_count';
 const CART_ITEMS_STORAGE_KEY = 'm9_synced_cart_items_v1';
+const CART_MIGRATED_KEY = 'm9_cart_seed_cleaned_v1';
+const LEGACY_SEED_KEYS = new Set(['cart-p14-default', 'cart-p10-default']);
+const BUY_NOW_STORAGE_KEY = 'm9_product_buy_now_v1';
+const CHECKOUT_SESSION_STORAGE_KEY = 'm9_product_checkout_session_v1';
+const PRODUCT_DRAFTS_STORAGE_KEY = 'm9_product_drafts_v1';
 const UPLOADED_PHOTOS_KEY = 'm9_product_uploaded_photos_v1';
-
-const DEFAULT_CART_ITEMS = [
-  {
-    key: 'cart-p14-default',
-    id: 'p14',
-    cat: 'Photo Frames',
-    name: 'Personalized Photo Frame',
-    specs: '12 × 16 in • Solid Walnut • Satin Matte',
-    engraving: 'The Sharma Family • 2025',
-    unitPrice: 1749,
-    qty: 1,
-    img: './images/thumb-frame.jpg',
-  },
-  {
-    key: 'cart-p10-default',
-    id: 'p10',
-    cat: 'Photo Calendars',
-    name: 'Custom Desk Calendar',
-    specs: '5 × 7 in Desk Easel • 300gsm Cotton Card + Oak Base • Textured Matte',
-    engraving: '',
-    unitPrice: 699,
-    qty: 1,
-    img: './images/thumb-calendar.jpg',
-  },
-];
 const CUSTOMIZATION_KEY = 'm9_product_customization_v1';
 const LAST_ORDER_KEY = 'm9_product_last_order_v1';
 const ADDRESSES_KEY = 'm9_product_addresses_v1';
@@ -106,7 +86,7 @@ const DEFAULT_CHECKOUT_PREFS = {
   appliedPoints: 0,
 };
 
-const DEFAULT_CUSTOMIZATION = {
+export const DEFAULT_CUSTOMIZATION = {
   size: '8 × 10 in',
   material: 'Solid Walnut',
   finish: 'Satin Matte',
@@ -115,9 +95,98 @@ const DEFAULT_CUSTOMIZATION = {
   designerNotes: '',
 };
 
+export function parseOptionWithPrice(rawLabel) {
+  const text = String(rawLabel || '').trim();
+  const match = text.match(/^(.*?)\s*\(\+₹([\d,]+)\)\s*$/);
+  if (!match) {
+    return { label: text, addon: 0 };
+  }
+  const addon = Number(String(match[2]).replace(/,/g, '')) || 0;
+  return { label: match[1].trim(), addon };
+}
+
+export function computeConfiguredUnitPrice(product, customization, explicitUnitPrice = null) {
+  if (explicitUnitPrice != null && Number.isFinite(Number(explicitUnitPrice)) && Number(explicitUnitPrice) > 0) {
+    return Number(explicitUnitPrice);
+  }
+  const basePrice = Number(product?.price);
+  const resolvedBase = Number.isFinite(basePrice) && basePrice > 0 ? basePrice : 1299;
+  const sizeAddon = parseOptionWithPrice(customization?.size).addon;
+  const materialAddon = parseOptionWithPrice(customization?.material).addon;
+  const finishAddon = parseOptionWithPrice(customization?.finish).addon;
+  return resolvedBase + sizeAddon + materialAddon + finishAddon;
+}
+
+function normalizeCustomization(raw) {
+  const merged = {
+    ...DEFAULT_CUSTOMIZATION,
+    ...(raw && typeof raw === 'object' ? raw : {}),
+  };
+  return {
+    size: parseOptionWithPrice(merged.size).label || DEFAULT_CUSTOMIZATION.size,
+    material: parseOptionWithPrice(merged.material).label || DEFAULT_CUSTOMIZATION.material,
+    finish: parseOptionWithPrice(merged.finish).label || DEFAULT_CUSTOMIZATION.finish,
+    template: String(merged.template || DEFAULT_CUSTOMIZATION.template),
+    engraving: String(merged.engraving || ''),
+    designerNotes: String(merged.designerNotes || ''),
+  };
+}
+
+function buildSpecsString(customization) {
+  const norm = normalizeCustomization(customization);
+  return [norm.size, norm.material, norm.finish].filter(Boolean).join(' • ');
+}
+
+function buildConfigSignature(item) {
+  const cust = normalizeCustomization(item?.customization);
+  const photos = Array.isArray(item?.uploadedPhotos) ? item.uploadedPhotos : [];
+  const photoSig = photos.map((p) => `${p?.name || ''}:${p?.size || 0}`).join('|');
+  return [
+    String(item?.id || ''),
+    String(item?.specs || buildSpecsString(cust)).trim(),
+    String(item?.engraving ?? cust.engraving ?? '').trim(),
+    String(cust.template || '').trim(),
+    String(cust.designerNotes || '').trim(),
+    String(Number(item?.unitPrice) || 0),
+    photoSig,
+  ].join('::');
+}
+
+function normalizeCartItem(raw, idx = 0) {
+  if (!raw || typeof raw !== 'object' || !raw.id) return null;
+  const cust = normalizeCustomization(raw.customization);
+  const specs = String(raw.specs || buildSpecsString(cust)).trim();
+  const engraving = String(raw.engraving ?? cust.engraving ?? '');
+  const uploadedPhotos = Array.isArray(raw.uploadedPhotos) ? raw.uploadedPhotos.filter((p) => p && p.dataUrl) : [];
+  const unitPrice = Number(raw.unitPrice) > 0 ? Number(raw.unitPrice) : 1299;
+  const qty = Math.max(1, Math.min(99, Math.floor(Number(raw.qty) || 1)));
+  return {
+    key: String(raw.key || `cart-${raw.id}-${idx}-${Date.now()}`),
+    id: String(raw.id),
+    cat: String(raw.cat || 'Photo Keepsakes'),
+    name: String(raw.name || 'Personalized Keepsake'),
+    specs,
+    customization: { ...cust, engraving },
+    engraving,
+    uploadedPhotos,
+    unitPrice,
+    qty,
+    img: String(raw.img || './images/thumb-frame.jpg'),
+  };
+}
+
 function readStoredJson(key, fallback) {
   try {
     const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function readStoredSessionJson(key, fallback) {
+  try {
+    const raw = sessionStorage.getItem(key);
     return raw ? JSON.parse(raw) : fallback;
   } catch {
     return fallback;
@@ -137,14 +206,70 @@ function readStoredWishlist() {
   return Array.isArray(parsed) ? parsed : ['p14', 'p19', 'p20', 'p25'];
 }
 
-function readStoredCartCount() {
+function readInitialCartItems() {
+  const stored = readStoredJson(CART_ITEMS_STORAGE_KEY, null);
+  if (!Array.isArray(stored)) return [];
+  let cleanedLegacy = false;
   try {
-    const raw = localStorage.getItem(CART_COUNT_STORAGE_KEY);
-    const n = raw ? Number(raw) : NaN;
-    return Number.isFinite(n) && n >= 0 ? n : 2;
+    cleanedLegacy = localStorage.getItem(CART_MIGRATED_KEY) === '1';
   } catch {
-    return 2;
+    cleanedLegacy = false;
   }
+
+  const seenKeys = new Set();
+  const normalized = [];
+  stored.forEach((raw, idx) => {
+    if (!cleanedLegacy && raw && LEGACY_SEED_KEYS.has(raw.key)) {
+      return;
+    }
+    const item = normalizeCartItem(raw, idx);
+    if (!item) return;
+    let uniqueKey = item.key;
+    while (seenKeys.has(uniqueKey)) {
+      uniqueKey = `${item.key}-${idx}`;
+    }
+    seenKeys.add(uniqueKey);
+    normalized.push({ ...item, key: uniqueKey });
+  });
+
+  if (!cleanedLegacy) {
+    try {
+      localStorage.setItem(CART_MIGRATED_KEY, '1');
+      localStorage.setItem(CART_ITEMS_STORAGE_KEY, JSON.stringify(normalized));
+      localStorage.setItem(CART_COUNT_STORAGE_KEY, String(normalized.length));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+  return normalized;
+}
+
+function readInitialCheckoutSession() {
+  const storedSession = readStoredSessionJson(CHECKOUT_SESSION_STORAGE_KEY, null);
+  if (storedSession && typeof storedSession === 'object') {
+    const mode = storedSession.mode === 'buy-now' ? 'buy-now' : 'cart';
+    const rawItems = Array.isArray(storedSession.buyNowItems) ? storedSession.buyNowItems : [];
+    const buyNowItems = rawItems.map((it, idx) => normalizeCartItem(it, idx)).filter(Boolean).slice(0, 1);
+    return {
+      sessionId: storedSession.sessionId || null,
+      mode: mode === 'buy-now' && buyNowItems.length > 0 ? 'buy-now' : mode,
+      buyNowItems,
+    };
+  }
+  const legacyBuyNow = readStoredSessionJson(BUY_NOW_STORAGE_KEY, null);
+  const normalizedLegacy = normalizeCartItem(legacyBuyNow, 0);
+  if (normalizedLegacy) {
+    return {
+      sessionId: `chk-legacy-${Date.now()}`,
+      mode: 'buy-now',
+      buyNowItems: [normalizedLegacy],
+    };
+  }
+  return {
+    sessionId: null,
+    mode: 'cart',
+    buyNowItems: [],
+  };
 }
 
 function readFileAsOptimizedDataUrl(file) {
@@ -153,7 +278,6 @@ function readFileAsOptimizedDataUrl(file) {
     reader.onerror = () => reject(new Error('Unable to read file'));
     reader.onload = () => {
       const rawDataUrl = String(reader.result || '');
-      // Compress large images (> 350KB) cleanly so multi-photo preview & ZIP sync stay fast
       if (file.size <= 350 * 1024 || typeof document === 'undefined') {
         resolve(rawDataUrl);
         return;
@@ -191,57 +315,89 @@ function readFileAsOptimizedDataUrl(file) {
   });
 }
 
-const BUY_NOW_STORAGE_KEY = 'm9_product_buy_now_v1';
-
-function readStoredSessionJson(key, fallback) {
-  try {
-    const raw = sessionStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function buildCheckoutItem(source, qty = 1, customItem = null, customization = {}) {
-  const safeQty = Math.max(1, Number(qty) || 1);
-  const itemId = source?.id || 'p14';
+function buildCheckoutItem(product, qty = 1, customConfig = null, fallbackCustomization = DEFAULT_CUSTOMIZATION, fallbackPhotos = []) {
+  const safeQty = Math.max(1, Math.min(99, Math.floor(Number(qty) || 1)));
+  const targetProduct = customConfig?.product || product;
+  const itemId = String(customConfig?.id || targetProduct?.id || 'p14');
+  const rawCust = customConfig?.customization || fallbackCustomization;
+  const normalizedCust = normalizeCustomization({
+    ...rawCust,
+    engraving: customConfig?.engraving ?? rawCust?.engraving ?? '',
+  });
   const itemSpecs =
-    customItem?.specs ||
-    [customization?.size, customization?.material, customization?.finish].filter(Boolean).join(' • ');
-  const itemEngraving = customItem?.engraving ?? customization?.engraving ?? '';
-  const unitPrice = Number(customItem?.unitPrice ?? source?.price) || 1299;
+    customConfig?.specs ||
+    buildSpecsString(normalizedCust) ||
+    targetProduct?.desc ||
+    '';
+  const unitPrice = computeConfiguredUnitPrice(
+    targetProduct,
+    rawCust,
+    customConfig?.unitPrice
+  );
+  const itemPhotos = Array.isArray(customConfig?.uploadedPhotos)
+    ? customConfig.uploadedPhotos
+    : Array.isArray(fallbackPhotos)
+    ? fallbackPhotos
+    : [];
 
   return {
-    key: `item-${itemId}-${Date.now()}`,
+    key: `item-${itemId}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     id: itemId,
-    cat: source?.cat || 'Photo Keepsakes',
-    name: source?.name || 'Personalized Keepsake',
-    specs: itemSpecs || source?.desc || '',
-    engraving: itemEngraving,
+    cat: customConfig?.cat || targetProduct?.cat || 'Photo Keepsakes',
+    name: customConfig?.name || targetProduct?.name || 'Personalized Keepsake',
+    specs: itemSpecs,
+    customization: normalizedCust,
+    engraving: normalizedCust.engraving,
+    uploadedPhotos: itemPhotos,
     unitPrice,
     qty: safeQty,
-    img: source?.img || './images/thumb-frame.jpg',
+    img: customConfig?.img || targetProduct?.img || './images/thumb-frame.jpg',
   };
 }
 
-function computeTotalsForItems(items, deliveryMethod, appliedPointsPref) {
-  const subtotal = (items || []).reduce(
-    (sum, item) => sum + (Number(item.unitPrice) || 0) * Math.max(1, Number(item.qty) || 1),
+export function computeTotalsForItems(items, deliveryMethod, appliedPointsPref) {
+  const safeItems = Array.isArray(items) ? items : [];
+  const distinctItemCount = safeItems.length;
+  const totalUnitQuantity = safeItems.reduce(
+    (sum, item) => sum + Math.max(1, Math.floor(Number(item.qty) || 1)),
+    0
+  );
+  const subtotal = safeItems.reduce(
+    (sum, item) =>
+      sum + (Number(item.unitPrice) || 0) * Math.max(1, Math.floor(Number(item.qty) || 1)),
     0
   );
   const deliveryCharge = deliveryMethod === 'express' && subtotal > 0 ? 149 : 0;
   const taxes = subtotal > 0 ? Math.round(subtotal * 0.09) : 0;
-  const maxPoints = Math.min(450, Math.max(0, subtotal));
+  const availablePoints = 450;
+  const maxPoints = Math.min(availablePoints, Math.max(0, subtotal));
   const appliedPoints = Math.min(maxPoints, Math.max(0, Number(appliedPointsPref) || 0));
   const total = Math.max(0, subtotal + deliveryCharge + taxes - appliedPoints);
   return {
+    distinctItemCount,
+    totalUnitQuantity,
     subtotal,
     deliveryCharge,
     taxes,
-    availablePoints: 450,
+    availablePoints,
     appliedPoints,
     total,
   };
+}
+
+function createEmptyDraft() {
+  return {
+    customization: { ...DEFAULT_CUSTOMIZATION },
+    uploadedPhotos: [],
+  };
+}
+
+function readInitialProductDrafts() {
+  const stored = readStoredJson(PRODUCT_DRAFTS_STORAGE_KEY, null);
+  if (stored && typeof stored === 'object' && !Array.isArray(stored)) {
+    return stored;
+  }
+  return {};
 }
 
 export function StoreProvider({ children }) {
@@ -287,36 +443,9 @@ export function StoreProvider({ children }) {
 
   const [selectedProductId, setSelectedProductId] = useState(readStoredPid);
   const [wishlistIds, setWishlistIds] = useState(readStoredWishlist);
-  const [buyNowItem, setBuyNowItem] = useState(() => readStoredSessionJson(BUY_NOW_STORAGE_KEY, null));
-  const [cartItems, setCartItems] = useState(() => {
-    const stored = readStoredJson(CART_ITEMS_STORAGE_KEY, null);
-    return Array.isArray(stored) ? stored : DEFAULT_CART_ITEMS;
-  });
-  const cartCount = useMemo(
-    () => cartItems.reduce((sum, item) => sum + Math.max(1, Number(item.qty) || 1), 0),
-    [cartItems]
-  );
-  const setCartCount = useCallback((nextOrUpdater) => {
-    setCartItems((prev) => {
-      const currentTotal = prev.reduce((s, it) => s + Math.max(1, Number(it.qty) || 1), 0);
-      const nextTotal = typeof nextOrUpdater === 'function' ? nextOrUpdater(currentTotal) : Number(nextOrUpdater);
-      if (!Number.isFinite(nextTotal) || nextTotal <= 0) return [];
-      if (prev.length === 0) return DEFAULT_CART_ITEMS;
-      const diff = nextTotal - currentTotal;
-      if (diff === 0) return prev;
-      return prev.map((it, i) =>
-        i === 0 ? { ...it, qty: Math.max(1, (Number(it.qty) || 1) + diff) } : it
-      );
-    });
-  }, []);
-  const [uploadedPhotos, setUploadedPhotos] = useState(() => {
-    const stored = readStoredJson(UPLOADED_PHOTOS_KEY, []);
-    return Array.isArray(stored) ? stored : [];
-  });
-  const [customization, setCustomization] = useState(() => ({
-    ...DEFAULT_CUSTOMIZATION,
-    ...(readStoredJson(CUSTOMIZATION_KEY, {}) || {}),
-  }));
+  const [cartItems, setCartItems] = useState(readInitialCartItems);
+  const [checkoutSession, setCheckoutSession] = useState(readInitialCheckoutSession);
+  const [productDrafts, setProductDrafts] = useState(readInitialProductDrafts);
   const [lastOrderSummary, setLastOrderSummary] = useState(() =>
     readStoredJson(LAST_ORDER_KEY, null)
   );
@@ -340,6 +469,27 @@ export function StoreProvider({ children }) {
     ...(readStoredJson(CHECKOUT_PREFS_KEY, {}) || {}),
   }));
 
+  // Distinct product entries in shopping cart (used for header badge & item count)
+  const cartCount = cartItems.length;
+  // Total units across all cart entries
+  const cartTotalUnits = useMemo(
+    () => cartItems.reduce((sum, item) => sum + Math.max(1, Math.floor(Number(item.qty) || 1)), 0),
+    [cartItems]
+  );
+
+  const buyNowItem = checkoutSession.buyNowItems[0] || null;
+
+  // Per-product customization and uploaded photos for the currently selected product
+  const currentDraft = productDrafts[selectedProductId] || createEmptyDraft();
+  const customization = useMemo(
+    () => ({ ...DEFAULT_CUSTOMIZATION, ...(currentDraft.customization || {}) }),
+    [currentDraft.customization]
+  );
+  const uploadedPhotos = useMemo(
+    () => (Array.isArray(currentDraft.uploadedPhotos) ? currentDraft.uploadedPhotos : []),
+    [currentDraft.uploadedPhotos]
+  );
+
   useEffect(() => {
     try {
       localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(wishlistIds));
@@ -353,25 +503,67 @@ export function StoreProvider({ children }) {
       localStorage.setItem(CART_ITEMS_STORAGE_KEY, JSON.stringify(cartItems));
       localStorage.setItem(CART_COUNT_STORAGE_KEY, String(cartCount));
     } catch {
-      // Ignore storage errors
+      // If photos exceed localStorage quota, store cart items without large photo dataUrls so items & quantities stay intact
+      try {
+        const compact = cartItems.map((it) => ({
+          ...it,
+          uploadedPhotos: (it.uploadedPhotos || []).map((p) => ({
+            id: p.id,
+            name: p.name,
+            type: p.type,
+            size: p.size,
+            uploadedAt: p.uploadedAt,
+          })),
+        }));
+        localStorage.setItem(CART_ITEMS_STORAGE_KEY, JSON.stringify(compact));
+        localStorage.setItem(CART_COUNT_STORAGE_KEY, String(cartCount));
+      } catch {
+        // Ignore storage errors
+      }
     }
   }, [cartItems, cartCount]);
 
   useEffect(() => {
     try {
-      localStorage.setItem(UPLOADED_PHOTOS_KEY, JSON.stringify(uploadedPhotos));
+      sessionStorage.setItem(CHECKOUT_SESSION_STORAGE_KEY, JSON.stringify(checkoutSession));
+      if (checkoutSession.buyNowItems.length > 0) {
+        sessionStorage.setItem(BUY_NOW_STORAGE_KEY, JSON.stringify(checkoutSession.buyNowItems[0]));
+      } else {
+        sessionStorage.removeItem(BUY_NOW_STORAGE_KEY);
+      }
     } catch {
-      // Ignore storage quota errors cleanly
+      // Ignore storage errors
     }
-  }, [uploadedPhotos]);
+  }, [checkoutSession]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(PRODUCT_DRAFTS_STORAGE_KEY, JSON.stringify(productDrafts));
+    } catch {
+      // Fallback: persist only customizations without large base64 photos
+      try {
+        const lightDrafts = {};
+        for (const [pid, draft] of Object.entries(productDrafts)) {
+          lightDrafts[pid] = {
+            customization: draft?.customization || DEFAULT_CUSTOMIZATION,
+            uploadedPhotos: [],
+          };
+        }
+        localStorage.setItem(PRODUCT_DRAFTS_STORAGE_KEY, JSON.stringify(lightDrafts));
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  }, [productDrafts]);
 
   useEffect(() => {
     try {
       localStorage.setItem(CUSTOMIZATION_KEY, JSON.stringify(customization));
+      localStorage.setItem(UPLOADED_PHOTOS_KEY, JSON.stringify(uploadedPhotos));
     } catch {
       // Ignore storage errors
     }
-  }, [customization]);
+  }, [customization, uploadedPhotos]);
 
   useEffect(() => {
     try {
@@ -392,6 +584,17 @@ export function StoreProvider({ children }) {
       // Ignore storage errors
     }
   }, [selectedAddressId]);
+
+  // Keep selectedAddressId valid if addresses list changes externally
+  useEffect(() => {
+    if (addresses.length === 0) {
+      if (selectedAddressId !== '') setSelectedAddressId('');
+      return;
+    }
+    if (!addresses.some((a) => a.id === selectedAddressId)) {
+      setSelectedAddressId(addresses[0].id);
+    }
+  }, [addresses, selectedAddressId]);
 
   useEffect(() => {
     try {
@@ -419,6 +622,22 @@ export function StoreProvider({ children }) {
     }
   }, [lastOrderSummary]);
 
+  // Sync cart & addresses across tabs WITHOUT ever merging into buy-now session
+  useEffect(() => {
+    const onStorage = (e) => {
+      if (e.key === CART_ITEMS_STORAGE_KEY) {
+        setCartItems(readInitialCartItems());
+      } else if (e.key === ADDRESSES_KEY) {
+        const stored = readStoredJson(ADDRESSES_KEY, null);
+        if (Array.isArray(stored)) setAddresses(stored);
+      } else if (e.key === SELECTED_ADDRESS_KEY) {
+        setSelectedAddressId(e.newValue || '');
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
   const selectProduct = useCallback((pid) => {
     if (!pid) return;
     setSelectedProductId(pid);
@@ -441,61 +660,153 @@ export function StoreProvider({ children }) {
   }, []);
 
   const addToCart = useCallback(
-    (qty = 1, customItem = null) => {
+    (qty = 1, customConfig = null) => {
+      const targetProduct = customConfig?.product || selectedProduct;
+      const pid = String(customConfig?.id || targetProduct?.id || selectedProductId || 'p14');
+      const draft = productDrafts[pid] || createEmptyDraft();
       const nextItem = buildCheckoutItem(
-        customItem || selectedProduct,
+        targetProduct,
         qty,
-        customItem,
-        customization
+        customConfig,
+        draft.customization,
+        draft.uploadedPhotos
       );
+      const nextSig = buildConfigSignature(nextItem);
 
       setCartItems((prev) => {
-        const existingIdx = prev.findIndex(
-          (it) => it.id === nextItem.id && it.specs === nextItem.specs
-        );
+        const existingIdx = prev.findIndex((it) => buildConfigSignature(it) === nextSig);
         if (existingIdx >= 0) {
           return prev.map((it, idx) =>
             idx === existingIdx
-              ? { ...it, qty: Math.min(99, (Number(it.qty) || 1) + nextItem.qty) }
+              ? { ...it, qty: Math.min(99, Math.max(1, Number(it.qty) || 1) + nextItem.qty) }
               : it
           );
         }
         return [
           {
             ...nextItem,
-            key: `cart-${nextItem.id}-${Date.now()}`,
+            key: `cart-${nextItem.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           },
           ...prev,
         ];
       });
+      return nextItem;
     },
-    [selectedProduct, customization]
+    [selectedProduct, selectedProductId, productDrafts]
   );
 
+  const updateCartItemConfig = useCallback((itemKey, patch) => {
+    if (!itemKey) return;
+    setCartItems((prev) =>
+      prev.map((it) => {
+        if (it.key !== itemKey) return it;
+        const nextCust = normalizeCustomization(patch?.customization || it.customization);
+        const nextSpecs = patch?.specs || buildSpecsString(nextCust) || it.specs;
+        const nextPhotos = Array.isArray(patch?.uploadedPhotos)
+          ? patch.uploadedPhotos
+          : it.uploadedPhotos;
+        const nextUnitPrice =
+          patch?.unitPrice != null && Number(patch.unitPrice) > 0
+            ? Number(patch.unitPrice)
+            : it.unitPrice;
+        return {
+          ...it,
+          specs: nextSpecs,
+          customization: nextCust,
+          engraving: nextCust.engraving,
+          uploadedPhotos: nextPhotos,
+          unitPrice: nextUnitPrice,
+        };
+      })
+    );
+  }, []);
+
+  const loadCartItemIntoDraft = useCallback((item) => {
+    if (!item?.id) return;
+    const pid = String(item.id);
+    setSelectedProductId(pid);
+    try {
+      sessionStorage.setItem(PID_STORAGE_KEY, pid);
+    } catch {
+      // Ignore
+    }
+    setProductDrafts((prev) => ({
+      ...prev,
+      [pid]: {
+        customization: normalizeCustomization({
+          ...(item.customization || {}),
+          engraving: item.engraving ?? item.customization?.engraving ?? '',
+        }),
+        uploadedPhotos: Array.isArray(item.uploadedPhotos) ? item.uploadedPhotos : [],
+      },
+    }));
+  }, []);
+
   const startBuyNow = useCallback(
-    (qty = 1, customItem = null) => {
+    (qty = 1, customConfig = null) => {
+      const targetProduct = customConfig?.product || selectedProduct;
+      const pid = String(customConfig?.id || targetProduct?.id || selectedProductId || 'p14');
+      const draft = productDrafts[pid] || createEmptyDraft();
+      const built = buildCheckoutItem(
+        targetProduct,
+        qty,
+        customConfig,
+        draft.customization,
+        draft.uploadedPhotos
+      );
       const nextItem = {
-        ...buildCheckoutItem(customItem || selectedProduct, qty, customItem, customization),
-        key: `buynow-${(customItem || selectedProduct)?.id || 'p14'}-${Date.now()}`,
+        ...built,
+        key: `buynow-${built.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       };
-      setBuyNowItem(nextItem);
+      const nextSession = {
+        sessionId: `chk-bn-${Date.now()}`,
+        mode: 'buy-now',
+        buyNowItems: [nextItem],
+      };
+      setCheckoutSession(nextSession);
       try {
+        sessionStorage.setItem(CHECKOUT_SESSION_STORAGE_KEY, JSON.stringify(nextSession));
         sessionStorage.setItem(BUY_NOW_STORAGE_KEY, JSON.stringify(nextItem));
       } catch {
         // Ignore storage errors
       }
       return nextItem;
     },
-    [selectedProduct, customization]
+    [selectedProduct, selectedProductId, productDrafts]
   );
 
-  const clearBuyNow = useCallback(() => {
-    setBuyNowItem(null);
+  const startCartCheckout = useCallback(() => {
+    const nextSession = {
+      sessionId: `chk-cart-${Date.now()}`,
+      mode: 'cart',
+      buyNowItems: [],
+    };
+    setCheckoutSession(nextSession);
     try {
+      sessionStorage.setItem(CHECKOUT_SESSION_STORAGE_KEY, JSON.stringify(nextSession));
       sessionStorage.removeItem(BUY_NOW_STORAGE_KEY);
     } catch {
       // Ignore storage errors
     }
+  }, []);
+
+  const clearBuyNow = useCallback(() => {
+    const nextSession = {
+      sessionId: null,
+      mode: 'cart',
+      buyNowItems: [],
+    };
+    setCheckoutSession(nextSession);
+    try {
+      sessionStorage.setItem(CHECKOUT_SESSION_STORAGE_KEY, JSON.stringify(nextSession));
+      sessionStorage.removeItem(BUY_NOW_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const clearCart = useCallback(() => {
+    setCartItems([]);
   }, []);
 
   const updateCartItemQty = useCallback((itemKey, nextQty) => {
@@ -509,9 +820,44 @@ export function StoreProvider({ children }) {
     setCartItems((prev) => prev.filter((it) => it.key !== itemKey));
   }, []);
 
-  const addUploadedPhotos = useCallback(async (fileList) => {
-    const files = Array.from(fileList || []).filter((f) =>
-      f.type?.startsWith('image/') || /\.(png|jpe?g|webp|gif|avif|bmp|svg)$/i.test(f.name || '')
+  const resolveCheckoutContext = useCallback(
+    (modeParam) => {
+      if (modeParam === 'buy-now') {
+        return {
+          isBuyNow: true,
+          mode: 'buy-now',
+          items: checkoutSession.buyNowItems,
+        };
+      }
+      if (modeParam === 'cart') {
+        return {
+          isBuyNow: false,
+          mode: 'cart',
+          items: cartItems,
+        };
+      }
+      if (checkoutSession.mode === 'buy-now' && checkoutSession.buyNowItems.length > 0) {
+        return {
+          isBuyNow: true,
+          mode: 'buy-now',
+          items: checkoutSession.buyNowItems,
+        };
+      }
+      return {
+        isBuyNow: false,
+        mode: 'cart',
+        items: cartItems,
+      };
+    },
+    [checkoutSession, cartItems]
+  );
+
+  const addPhotosToCartItem = useCallback(async (itemKey, fileList) => {
+    if (!itemKey) return [];
+    const files = Array.from(fileList || []).filter(
+      (f) =>
+        f.type?.startsWith('image/') ||
+        /\.(png|jpe?g|webp|gif|avif|bmp|svg)$/i.test(f.name || '')
     );
     if (files.length === 0) return [];
 
@@ -537,28 +883,145 @@ export function StoreProvider({ children }) {
     ).filter(Boolean);
 
     if (processed.length > 0) {
-      setUploadedPhotos((prev) => [...prev, ...processed]);
+      setCartItems((prev) =>
+        prev.map((it) =>
+          it.key === itemKey
+            ? {
+                ...it,
+                uploadedPhotos: [...(Array.isArray(it.uploadedPhotos) ? it.uploadedPhotos : []), ...processed],
+              }
+            : it
+        )
+      );
     }
     return processed;
   }, []);
 
-  const removeUploadedPhoto = useCallback((id) => {
-    setUploadedPhotos((prev) => prev.filter((p) => p.id !== id));
+  const removePhotoFromCartItem = useCallback((itemKey, photoId) => {
+    if (!itemKey || !photoId) return;
+    setCartItems((prev) =>
+      prev.map((it) =>
+        it.key === itemKey
+          ? {
+              ...it,
+              uploadedPhotos: (Array.isArray(it.uploadedPhotos) ? it.uploadedPhotos : []).filter(
+                (p) => p.id !== photoId
+              ),
+            }
+          : it
+      )
+    );
   }, []);
 
-  const clearUploadedPhotos = useCallback(() => {
-    setUploadedPhotos([]);
-  }, []);
+  const addUploadedPhotos = useCallback(
+    async (fileList, targetPid = null) => {
+      const pid = String(targetPid || selectedProductId || 'p14');
+      const files = Array.from(fileList || []).filter(
+        (f) =>
+          f.type?.startsWith('image/') ||
+          /\.(png|jpe?g|webp|gif|avif|bmp|svg)$/i.test(f.name || '')
+      );
+      if (files.length === 0) return [];
 
-  const updateCustomization = useCallback((patch) => {
-    setCustomization((prev) => ({ ...prev, ...patch }));
-  }, []);
+      const processed = (
+        await Promise.all(
+          files.map(async (file, idx) => {
+            try {
+              const dataUrl = await readFileAsOptimizedDataUrl(file);
+              if (!dataUrl) return null;
+              return {
+                id: `photo-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+                name: file.name || `photo-${idx + 1}.jpg`,
+                type: file.type || 'image/jpeg',
+                size: file.size || 0,
+                dataUrl,
+                uploadedAt: new Date().toISOString(),
+              };
+            } catch {
+              return null;
+            }
+          })
+        )
+      ).filter(Boolean);
+
+      if (processed.length > 0) {
+        setProductDrafts((prev) => {
+          const existing = prev[pid] || createEmptyDraft();
+          return {
+            ...prev,
+            [pid]: {
+              ...existing,
+              uploadedPhotos: [...(existing.uploadedPhotos || []), ...processed],
+            },
+          };
+        });
+      }
+      return processed;
+    },
+    [selectedProductId]
+  );
+
+  const removeUploadedPhoto = useCallback(
+    (id, targetPid = null) => {
+      const pid = String(targetPid || selectedProductId || 'p14');
+      setProductDrafts((prev) => {
+        const existing = prev[pid] || createEmptyDraft();
+        return {
+          ...prev,
+          [pid]: {
+            ...existing,
+            uploadedPhotos: (existing.uploadedPhotos || []).filter((p) => p.id !== id),
+          },
+        };
+      });
+    },
+    [selectedProductId]
+  );
+
+  const clearUploadedPhotos = useCallback(
+    (targetPid = null) => {
+      const pid = String(targetPid || selectedProductId || 'p14');
+      setProductDrafts((prev) => {
+        const existing = prev[pid] || createEmptyDraft();
+        return {
+          ...prev,
+          [pid]: {
+            ...existing,
+            uploadedPhotos: [],
+          },
+        };
+      });
+    },
+    [selectedProductId]
+  );
+
+  const updateCustomization = useCallback(
+    (patch, targetPid = null) => {
+      const pid = String(targetPid || selectedProductId || 'p14');
+      setProductDrafts((prev) => {
+        const existing = prev[pid] || createEmptyDraft();
+        return {
+          ...prev,
+          [pid]: {
+            ...existing,
+            customization: {
+              ...DEFAULT_CUSTOMIZATION,
+              ...(existing.customization || {}),
+              ...(patch || {}),
+            },
+          },
+        };
+      });
+    },
+    [selectedProductId]
+  );
 
   const selectedAddress = useMemo(
     () => addresses.find((a) => a.id === selectedAddressId) || addresses[0] || null,
     [addresses, selectedAddressId]
   );
 
+  // Address actions ONLY update address state — strictly independent of cart and checkout items
   const selectAddress = useCallback((id) => {
     setSelectedAddressId(id);
   }, []);
@@ -578,22 +1041,22 @@ export function StoreProvider({ children }) {
   const updateAddress = useCallback((id, patch) => {
     setAddresses((prev) =>
       prev.map((a) =>
-        a.id === id ? { ...a, ...patch, label: (patch.label ?? a.label ?? 'HOME').toUpperCase() } : a
+        a.id === id
+          ? { ...a, ...patch, label: (patch.label ?? a.label ?? 'HOME').toUpperCase() }
+          : a
       )
     );
   }, []);
 
   const deleteAddress = useCallback(
     (id) => {
-      setAddresses((prev) => {
-        const remaining = prev.filter((a) => a.id !== id);
-        if (selectedAddressId === id) {
-          setSelectedAddressId(remaining[0]?.id || '');
-        }
-        return remaining;
-      });
+      const remaining = addresses.filter((a) => a.id !== id);
+      setAddresses(remaining);
+      if (selectedAddressId === id) {
+        setSelectedAddressId(remaining[0]?.id || '');
+      }
     },
-    [selectedAddressId]
+    [addresses, selectedAddressId]
   );
 
   const restoreDefaultAddresses = useCallback(() => {
@@ -641,13 +1104,21 @@ export function StoreProvider({ children }) {
       toggleWishlist,
       cartItems,
       cartCount,
-      setCartCount,
+      cartTotalUnits,
       addToCart,
+      updateCartItemConfig,
+      loadCartItemIntoDraft,
       buyNowItem,
+      checkoutSession,
       startBuyNow,
+      startCartCheckout,
       clearBuyNow,
+      clearCart,
+      resolveCheckoutContext,
       updateCartItemQty,
       removeCartItem,
+      addPhotosToCartItem,
+      removePhotoFromCartItem,
       uploadedPhotos,
       addUploadedPhotos,
       removeUploadedPhoto,
@@ -682,13 +1153,21 @@ export function StoreProvider({ children }) {
       toggleWishlist,
       cartItems,
       cartCount,
-      setCartCount,
+      cartTotalUnits,
       addToCart,
+      updateCartItemConfig,
+      loadCartItemIntoDraft,
       buyNowItem,
+      checkoutSession,
       startBuyNow,
+      startCartCheckout,
       clearBuyNow,
+      clearCart,
+      resolveCheckoutContext,
       updateCartItemQty,
       removeCartItem,
+      addPhotosToCartItem,
+      removePhotoFromCartItem,
       uploadedPhotos,
       addUploadedPhotos,
       removeUploadedPhoto,
