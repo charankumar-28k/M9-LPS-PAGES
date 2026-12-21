@@ -1,0 +1,178 @@
+================================================================================
+MEMORIES 9 — BACKEND CONNECTIVITY & REAL-TIME PIPELINE REPORT
+================================================================================
+Scope: End-to-end backend connectivity for:
+  1. User Login -> Product / Event Selection
+  2. Event Booking -> Admin (manual RM assignment) -> RM manual work -> Admin Dashboard
+  3. Product Order -> Direct to Product Manager (PM) -> PM manual work -> Admin Dashboard
+  (No UI or feature changes included.)
+
+--------------------------------------------------------------------------------
+1. BACKEND ARCHITECTURE & PERSISTENCE
+--------------------------------------------------------------------------------
+Service 1: Admin Server (admin-server/index.js)
+  - Local Port      : 4101
+  - Peer Sync Target: RM_SERVER_URL (or http://localhost:4102/api/rm/internal/sync)
+  - Endpoints:
+      GET  /api/admin/health
+      GET  /api/admin/sync?sinceRev=<n>
+      POST /api/admin/sync
+      POST /api/admin/bookings
+      POST /api/admin/internal/sync
+
+Service 2: RM / PM Server (rm-server/index.js)
+  - Local Port      : 4102
+  - Peer Sync Target: ADMIN_SERVER_URL (or http://localhost:4101/api/admin/internal/sync)
+  - Endpoints:
+      GET  /api/rm/health
+      GET  /api/rm/sync?sinceRev=<n>
+      POST /api/rm/sync
+      POST /api/rm/internal/sync
+
+Storage Backends (admin-server/storage.js & rm-server/storage.js):
+  Priority order:
+    1. upstash-redis  (UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN)
+    2. neon-postgres  (DATABASE_URL / POSTGRES_URL, table: m9_portal_sync)
+    3. vercel-blob    (BLOB_READ_WRITE_TOKEN / BLOB_STORE_ID)
+    4. local-file     (.m9-portal-sync-db.json) or memory on Vercel
+
+Real-Time Sync Mechanism:
+  - Cross-device/server: HTTP revision polling (sinceRev) + server-to-server POST
+    (/api/admin/internal/sync and /api/rm/internal/sync).
+  - Same-browser tabs  : BroadcastChannel('m9_portal_sync_v1').
+  - Note: Uses HTTP polling (no WebSockets / SSE).
+
+--------------------------------------------------------------------------------
+2. PAGE-BY-PAGE & FEATURE-BY-FEATURE CONNECTIVITY
+--------------------------------------------------------------------------------
+
+[STAGE 1] USER LOGIN & EXPERIENCE SELECTION (src/)
+  Files:
+    - src/App.jsx
+    - src/pages/LoginPage.jsx
+    - src/pages/SignupPage.jsx
+    - src/pages/SelectExperiencePage.jsx
+  Connectivity:
+    - Client-side only (localStorage / sessionStorage key: m9_customer_session).
+    - User chooses Events (M9) or Products (products).
+  Gap:
+    - Login/signup is not connected to a backend authentication API or user DB.
+
+[STAGE 2] EVENT BOOKING FLOW (M9/) -> ADMIN FIRST
+  Files:
+    - M9/src/pages/RequirementsPage.jsx
+    - M9/src/pages/ThankYouPage.jsx
+  Backend Call:
+    - POST /api/admin/bookings (fallback: http://localhost:4101/api/admin/bookings)
+  Backend Behavior (admin-server/index.js):
+    - Forces status = 'New' and assignedRm = null.
+    - Saves into admin.m9_user_orders via applyCustomerBookingToAdmin().
+    - Does NOT call bridgeAdminToRm() or forwardToRmServer().
+  Result:
+    - Event enquiries go strictly to Admin first and are NOT visible to RMs
+      until Admin manually assigns an RM.
+  Note:
+    - M9/src/pages/ThankYouPage.jsx still displays static text (M9-2026-7492A
+      and a demo preview notice) even though RequirementsPage.jsx submits to
+      POST /api/admin/bookings.
+
+[STAGE 3] PRODUCT ORDERING FLOW (products/) -> DIRECT TO PRODUCT MANAGER & ADMIN
+  Files:
+    - products/src/pages/PaymentPage.jsx
+  Backend Call:
+    - POST /api/admin/bookings with:
+        syncedFrom: 'products'
+        enquiryDetails.source: 'Media to Products Store'
+        (includes uploadedPhotos, customization, and orderZip)
+  Backend Behavior (admin-server/index.js & admin-server/syncEngine.js):
+    - Saves order into admin.m9_user_orders.
+    - Detects isProductOrder === true -> immediately runs bridgeAdminToRm()
+      and forwards state to rm-server (POST /api/rm/internal/sync).
+    - bridgeAdminToRm() creates the order in rm.memories9_pm_orders_v1 and
+      a notification in rm.memories9_pm_notifications_v1.
+  Result:
+    - Product orders go directly to the Product Manager (PM) and also appear
+      in Admin without waiting for manual assignment.
+  Manual-Only Nuance:
+    - In admin-server/syncEngine.js (line 95), new PM orders default assignedPm
+      to order.assignedPm?.name || 'Arjun Menon' when unassigned.
+
+[STAGE 4] ADMIN PORTAL (admin/) -> MANUAL RM ASSIGNMENT & LIVE TRACKING
+  Sync Client:
+    - admin/src/services/syncClient.js (GET/POST /api/admin/sync)
+  Pages & Features:
+    - Orders (admin/src/pages/Users/OrdersTab.jsx):
+        * Admin views all incoming event bookings (status: 'New', unassigned)
+          and product orders.
+        * Admin manually selects an RM and assigns the order (confirmAssign).
+        * Updates m9_user_orders (status: 'Assigned', assignedRm: {...}) and
+          syncs via POST /api/admin/sync -> applyAdminPatch() ->
+          bridgeAdminToRm() -> POST /api/rm/internal/sync.
+        * Creates enquiry in rm.memories9_enquiries_v1, customer in
+          rm.memories9_customers_v1, and notification in rm.memories9_notifications_v1.
+    - Bookings / Payments / RM Dashboard / Products:
+        * Reads m9_user_orders, m9_user_quotations, m9_products_tab,
+          m9_services_tab, which update automatically when rm-server syncs back.
+
+[STAGE 5] RELATIONSHIP MANAGER WORKFLOW (rm/) -> UPDATES REFLECT IN ADMIN
+  Sync Client & Context:
+    - rm/src/services/syncClient.js (GET/POST /api/rm/sync)
+    - rm/src/context/AppContext.jsx
+  Manual RM Features:
+    - Enquiries (EnquiryManagementPage / EnquiryDetailsPage):
+        * Manual status updates (Contacted, Follow-up Required, Quotation Sent,
+          Negotiation, Confirmed), quotations (memories9_quotations_v1), and
+          verifications (memories9_verifications_v3).
+    - Bookings & 8-Stage Progress (BookingsPage / BookingTrackPage):
+        * Manual stage updates in memories9_booking_progress_v1
+          (bookingConfirmed, advancePaid, locationChecked, photoEditing, delivered).
+    - Follow-Ups / Tasks / Communications:
+        * Stored in memories9_followups_v1, memories9_tasks_v1,
+          memories9_communications_v1.
+  Sync Back to Admin:
+    - Every RM update queues POST /api/rm/sync -> applyRmPatch() ->
+      bridgeRmToAdmin() -> POST /api/admin/internal/sync.
+    - bridgeRmToAdmin() updates admin.m9_user_orders (status, quotation,
+      checklist, payment.paymentStatus, payment.balanceReceived) and
+      admin.m9_user_quotations (excluding Draft quotations).
+
+[STAGE 6] PRODUCT MANAGER WORKFLOW (rm/) -> UPDATES REFLECT IN ADMIN
+  Pages & Features:
+    - rm/src/pages/PmOrdersPage.jsx (updatePmOrderStage, updatePmOrderTracking)
+    - PmProductionPage, PmDeliveriesPage, PmCatalogPage
+  Manual PM Actions:
+    - PM manually advances product order stages through PM_PRODUCT_STAGES
+      (Order placed -> Payment confirmed -> Personalisation -> Production ->
+      Quality check -> Shipped -> Delivered) and updates courier/trackingId.
+  Sync Back to Admin:
+    - Writes to memories9_pm_orders_v1 -> POST /api/rm/sync ->
+      bridgeRmToAdmin() -> POST /api/admin/internal/sync.
+    - Updates status, currentStageIndex, stageLabel, courier, trackingId, and
+      assignedPm on the matching order in admin.m9_user_orders.
+
+[STAGE 7] CUSTOMER DASHBOARD (src/dashboard/) -> LIVE STATUS VIEW
+  Sync Store:
+    - src/dashboard/syncedStore.js
+  Connectivity:
+    - Polls GET /api/admin/sync every 4 seconds (plus window.focus, storage,
+      and BroadcastChannel).
+    - Maps admin.m9_user_orders & admin.m9_user_quotations into:
+        * My Enquiries (EnquiriesPage): Submitted to Admin -> RM Assigned ->
+          Quotation Shared -> Confirmed.
+        * My Orders (OrdersPage): Live PM stageLabel, assignedPm, courier,
+          trackingId, and currentStageIndex.
+
+--------------------------------------------------------------------------------
+3. KEY PRODUCTION REQUIREMENTS & GAPS
+--------------------------------------------------------------------------------
+1. User Auth (src/pages/LoginPage.jsx): Client-side only; needs backend auth
+   API/database if multi-device login persistence is required.
+2. Real-Time Transport: Currently uses 4s HTTP polling + BroadcastChannel rather
+   than WebSockets/SSE. Both admin-server (4101) and rm-server (4102) must be
+   running for live sync.
+3. Production Env Vars: Set RM_SERVER_URL on admin-server, ADMIN_SERVER_URL on
+   rm-server, and configure shared Redis (UPSTASH_REDIS_REST_URL) or Neon
+   Postgres (DATABASE_URL) so state is not lost on serverless restarts.
+4. PM Default Assignee: bridgeAdminToRm() defaults assignedPm to 'Arjun Menon'
+   on new product orders (admin-server/syncEngine.js:95) if none is set.
+================================================================================

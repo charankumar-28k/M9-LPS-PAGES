@@ -1,0 +1,166 @@
+# Memories 9 — Complete Project Audit
+
+> **Audit Scope:** Read-only architectural and backend-connectivity audit of `memories 9 merged` (UI, layouts, animations, and customer-facing features preserved).  
+> **Note on Verification:** Static code inspection of all workspace directories (`src/`, `M9/`, `products/`, `admin/`, `rm/`, `admin-server/`, `rm-server/`, root config files, and `BACKEND_CONNECTIVITY_REPORT.txt`).
+
+---
+
+## 1. Existing Frontend Applications & Routes
+
+The repository contains **5 Vite + React frontend applications** mounted together in development/preview via `vite.config.js` and `dev.mjs`:
+
+| App | Root Path | Mount Prefix | Router Type | Key Routes / Tabs |
+| :--- | :--- | :--- | :--- | :--- |
+| **Customer Portal & Auth** | `src/` | `/` | State-based (`App.jsx`) + URL query params (`?auth=`, `?dashboard=`, `?home=1`) | Landing (`LandingPage`), Auth (`LoginPage`, `SignupPage`, `ForgotPasswordPage`, `OtpVerificationPage`, `CreateNewPasswordPage`, `PasswordResetSuccessPage`), `SelectExperiencePage`, User Dashboard (`overview`, `profile`, `enquiries`, `bookings`, `orders`, `memories`, `loyalty`, `addresses`, `notifications`, `support`) |
+| **Event Booking App (`M9`)** | `M9/` | `/m9/` | `HashRouter` (`M9/src/App.jsx`) | `/` (`LandingPage`), `/services` (`ServicesPage`), `/deliverables-and-packages` (`PackagePage`), `/customer-details` (`CustomerDetailsPage`), `/requirements` (`RequirementsPage`), `/thank-you` (`ThankYouPage`), plus standalone `M9/landing page.html` |
+| **Products Store (`products`)** | `products/` | `/products/` | `HashRouter` (`products/src/App.jsx`) | `/` (`HomePage`), `/shop` (`ShopPage`), `/collections` (`CollectionsPage`), `/search` (`SearchPage`), `/product-details` (`ProductDetailsPage`), `/customize` (`ProductCustomizePage`), `/preview` (`ProductPreviewPage`), `/cart`, `/wishlist`, `/checkout`, `/payment`, `/order-review`, `/order-confirmation`, `/about`, `/contact`, `/policies` |
+| **Admin Portal (`admin`)** | `admin/` | `/admin/` | `BrowserRouter` (`admin/src/routes/AppRoutes.jsx`) | `/login`, `/` (`DashboardOverview`), `/orders` (`OrdersPage` → `OrdersTab`), `/users`, `/rm-dashboard`, `/roles`, `/businesses`, `/products`, `/bookings`, `/payments`, `/analytics`, `/support`, `/notifications`, `/activity-logs`, `/settings` |
+| **RM & PM Portal (`rm`)** | `rm/` | `/rm/` | `BrowserRouter` (`basename="/rm"` or `/`) (`rm/src/App.jsx`) | `/login`, `/crm-dashboard`, `/admin-dashboard`, `/rm-dashboard`, `/enquiries`, `/enquiries/:id`, `/customers`, `/follow-ups`, `/bookings`, `/booking-track`, `/communications`, `/tasks`, `/notifications`, `/reports`, `/profile`, `/settings`, `/pm-dashboard`, `/pm-orders`, `/pm-production`, `/pm-deliveries`, `/pm-catalog`, `/pm-analytics`, `/pm-notifications`, `/pm-profile`, `/pm-settings` |
+
+---
+
+## 2. Components, Pages, Contexts, Hooks & Services Inventory
+
+### A. Root Customer App (`src/`)
+* **Pages:** `LandingPage.jsx`, `LoginPage.jsx`, `SignupPage.jsx`, `ForgotPasswordPage.jsx`, `OtpVerificationPage.jsx`, `CreateNewPasswordPage.jsx`, `PasswordResetSuccessPage.jsx`, `SelectExperiencePage.jsx`, and `src/dashboard/pages/` (`OverviewPage`, `ProfilePage`, `EnquiriesPage`, `BookingsPage`, `OrdersPage`, `MemoriesPage`, `LoyaltyPage`, `AddressesPage`, `NotificationsPage`, `SupportPage`).
+* **Components:** `AuthLayout.jsx` (`AuthBackgroundMedia`, `JourneyContextPill`, `prefetchAuthVideo`), `FormFields.jsx`, `DashboardLayout.jsx`.
+* **State / Stores:** `src/shared/customerProfileStore.js` (`customerProfileRepository`, `useSharedCustomerProfile`), `src/dashboard/syncedStore.js` (`useSyncedDashboardData`, `readSyncedSnapshot`).
+
+### B. Event Booking (`M9/src/`)
+* **Pages:** `LandingPage.jsx`, `ServicesPage.jsx`, `PackagePage.jsx`, `CustomerDetailsPage.jsx`, `RequirementsPage.jsx`, `ThankYouPage.jsx`.
+* **Components:** `Sidebar.jsx`, `PageHeader.jsx`, `FloatingCart.jsx`.
+* **Context & Config:** `BookingContext.jsx` (`BookingProvider`, `useBooking`), `config.js` (`EVENTS_CONFIG`, `EVENT_SERVICES_MAP`, `PACKAGES_CONFIG`, `BUDGETS_CONFIG`), `utils/dashboardUrl.js`.
+
+### C. Products Store (`products/src/`)
+* **Pages:** `HomePage`, `ShopPage`, `CollectionsPage`, `SearchPage`, `ProductDetailsPage`, `ProductCustomizePage`, `ProductPreviewPage`, `CartPage`, `WishlistPage`, `CheckoutPage`, `PaymentPage`, `OrderReviewPage`, `OrderConfirmationPage`, `AboutPage`, `ContactPage`, `PoliciesPage`.
+* **Context & Utils:** `StoreContext.jsx` (`useStore`), `utils/adminCatalogSync.js`, `utils/zipBuilder.js`, `utils/dashboardUrl.js`, `data/products.js`.
+
+### D. Admin Portal (`admin/src/`)
+* **Pages:** `LoginPage`, `DashboardOverview`, `OrdersPage` (`OrdersTab`), `UsersPage`, `RmDashboardPage`, `RolesPage`, `BusinessesPage`, `ProductsPage`, `BookingsPage`, `PaymentsPage`, `AnalyticsPage`, `SupportPage`, `NotificationsPage`, `ActivityLogsPage`, `SettingsPage`.
+* **Context, Hooks & Services:** `AuthContext.jsx`, `hooks/useLocalStorage.js`, `services/syncClient.js` (`pullAdminSync`, `queueAdminSync`, `ensureAdminSyncStarted`).
+* **Data:** `data/orders.js`, `data/team.js`, `data/dashboardData.js`.
+
+### E. RM & PM Portal (`rm/src/`)
+* **Pages:** RM pages (`DashboardOverview`, `EnquiryManagementPage`, `EnquiryDetailsPage`, `CustomersPage`, `FollowUpsPage`, `BookingsPage`, `BookingTrackPage`, `CommunicationsPage`, `TasksPage`, `NotificationsPage`, `ReportsPage`, `ProfileAndSettingsPage`) + PM pages (`PmDashboardPage`, `PmOrdersPage`, `PmProductionPage`, `PmDeliveriesPage`, `PmCatalogPage`, `PmAnalyticsPage`, `PmProfilePages`).
+* **Context & Services:** `AuthContext.jsx`, `AppContext.jsx`, `services/syncClient.js` (`pullRmSync`, `queueRmSync`, `ensureRmSyncStarted`), `utils/zipBuilder.js`, `utils/whatsappUtils.js`, `utils/verificationUtils.js`, `utils/bookingProgressUtils.js`.
+* **Data:** `data/dashboardData.js`, `data/pmData.js`.
+
+---
+
+## 3. Existing Backend APIs & Dependencies
+
+### `admin-server/` (`express ^4.21.2`, `@neondatabase/serverless ^1.0.0`, `@upstash/redis ^1.34.3`, `@vercel/blob ^2.9.0`)
+* `GET /api/admin/health` — Returns service health, `storageMode`, `peerBindingConfigured`, `revision`, `updatedAt`.
+* `GET /api/admin/sync?sinceRev=<n>` — Returns full sync state (`admin` + `rm` slices) or `{ unchanged: true }` if `state.revision <= sinceRev`.
+* `POST /api/admin/sync` — Applies `patch` to `admin` slice via `applyAdminPatch()`, runs `bridgeAdminToRm()`, persists state, and forwards state to `rm-server` (`POST /api/rm/internal/sync`).
+* `POST /api/admin/bookings` — Receives customer event bookings (`M9`) and product orders (`products`). Forces `status: 'New'` and `assignedRm: null`. For product orders (`syncedFrom === 'products'` or `enquiryDetails.source === 'Media to Products Store'`), immediately runs `bridgeAdminToRm()` and forwards to `rm-server`. Event bookings stay unassigned in Admin only.
+* `POST /api/admin/internal/sync` — Receives peer state pushes from `rm-server` when `incoming.revision >= current.revision`.
+
+### `rm-server/` (`express ^4.21.2`, `@neondatabase/serverless ^1.0.0`, `@upstash/redis ^1.34.3`, `@vercel/blob ^2.9.0`)
+* `GET /api/rm/health` — Service health & storage mode.
+* `GET /api/rm/sync?sinceRev=<n>` — Returns sync state or `{ unchanged: true }`.
+* `POST /api/rm/sync` — Applies `patch` to `rm` slice via `applyRmPatch()`, runs `bridgeRmToAdmin()`, persists state, and forwards state to `admin-server` (`POST /api/admin/internal/sync`).
+* `POST /api/rm/internal/sync` — Receives peer state pushes from `admin-server`.
+
+---
+
+## 4. All `localStorage` and `sessionStorage` Keys
+
+| Scope | Keys | Purpose |
+| :--- | :--- | :--- |
+| **Customer Auth & Profile (`src/`)** | `m9_customer_session` (`localStorage` + `sessionStorage`), `m9_customer_profile` | Customer login state & profile fields |
+| **Customer Synced Data (`src/dashboard/`, `M9/`, `products/`)** | `m9_synced_enquiries`, `m9_synced_orders`, `m9_synced_wishlist`, `m9_synced_cart_count`, `m9_synced_cart_items_v1`, `m9_cart_seed_cleaned_v1` | Customer-facing cached enquiries, orders, wishlist, and cart |
+| **Products Checkout & Drafts (`products/`)** | `m9.pid`, `m9_product_buy_now_v1`, `m9_product_checkout_session_v1`, `m9_product_drafts_v1`, `m9_product_uploaded_photos_v1`, `m9_product_customization_v1`, `m9_product_last_order_v1`, `m9_product_addresses_v1`, `m9_product_selected_address_v1`, `m9_product_customer_info_v1`, `m9_product_checkout_prefs_v1`, `m9_storefront_admin_products_v1` | Storefront checkout, uploaded photos (base64 data URLs), customization, addresses, and cached admin catalog |
+| **Admin Portal (`admin/`)** | `m9_admin_auth`, `m9_user_orders`, `m9_user_quotations`, `m9_relationship_managers`, `m9_product_managers`, `m9_products_tab`, `m9_services_tab` | Admin session and synced `m9_*` slices |
+| **RM & PM Portal (`rm/`)** | `memories9_auth_session`, `memories9_remembered_user_rm`, `memories9_remembered_user_pm`, `memories9_password_overrides`, `memories9_enquiries_v1`, `memories9_customers_v1`, `memories9_followups_v1`, `memories9_verifications_v3`, `memories9_booking_progress_v1`, `memories9_quotations_v1`, `memories9_bookings_v1`, `memories9_communications_v1`, `memories9_tasks_v1`, `memories9_notifications_v1`, `memories9_pm_orders_v1`, `memories9_pm_notifications_v1`, `memories9_pm_services_v1`, `memories9_pm_products_v1` | RM/PM auth session and synced `memories9_*` slices |
+
+---
+
+## 5. Existing Authentication & Role Handling
+
+* **Customer Auth (`src/pages/LoginPage.jsx`, `SignupPage.jsx`):** Simulated `setTimeout(..., 800)` validation only. No password verification against a DB; writes `m9_customer_session` to `localStorage`/`sessionStorage`.
+* **Admin Auth (`admin/src/context/AuthContext.jsx`):** Hardcoded single credential (`admin@memories9.com` / `admin123`) stored in `m9_admin_auth`.
+* **RM & PM Auth (`rm/src/context/AuthContext.jsx`):** Checks `DEMO_USERS` (`admin@memories9.com` / `Admin@123`, `rm@memories9.com` / `RM@123`) plus `localStorage` `m9_relationship_managers` and `m9_product_managers` (seeded from `DEFAULT_PRODUCT_MANAGERS`), with local `memories9_password_overrides`. Roles: `'Admin'`, `'RM'`, `'PM'`.
+
+---
+
+## 6. Admin-to-RM and RM-to-Admin Synchronization
+
+* **Admin → RM (`bridgeAdminToRm` in `syncEngine.js`):**
+  * Syncs `m9_services_tab` → `memories9_pm_services_v1` and `m9_products_tab` → `memories9_pm_products_v1`.
+  * When Admin assigns `order.assignedRm` in `OrdersTab.jsx`, `bridgeAdminToRm` creates/updates `memories9_enquiries_v1`, `memories9_customers_v1`, and `memories9_notifications_v1`.
+  * For product orders (`syncedFrom === 'products'`), `bridgeAdminToRm` creates/updates `memories9_pm_orders_v1` and `memories9_pm_notifications_v1`.
+* **RM / PM → Admin (`bridgeRmToAdmin` in `syncEngine.js`):**
+  * Maps non-Draft `memories9_quotations_v1` → `admin.m9_user_quotations`.
+  * Maps RM enquiry/booking/verification/8-stage progress updates back onto `admin.m9_user_orders` (`status`, `quotation`, `checklist`, `payment`).
+  * Maps PM `memories9_pm_orders_v1` (`currentStageIndex`, `status`, `courier`, `trackingId`, `assignedPm`) back onto `admin.m9_user_orders`.
+* **Note:** Both `admin-server/syncEngine.js` and `rm-server/syncEngine.js` contain identical copies of `syncEngine.js`.
+
+---
+
+## 7. Product Order & Event Enquiry Submission
+
+* **Event Enquiry (`M9/src/pages/RequirementsPage.jsx`):** Generates `ENQ-2026-XXXX`, writes to `m9_synced_enquiries` + `m9_user_orders` locally, broadcasts on `m9_portal_sync_v1`, and `POST`s to `/api/admin/bookings` (`assignedRm: null`, `status: 'New'`).
+* **Product Order (`products/src/pages/PaymentPage.jsx`):** Generates `ORD-2026-XXXX`, builds an in-memory `.zip` (`createOrderZipBundle`), writes to `m9_synced_orders`, and `POST`s to `/api/admin/bookings` with `syncedFrom: 'products'`, `uploadedPhotos`, and `orderZip`.
+
+---
+
+## 8. Mock Data, Hardcoded IDs & Demo Functionality
+
+* `M9/src/pages/ThankYouPage.jsx`: Hardcoded `M9-2026-7492A` reference and demo disclaimer text.
+* `src/dashboard/pages/MemoriesPage.jsx`: Hardcoded `GALLERIES` array with static `lh3.googleusercontent.com` URLs; `handleShare` only toggles a 2s copied state.
+* `src/dashboard/pages/EnquiriesPage.jsx` & `OrdersPage.jsx`: `BASE_ENQUIRIES` and `MOCK_ORDERS` fallback/merged with synced server data.
+* `src/dashboard/DashboardApp.jsx`: `INITIAL_NOTIFICATIONS` hardcoded.
+* `admin/src/data/orders.js`, `team.js`: Seeded `INITIAL_ORDERS`, `RELATIONSHIP_MANAGERS`, `PRODUCT_MANAGERS` with plaintext demo passwords.
+* `rm/src/data/dashboardData.js`, `pmData.js`: Seeded `INITIAL_ENQUIRIES`, `INITIAL_CUSTOMERS`, `INITIAL_BOOKINGS`, `INITIAL_PM_ORDERS`, `DEFAULT_PRODUCT_MANAGERS`.
+
+---
+
+## 9. Existing File Upload & Payment Implementations
+
+* **File Uploads:** Handled client-side in `products/src/pages/ProductCustomizePage.jsx` and `StoreContext.jsx` as base64 Data URLs in `localStorage` (`m9_product_uploaded_photos_v1`), bundled into a pure-JS STORE `.zip` via `products/src/utils/zipBuilder.js` (`orderZip`), and sent inside the JSON body to `POST /api/admin/bookings` (25MB JSON limit on Express). No object-storage upload endpoint (e.g., S3/Vercel Blob direct upload) is wired for photos.
+* **Payments:** `products/src/pages/PaymentPage.jsx` simulates UPI / Credit Card / Net Banking form submission client-side and marks `paymentStatus: 'Paid'` without a payment gateway (Razorpay/Stripe) verification API.
+
+---
+
+## 10. Duplicate Dependencies & Conflicting Configurations
+
+1. **Duplicate `syncEngine.js` and `storage.js`:** Identical logic duplicated in both `admin-server/` and `rm-server/`.
+2. **React Version Mismatch:** Root, `products/`, and `rm/` use `react ^19.0.0`, while `M9/` and `admin/` use `react ^18.3.1`.
+3. **Vite & Tailwind Version Mismatch:** Root and `products/` use `vite ^6.2.0` (with root on `tailwindcss ^4.1.0` + `@tailwindcss/postcss`), whereas `M9/` uses `vite ^5.4.0` and `admin/`/`rm/` use `vite ^5.4.10` + `tailwindcss ^3.4.x`.
+   * *Resolved during prior fix:* `M9/vite.config.js` and `products/vite.config.js` now include `css: { postcss: { plugins: [] } }` and `offlineSafeApiProxyPlugin` so they don't inherit root's Tailwind v4 `postcss.config.js` or spam `ECONNREFUSED`.
+4. **Vercel Config (`vercel.json`) Pathing:** `vercel.json` references `Photography_Landing_page/` (`npm --prefix Photography_Landing_page ...`, `outputDirectory: "Photography_Landing_page/dist"`), which assumes this directory is nested inside a parent repo named `Photography_Landing_page`.
+
+---
+
+## 11. Existing Database Persistence Mechanisms
+
+* **Single-document JSON blob store (`STATE_KEY = 'm9:portal_sync:v1'`):** All `admin` and `rm` state is stored as one JSON object (`{ revision, updatedAt, updatedBy, admin: {...}, rm: {...} }`) in Upstash Redis, Neon Postgres (`m9_portal_sync(id, payload, updated_at)`), Vercel Blob, or `.m9-portal-sync-db.json`.
+* **Risk:** There are no relational tables for `users`, `orders`, `enquiries`, `quotations`, or `payments`; concurrent writes across `admin-server` and `rm-server` rely on last-write-wins / revision checks and can overwrite unmerged slices under high concurrency.
+
+---
+
+## 12. Page-to-API Mapping & Missing Backend Connectivity
+
+| App / Page | Current Backend API | Missing Backend Connectivity |
+| :--- | :--- | :--- |
+| `src/pages/LoginPage.jsx`, `SignupPage.jsx`, `ForgotPasswordPage.jsx`, `OtpVerificationPage.jsx` | None (`localStorage`) | Real user auth API (`/api/auth/login`, `/signup`, `/otp`, password hashing, JWT/cookie sessions) |
+| `src/dashboard/pages/ProfilePage.jsx`, `AddressesPage.jsx`, `LoyaltyPage.jsx`, `SupportPage.jsx` | None (`localStorage`) | Customer profile, saved addresses, loyalty points ledger, and support ticket APIs |
+| `src/dashboard/pages/MemoriesPage.jsx` | None (hardcoded `GALLERIES`) | Gallery/media delivery API tied to customer bookings + real share link tokens |
+| `src/dashboard/pages/EnquiriesPage.jsx`, `BookingsPage.jsx`, `OrdersPage.jsx` | `GET /api/admin/sync` (4s polling) | Authenticated customer-scoped query endpoints (`GET /api/customer/enquiries`, `/orders`) instead of pulling global `admin` state |
+| `M9/src/pages/RequirementsPage.jsx` | `POST /api/admin/bookings` | Server-returned enquiry ID passed to `ThankYouPage.jsx` |
+| `M9/src/pages/ThankYouPage.jsx` | None (hardcoded `M9-2026-7492A`) | Dynamic enquiry reference from submission response |
+| `products/src/pages/PaymentPage.jsx` | `POST /api/admin/bookings` | Payment gateway order creation & signature verification + object-storage upload for customer photos |
+| `admin/src/pages/Login/LoginPage.jsx` | None (hardcoded credentials) | Admin auth API |
+| `admin/src/pages/Users/OrdersTab.jsx`, `ProductsPage.jsx`, `BookingsPage.jsx`, `PaymentsPage.jsx` | `GET/POST /api/admin/sync` | Granular CRUD endpoints + role/session enforcement |
+| `admin/src/pages/Analytics/AnalyticsPage.jsx`, `ActivityLogsPage.jsx`, `SupportPage.jsx` | Partial/mock data | Dedicated analytics aggregation, audit log, and support ticket APIs |
+| `rm/src/pages/*` & `Pm*Page.jsx` | `GET/POST /api/rm/sync` | Granular RM/PM endpoints, server-enforced role authorization, and real-time push (WebSocket/SSE) |
+
+---
+
+## 13. Migration Risks
+
+1. **Monolithic JSON State Contention:** Migrating from the single `m9:portal_sync:v1` JSON blob to relational Postgres tables requires careful dual-write or phased migration so `admin`, `rm`, and `src/dashboard` do not break during cutover.
+2. **Large Base64 Payloads:** Storing `uploadedPhotos` and `orderZip` inside the single JSON state document bloats Redis/Postgres/local-file payloads (up to 25MB/request) and slows every `GET /api/admin/sync` poll.
+3. **Customer Data Exposure:** `GET /api/admin/sync` currently returns all `m9_user_orders` and `m9_user_quotations` to the customer dashboard without authentication or per-customer filtering.
+4. **In-Browser Seed Fallbacks:** `useLocalStorage` and `readStoredEnquiries()` fall back to mock arrays when `localStorage` is empty, which can re-seed demo data if not gated behind an explicit empty-state flag.
