@@ -214,6 +214,12 @@ export default function App() {
     setJourney(null);
     setDashboardTab('overview');
     setScreen('landing');
+    try {
+      window.history.replaceState({}, '', '/');
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    } catch {
+      // Ignore history/scroll errors
+    }
   };
 
   const goLogin = (selectedJourney = journey) => {
