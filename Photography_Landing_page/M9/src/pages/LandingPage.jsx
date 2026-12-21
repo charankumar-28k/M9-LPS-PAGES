@@ -19,28 +19,28 @@ const pub = (path) => `${import.meta.env.BASE_URL}${path.replace(/^\//, '')}`;
 
 const SLIDES = [
   {
-    src: pub('/event%20lamding%20page/wedding.jpg'),
+    src: pub('/event%20landing%20page/wedding.jpg'),
     pos: '66% 24%',
     kick: 'Ceremonies',
     title: 'Traditional Weddings',
     desc: 'Silks, jewellery, rituals and every family group, photographed with time and care.',
   },
   {
-    src: pub('/event%20lamding%20page/camera.jpg'),
+    src: pub('/event%20landing%20page/camera.jpg'),
     pos: '54% 24%',
     kick: 'Cinematic coverage',
     title: 'Wedding Films',
     desc: 'Gimbal-smooth film of the ceremony, the reception and the quiet moments between.',
   },
   {
-    src: pub('/event%20lamding%20page/maternity.jpg'),
+    src: pub('/event%20landing%20page/maternity.jpg'),
     pos: '63% 22%',
     kick: 'Maternity',
     title: 'Maternity Stories',
     desc: 'Relaxed outdoor sessions in soft light, for the months before your family grows.',
   },
   {
-    src: pub('/event%20lamding%20page/album.jpg'),
+    src: pub('/event%20landing%20page/album.jpg'),
     pos: '60% 52%',
     kick: 'Keepsakes',
     title: 'Printed Albums',
