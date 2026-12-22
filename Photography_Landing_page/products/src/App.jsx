@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { StoreProvider } from './context/StoreContext';
 import Layout from './components/Layout';
+import MemoriesChatbot from '../../src/chatbot/components/MemoriesChatbot';
 import {
   getUserDashboardUrl,
   isCustomerAuthenticated,
@@ -100,6 +101,23 @@ function ScrollHandler() {
   return null;
 }
 
+function ProductsChatbot() {
+  const location = useLocation();
+  if (location.pathname === '/') return null;
+
+  return (
+    <MemoriesChatbot
+      isAuthenticated={isCustomerAuthenticated()}
+      onNavigateDashboardTab={(tab) => {
+        window.location.assign(getUserDashboardUrl(tab));
+      }}
+      onNavigatePath={(path) => {
+        window.location.assign(path);
+      }}
+    />
+  );
+}
+
 export default function App() {
   return (
     <StoreProvider>
@@ -134,6 +152,7 @@ export default function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Layout>
+        <ProductsChatbot />
       </HashRouter>
     </StoreProvider>
   );
