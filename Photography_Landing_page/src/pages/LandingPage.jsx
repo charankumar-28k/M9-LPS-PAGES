@@ -188,15 +188,33 @@ export default function LandingPage({
               src={img.src}
               alt={img.alt}
               onLoad={idx === 0 ? () => setFirstImageLoaded(true) : undefined}
-              className={`absolute inset-0 w-full h-full object-cover object-[75%_center] sm:object-center contrast-[1.04] saturate-[1.06] brightness-[1.03] [backface-visibility:hidden] transition-opacity duration-[1200ms] ease-[cubic-bezier(0.4,0,0.2,1)] ${idx === currentIndex ? 'opacity-100 hero-ken-burns' : 'opacity-0'
+              className={`absolute inset-0 w-full h-full object-cover object-[75%_center] sm:object-center [backface-visibility:hidden] transition-opacity duration-[1200ms] ease-[cubic-bezier(0.4,0,0.2,1)] ${idx === currentIndex ? 'opacity-100 hero-ken-burns' : 'opacity-0'
                 }`}
             />
           ))}
 
-          {/* Subtle Dark Translucent Overlay (left text scrim only; clear on right) */}
-          <div className="absolute inset-0 bg-gradient-to-r from-dark-roast-charcoal/85 via-dark-roast-charcoal/40 via-45% to-transparent" />
-          <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-dark-roast-charcoal/75 to-transparent" />
-          <div className="sm:hidden absolute inset-x-0 bottom-0 h-[62%] bg-gradient-to-t from-dark-roast-charcoal/90 via-dark-roast-charcoal/55 to-transparent" />
+          {/* Subtle Neutral Black Overlay (left text scrim only; clear on right) */}
+          <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(0,0,0,0.6)_0%,rgba(0,0,0,0.25)_35%,transparent_60%)]" />
+          <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/35 to-transparent" />
+          <div className="sm:hidden absolute inset-x-0 bottom-0 h-[62%] bg-gradient-to-t from-black/85 via-black/45 to-transparent" />
+
+          {/* Previous / Next Hero Slide Buttons */}
+          <button
+            type="button"
+            aria-label="Previous slide"
+            onClick={() => setCurrentIndex((prev) => (prev - 1 + HERO_IMAGES.length) % HERO_IMAGES.length)}
+            className="hidden sm:flex absolute left-4 lg:left-6 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-dark-roast-charcoal/55 backdrop-blur-md border border-warm-champagne-beige/35 text-pure-white hover:border-antique-ochre-gold hover:text-antique-ochre-gold hover:bg-dark-roast-charcoal/80 items-center justify-center transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-antique-ochre-gold"
+          >
+            <span className="material-symbols-outlined text-[22px]" aria-hidden="true">chevron_left</span>
+          </button>
+          <button
+            type="button"
+            aria-label="Next slide"
+            onClick={() => setCurrentIndex((prev) => (prev + 1) % HERO_IMAGES.length)}
+            className="hidden sm:flex absolute right-4 lg:right-6 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-dark-roast-charcoal/55 backdrop-blur-md border border-warm-champagne-beige/35 text-pure-white hover:border-antique-ochre-gold hover:text-antique-ochre-gold hover:bg-dark-roast-charcoal/80 items-center justify-center transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-antique-ochre-gold"
+          >
+            <span className="material-symbols-outlined text-[22px]" aria-hidden="true">chevron_right</span>
+          </button>
 
           {/* Blended Top Navigation */}
           <header className="relative z-30 w-full">
@@ -441,11 +459,12 @@ export default function LandingPage({
             </div>
 
             {/* Interactive Hero Carousel Dots */}
-            <div
-              role="tablist"
-              aria-label="Hero showcase slides"
-              className="mt-4 sm:mt-5 flex items-center justify-center gap-2"
-            >
+            <div className="mt-4 sm:mt-5 flex justify-center">
+              <div
+                role="tablist"
+                aria-label="Hero showcase slides"
+                className="inline-flex items-center justify-center gap-2 px-3 py-1 rounded-full bg-black/45 backdrop-blur-md border border-white/15"
+              >
               {HERO_IMAGES.map((img, idx) => {
                 const isActive = idx === currentIndex;
                 return (
@@ -459,15 +478,16 @@ export default function LandingPage({
                     className="p-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-antique-ochre-gold rounded-full"
                   >
                     <span
-                      className={`block h-2 rounded-full transition-all duration-300 ${
+                      className={`block h-3 rounded-full transition-all duration-300 ${
                         isActive
-                          ? 'w-7 bg-antique-ochre-gold'
-                          : 'w-2 bg-pure-white/45 hover:bg-pure-white/80'
+                          ? 'w-9 bg-[#F4C430] shadow-[0_0_12px_rgba(244,196,48,0.8)]'
+                          : 'w-3 bg-white/85 hover:bg-white'
                       }`}
                     />
                   </button>
                 );
               })}
+              </div>
             </div>
           </div>
         </section>
