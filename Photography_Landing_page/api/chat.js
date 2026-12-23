@@ -8,6 +8,7 @@ import {
 } from '../src/chatbot/actions/actionRegistry.js';
 
 const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.1-flash-lite'];
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 
 function readJsonBody(req) {
@@ -140,45 +141,63 @@ export async function handleChatRequest(req, res, env = process.env) {
     { role: 'user', parts: [{ text: message.slice(0, 2000) }] },
   ];
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 25000);
-
   try {
     let activeModel = model;
     const callGemini = async (targetModel) => {
-      const endpoint = `${GEMINI_API_BASE}/${encodeURIComponent(targetModel)}:generateContent`;
-      const geminiRes = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey,
-        },
-        body: JSON.stringify({
-          system_instruction: {
-            parts: [{ text: systemInstruction }],
+      const attemptController = new AbortController();
+      const attemptTimeout = setTimeout(() => attemptController.abort(), 9000);
+      try {
+        const endpoint = `${GEMINI_API_BASE}/${encodeURIComponent(targetModel)}:generateContent`;
+        const geminiRes = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey,
           },
-          contents,
-          generationConfig: {
-            temperature: 0.4,
-            maxOutputTokens: 600,
-            responseMimeType: 'application/json',
-          },
-        }),
-        signal: controller.signal,
-      });
-      const payload = await geminiRes.json().catch(() => ({}));
-      return { geminiRes, data: payload };
+          body: JSON.stringify({
+            system_instruction: {
+              parts: [{ text: systemInstruction }],
+            },
+            contents,
+            generationConfig: {
+              temperature: 0.4,
+              maxOutputTokens: 700,
+              responseMimeType: 'application/json',
+            },
+          }),
+          signal: attemptController.signal,
+        });
+        const payload = await geminiRes.json().catch(() => ({}));
+        return { geminiRes, data: payload, timedOut: false };
+      } catch (err) {
+        if (err?.name === 'AbortError') {
+          return { geminiRes: { ok: false, status: 504 }, data: { error: { message: 'Model timed out' } }, timedOut: true };
+        }
+        throw err;
+      } finally {
+        clearTimeout(attemptTimeout);
+      }
     };
 
-    let { geminiRes, data } = await callGemini(activeModel);
-    if (
-      !geminiRes.ok &&
-      activeModel !== DEFAULT_GEMINI_MODEL &&
-      /no longer available|not found|deprecated/i.test(data?.error?.message || '')
-    ) {
-      activeModel = DEFAULT_GEMINI_MODEL;
-      ({ geminiRes, data } = await callGemini(activeModel));
+    let attempt = await callGemini(activeModel);
+    const shouldFallback = (res) => {
+      if (res.geminiRes.ok) return false;
+      if (res.timedOut || res.geminiRes.status === 429 || res.geminiRes.status === 503) return true;
+      return /no longer available|not found|deprecated|high demand|overloaded|try again/i.test(
+        res.data?.error?.message || ''
+      );
+    };
+
+    if (shouldFallback(attempt)) {
+      for (const candidate of FALLBACK_MODELS) {
+        if (candidate === activeModel) continue;
+        activeModel = candidate;
+        attempt = await callGemini(activeModel);
+        if (attempt.geminiRes.ok || !shouldFallback(attempt)) break;
+      }
     }
+
+    const { geminiRes, data } = attempt;
 
     if (!geminiRes.ok) {
       const apiErrMsg = data?.error?.message || `Gemini API returned HTTP ${geminiRes.status}`;
@@ -213,14 +232,11 @@ export async function handleChatRequest(req, res, env = process.env) {
       openEnquiryForm: structured.openEnquiryForm,
     });
   } catch (err) {
-    const isAbort = err?.name === 'AbortError';
-    return sendJson(res, isAbort ? 504 : 502, {
+    return sendJson(res, 502, {
       ok: false,
-      code: isAbort ? 'TIMEOUT' : 'NETWORK_ERROR',
-      message: isAbort ? 'Gemini request timed out. Please retry.' : (err?.message || 'Failed to reach Gemini API.'),
+      code: 'NETWORK_ERROR',
+      message: err?.message || 'Failed to reach Gemini API.',
     });
-  } finally {
-    clearTimeout(timeout);
   }
 }
 
