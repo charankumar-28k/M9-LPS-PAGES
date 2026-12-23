@@ -1,6 +1,7 @@
 import http from 'node:http';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { geminiChatVitePlugin } from '../api/viteChatPlugin.js';
 
 function offlineSafeApiProxyPlugin(targets) {
   return {
@@ -44,6 +45,7 @@ export default defineConfig({
   base: './',
   plugins: [
     react(),
+    geminiChatVitePlugin(),
     offlineSafeApiProxyPlugin([
       { prefix: '/api/admin', port: 4101 },
       { prefix: '/api/rm', port: 4102 },

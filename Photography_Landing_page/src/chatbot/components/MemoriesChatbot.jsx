@@ -1,6 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import BubbleBotAvatar from './BubbleBotAvatar';
 import EnquiryDraftForm from './EnquiryDraftForm';
+import { executeAllowedAction, ALLOWED_ACTIONS } from '../actions/actionRegistry';
+import { retrieveKnowledge } from '../knowledge/businessKnowledge';
+import { getChatbotStatus, sendChatMessage } from '../services/chatClient';
 import './MemoriesChatbot.css';
 
 const QUICK_SUGGESTIONS = [
@@ -18,17 +21,28 @@ const QUICK_SUGGESTIONS = [
 const WELCOME_MESSAGE = {
   id: 'welcome',
   role: 'assistant',
-  content: 'Hello! I am the Memories 9 assistant. How can I help you today?',
+  content: 'Hello! I am the Memories 9 assistant powered by Gemini. How can I help you today?',
 };
 
-export default function MemoriesChatbot({ showAfterHeroScroll = false }) {
+export default function MemoriesChatbot({
+  isAuthenticated = false,
+  showAfterHeroScroll = false,
+  pageContext = 'landing',
+  onNavigateDashboardTab,
+  onNavigatePath,
+}) {
   const [isOpen, setIsOpen] = useState(false);
   const [scrolledPastHero, setScrolledPastHero] = useState(!showAfterHeroScroll);
   const [inputValue, setInputValue] = useState('');
   const [messages, setMessages] = useState([WELCOME_MESSAGE]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [errorInfo, setErrorInfo] = useState(null);
+  const [apiStatus, setApiStatus] = useState({ checked: false, configured: true, model: 'gemini-3.5-flash-lite' });
 
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
+  const activeAbortRef = useRef(null);
+  const lastFailedMessageRef = useRef('');
 
   useEffect(() => {
     if (!showAfterHeroScroll) {
@@ -54,7 +68,7 @@ export default function MemoriesChatbot({ showAfterHeroScroll = false }) {
     if (isOpen) {
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
-  }, [messages, isOpen]);
+  }, [messages, isOpen, isLoading]);
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -68,35 +82,156 @@ export default function MemoriesChatbot({ showAfterHeroScroll = false }) {
     };
   }, [isOpen]);
 
+  useEffect(() => {
+    if (!isOpen || apiStatus.checked) return undefined;
+    const controller = new AbortController();
+    getChatbotStatus(controller.signal).then((status) => {
+      if (status.reachable) {
+        setApiStatus({
+          checked: true,
+          configured: status.configured,
+          model: status.model || 'gemini-3.5-flash-lite',
+        });
+      }
+    });
+    return () => controller.abort();
+  }, [isOpen, apiStatus.checked]);
+
+  useEffect(() => () => activeAbortRef.current?.abort(), []);
+
+  const removeMessage = (id) => {
+    setMessages((prev) => prev.filter((m) => m.id !== id));
+  };
+
+  const requestAssistantReply = async (text, historySnapshot) => {
+    activeAbortRef.current?.abort();
+    const controller = new AbortController();
+    activeAbortRef.current = controller;
+
+    setIsLoading(true);
+    setErrorInfo(null);
+    lastFailedMessageRef.current = '';
+
+    try {
+      const result = await sendChatMessage({
+        message: text,
+        history: historySnapshot,
+        pageContext,
+        isAuthenticated,
+        signal: controller.signal,
+      });
+
+      setApiStatus((prev) => ({
+        checked: true,
+        configured: true,
+        model: result.model || prev.model,
+      }));
+
+      const assistantMsg = {
+        id: `a-${Date.now()}`,
+        role: 'assistant',
+        content: result.reply,
+        actions: result.actions,
+      };
+
+      setMessages((prev) => {
+        const next = [...prev, assistantMsg];
+        if (result.openEnquiryForm) {
+          next.push({ id: `enquiry-${Date.now() + 1}`, role: 'enquiry_form' });
+        }
+        return next;
+      });
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+
+      if (err?.code === 'MISSING_API_KEY') {
+        setApiStatus((prev) => ({ ...prev, checked: true, configured: false }));
+        const topics = retrieveKnowledge(text, { maxTopics: 2 });
+        const fallbackText = topics.map((t) => `${t.title}: ${t.content}`).join('\n\n');
+        const defaultActions =
+          pageContext === 'products'
+            ? [ALLOWED_ACTIONS.navigate_products, ALLOWED_ACTIONS.navigate_event_booking]
+            : [ALLOWED_ACTIONS.navigate_event_booking, ALLOWED_ACTIONS.navigate_products];
+
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `a-${Date.now()}`,
+            role: 'assistant',
+            content: `${fallbackText}\n\n[Gemini API not configured yet — add GEMINI_API_KEY in .env.local or Vercel Environment Variables to enable live AI replies.]`,
+            actions: defaultActions,
+          },
+        ]);
+        return;
+      }
+
+      lastFailedMessageRef.current = text;
+      setErrorInfo({ message: err?.message || 'Unable to get a response. Please try again.' });
+    } finally {
+      if (activeAbortRef.current === controller) {
+        activeAbortRef.current = null;
+        setIsLoading(false);
+      }
+    }
+  };
+
   const sendMessage = (rawText) => {
     const text = (rawText || '').trim();
-    if (!text) return;
+    if (!text || isLoading) return;
+
+    const historySnapshot = messages
+      .filter((m) => m.role === 'user' || m.role === 'assistant')
+      .slice(-10)
+      .map((m) => ({ role: m.role, content: m.content }));
+
     const userMsg = { id: `u-${Date.now()}`, role: 'user', content: text };
     setMessages((prev) => [...prev, userMsg]);
+    requestAssistantReply(text, historySnapshot);
   };
 
   const appendEnquiryForm = () => {
-    setMessages((prev) => [
-      ...prev,
-      { id: `enquiry-${Date.now()}`, role: 'enquiry_form' },
-    ]);
+    setMessages((prev) => {
+      const filtered = prev.filter((m) => m.role !== 'enquiry_form');
+      return [...filtered, { id: `enquiry-${Date.now()}`, role: 'enquiry_form' }];
+    });
   };
 
   const clearConversation = () => {
+    activeAbortRef.current?.abort();
+    setIsLoading(false);
+    setErrorInfo(null);
+    lastFailedMessageRef.current = '';
     setMessages([WELCOME_MESSAGE]);
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!inputValue.trim()) return;
-    sendMessage(inputValue);
+    if (!inputValue.trim() || isLoading) return;
+    const text = inputValue;
     setInputValue('');
+    sendMessage(text);
   };
 
-  const handleEnquiryPrepared = (draft) => {
+  const handleEnquiryPrepared = (formMsgId, draft) => {
+    removeMessage(formMsgId);
+    const notesPart = draft.specialRequirements ? ` Notes: ${draft.specialRequirements}` : '';
     sendMessage(
-      `Event enquiry draft: ${draft.eventCategory} in ${draft.cityOrVenue} on ${draft.eventDate} (${draft.packageTier} tier).`
+      `Event enquiry draft: ${draft.eventCategory} in ${draft.cityOrVenue} on ${draft.eventDate} (${draft.packageTier} tier).${notesPart}`
     );
+  };
+
+  const handleActionClick = (action) => {
+    const outcome = executeAllowedAction(action.id, {
+      isAuthenticated,
+      onNavigateDashboardTab,
+      onNavigatePath,
+    });
+    if (!outcome.ok) {
+      setMessages((prev) => [
+        ...prev,
+        { id: `sys-${Date.now()}`, role: 'assistant', content: outcome.message },
+      ]);
+    }
   };
 
   if (!isOpen && !scrolledPastHero) {
@@ -127,7 +262,11 @@ export default function MemoriesChatbot({ showAfterHeroScroll = false }) {
                 </div>
                 <div>
                   <h2 className="m9-chatbot-title">Memories 9 Assistant</h2>
-                  <p className="m9-chatbot-subtitle">Assistant</p>
+                  <p className="m9-chatbot-subtitle">
+                    {apiStatus.configured
+                      ? `Gemini (${apiStatus.model || 'gemini-3.5-flash-lite'})`
+                      : 'Setup Required (GEMINI_API_KEY)'}
+                  </p>
                 </div>
               </div>
               <div className="m9-chatbot-header-actions">
@@ -150,6 +289,14 @@ export default function MemoriesChatbot({ showAfterHeroScroll = false }) {
               </div>
             </header>
 
+            {apiStatus.checked && !apiStatus.configured ? (
+              <div className="m9-chatbot-banner" role="status">
+                <span>
+                  Add <code>GEMINI_API_KEY</code> in <code>.env.local</code> or Vercel Environment Variables to enable live Gemini AI replies.
+                </span>
+              </div>
+            ) : null}
+
             {/* Messages */}
             <div className="m9-chatbot-messages">
               {messages.map((msg) => {
@@ -157,7 +304,8 @@ export default function MemoriesChatbot({ showAfterHeroScroll = false }) {
                   return (
                     <EnquiryDraftForm
                       key={msg.id}
-                      onPrepared={handleEnquiryPrepared}
+                      onClose={() => removeMessage(msg.id)}
+                      onPrepared={(draft) => handleEnquiryPrepared(msg.id, draft)}
                     />
                   );
                 }
@@ -175,9 +323,56 @@ export default function MemoriesChatbot({ showAfterHeroScroll = false }) {
                     >
                       {msg.content}
                     </div>
+                    {Array.isArray(msg.actions) && msg.actions.length > 0 ? (
+                      <div className="m9-chatbot-actions">
+                        {msg.actions.map((action) => (
+                          <button
+                            key={action.id}
+                            type="button"
+                            onClick={() => handleActionClick(action)}
+                            className="m9-chatbot-action-chip"
+                          >
+                            {action.label}
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
                   </div>
                 );
               })}
+
+              {isLoading ? (
+                <div className="m9-chatbot-msg m9-chatbot-msg--assistant" aria-live="polite">
+                  <div className="m9-chatbot-bubble m9-chatbot-bubble--assistant m9-chatbot-typing">
+                    <span className="m9-chatbot-dot" />
+                    <span className="m9-chatbot-dot" />
+                    <span className="m9-chatbot-dot" />
+                  </div>
+                </div>
+              ) : null}
+
+              {errorInfo ? (
+                <div className="m9-chatbot-alert m9-chatbot-alert--error" role="alert">
+                  <div>{errorInfo.message}</div>
+                  {lastFailedMessageRef.current ? (
+                    <button
+                      type="button"
+                      className="m9-chatbot-retry-btn"
+                      onClick={() => {
+                        const retryText = lastFailedMessageRef.current;
+                        const historySnapshot = messages
+                          .filter((m) => m.role === 'user' || m.role === 'assistant')
+                          .slice(0, -1)
+                          .slice(-10)
+                          .map((m) => ({ role: m.role, content: m.content }));
+                        requestAssistantReply(retryText, historySnapshot);
+                      }}
+                    >
+                      Retry
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
 
               <div ref={messagesEndRef} />
             </div>
@@ -188,6 +383,7 @@ export default function MemoriesChatbot({ showAfterHeroScroll = false }) {
                 <button
                   type="button"
                   onClick={appendEnquiryForm}
+                  disabled={isLoading}
                   className="m9-chatbot-suggestion-pill m9-chatbot-suggestion-pill--primary"
                 >
                   + Prepare Event Enquiry
@@ -196,6 +392,7 @@ export default function MemoriesChatbot({ showAfterHeroScroll = false }) {
                   <button
                     key={q}
                     type="button"
+                    disabled={isLoading}
                     onClick={() => sendMessage(q)}
                     className="m9-chatbot-suggestion-pill"
                   >
@@ -211,14 +408,15 @@ export default function MemoriesChatbot({ showAfterHeroScroll = false }) {
                   value={inputValue}
                   onChange={(e) => setInputValue(e.target.value)}
                   placeholder="Type a message..."
+                  disabled={isLoading}
                   className="m9-chatbot-input"
                 />
                 <button
                   type="submit"
-                  disabled={!inputValue.trim()}
+                  disabled={!inputValue.trim() || isLoading}
                   className="m9-chatbot-send"
                 >
-                  Send
+                  {isLoading ? '...' : 'Send'}
                 </button>
               </form>
             </div>

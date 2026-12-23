@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { geminiChatVitePlugin } from './api/viteChatPlugin.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -153,6 +154,7 @@ function offlineSafeApiProxyPlugin(targets) {
 export default defineConfig({
   plugins: [
     react(),
+    geminiChatVitePlugin(),
     mountSubAppsPlugin(),
     offlineSafeApiProxyPlugin([
       { prefix: '/api/admin', port: 4101 },
