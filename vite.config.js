@@ -6,12 +6,13 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const CUSTOMER_ROOT = path.resolve(__dirname, 'frontend/customer');
 
 const SUB_APPS = [
-  { prefix: '/m9', srcDir: path.resolve(__dirname, 'M9/dist'), outSubDir: 'm9' },
-  { prefix: '/products', srcDir: path.resolve(__dirname, 'products/dist'), outSubDir: 'products' },
-  { prefix: '/admin', srcDir: path.resolve(__dirname, 'admin/dist'), outSubDir: 'admin' },
-  { prefix: '/rm', srcDir: path.resolve(__dirname, 'rm/dist'), outSubDir: 'rm' },
+  { prefix: '/m9', srcDir: path.resolve(__dirname, 'frontend/events/dist'), outSubDir: 'm9' },
+  { prefix: '/products', srcDir: path.resolve(__dirname, 'frontend/products/dist'), outSubDir: 'products' },
+  { prefix: '/admin', srcDir: path.resolve(__dirname, 'frontend/admin/dist'), outSubDir: 'admin' },
+  { prefix: '/rm', srcDir: path.resolve(__dirname, 'frontend/operations/dist'), outSubDir: 'rm' },
 ];
 
 const MIME_TYPES = {
@@ -151,6 +152,11 @@ function offlineSafeApiProxyPlugin(targets) {
 }
 
 export default defineConfig({
+  root: CUSTOMER_ROOT,
+  build: {
+    outDir: path.resolve(__dirname, 'dist'),
+    emptyOutDir: true,
+  },
   plugins: [
     react(),
     mountSubAppsPlugin(),

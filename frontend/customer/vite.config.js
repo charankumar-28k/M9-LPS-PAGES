@@ -1,0 +1,143 @@
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+const SUB_APPS = [
+  { prefix: '/m9', srcDir: path.resolve(__dirname, '../events/dist') },
+  { prefix: '/products', srcDir: path.resolve(__dirname, '../products/dist') },
+  { prefix: '/admin', srcDir: path.resolve(__dirname, '../admin/dist') },
+  { prefix: '/rm', srcDir: path.resolve(__dirname, '../operations/dist') },
+];
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+};
+
+function createSubAppMiddleware(prefix, rootDir) {
+  const slashPrefix = `${prefix}/`;
+  return (req, res, next) => {
+    const rawUrl = req.url || '/';
+    const pathname = rawUrl.split('?')[0];
+
+    if (pathname === prefix) {
+      res.writeHead(302, { Location: slashPrefix });
+      res.end();
+      return;
+    }
+
+    if (!pathname.startsWith(slashPrefix)) {
+      next();
+      return;
+    }
+
+    let relPath;
+    try {
+      relPath = decodeURIComponent(pathname.slice(slashPrefix.length));
+    } catch {
+      next();
+      return;
+    }
+
+    if (!relPath || relPath.endsWith('/')) {
+      relPath = 'index.html';
+    }
+
+    const targetPath = path.resolve(rootDir, relPath);
+    if (!targetPath.startsWith(rootDir)) {
+      res.statusCode = 403;
+      res.end('Forbidden');
+      return;
+    }
+
+    const fileToServe =
+      fs.existsSync(targetPath) && fs.statSync(targetPath).isFile()
+        ? targetPath
+        : path.join(rootDir, 'index.html');
+
+    if (!fs.existsSync(fileToServe)) {
+      next();
+      return;
+    }
+
+    const ext = path.extname(fileToServe).toLowerCase();
+    if (ext === '.html') {
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    }
+    res.setHeader('Content-Type', MIME_TYPES[ext] || 'application/octet-stream');
+    fs.createReadStream(fileToServe).pipe(res);
+  };
+}
+
+function mountSubAppsPlugin() {
+  return {
+    name: 'mount-memories9-subapps',
+    configureServer(server) {
+      for (const app of SUB_APPS) {
+        server.middlewares.use(createSubAppMiddleware(app.prefix, app.srcDir));
+      }
+    },
+  };
+}
+
+function offlineSafeApiProxyPlugin(targets) {
+  return {
+    name: 'offline-safe-api-proxy',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const match = targets.find((t) => req.url?.startsWith(t.prefix));
+        if (!match) {
+          next();
+          return;
+        }
+
+        const proxyReq = http.request(
+          {
+            hostname: '127.0.0.1',
+            port: match.port,
+            path: req.url,
+            method: req.method,
+            headers: { ...req.headers, host: `127.0.0.1:${match.port}` },
+          },
+          (proxyRes) => {
+            res.writeHead(proxyRes.statusCode || 200, proxyRes.headers);
+            proxyRes.pipe(res);
+          }
+        );
+
+        proxyReq.on('error', () => {
+          if (!res.headersSent) {
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ ok: false, offline: true, unchanged: true }));
+          }
+        });
+
+        req.pipe(proxyReq);
+      });
+    },
+  };
+}
+
+export default defineConfig({
+  plugins: [
+    react(),
+    mountSubAppsPlugin(),
+    offlineSafeApiProxyPlugin([
+      { prefix: '/api/admin', port: 4101 },
+      { prefix: '/api/rm', port: 4102 },
+    ]),
+  ],
+});

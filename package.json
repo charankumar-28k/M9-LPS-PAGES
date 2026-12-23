@@ -4,19 +4,37 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "install:all": "npm install --no-audit --no-fund && npm --prefix frontend/customer install --no-audit --no-fund && npm --prefix frontend/events install --no-audit --no-fund && npm --prefix frontend/products install --no-audit --no-fund && npm --prefix frontend/admin install --no-audit --no-fund && npm --prefix frontend/operations install --no-audit --no-fund && npm --prefix backend/admin-server install --no-audit --no-fund && npm --prefix backend/rm-server install --no-audit --no-fund",
     "dev": "node dev.mjs",
     "dev:vite": "vite",
+    "dev:customer": "npm --prefix frontend/customer run dev",
+    "dev:events": "npm --prefix frontend/events run dev",
+    "dev:products": "npm --prefix frontend/products run dev",
+    "dev:admin": "npm --prefix frontend/admin run dev",
+    "dev:operations": "npm --prefix frontend/operations run dev",
+    "dev:admin-server": "npm --prefix backend/admin-server run dev",
+    "dev:rm-server": "npm --prefix backend/rm-server run dev",
     "build": "vite build",
-    "vercel-build": "npm --prefix M9 install --no-audit --no-fund && npm --prefix M9 run build && npm --prefix products install --no-audit --no-fund && npm --prefix products run build && vite build",
-    "preview": "vite preview"
+    "build:customer": "npm --prefix frontend/customer run build",
+    "build:events": "npm --prefix frontend/events run build",
+    "build:products": "npm --prefix frontend/products run build",
+    "build:admin": "npm --prefix frontend/admin run build",
+    "build:operations": "npm --prefix frontend/operations run build",
+    "build:all": "npm run build:events && npm run build:products && npm run build:admin && npm run build:operations && npm run build:customer && vite build",
+    "vercel-build": "npm --prefix frontend/events install --no-audit --no-fund && npm --prefix frontend/events run build && npm --prefix frontend/products install --no-audit --no-fund && npm --prefix frontend/products run build && vite build",
+    "preview": "vite preview",
+    "lint": "echo \"No lint script configured yet\"",
+    "test": "echo \"No automated test suite configured yet\""
   },
   "dependencies": {
+    "@supabase/supabase-js": "2.120.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.1.0",
     "@vitejs/plugin-react": "^4.3.4",
+    "supabase": "3.7.0",
     "tailwindcss": "^4.1.0",
     "vite": "^6.2.0"
   }

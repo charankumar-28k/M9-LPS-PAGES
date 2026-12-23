@@ -1,11 +1,13 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "installCommand": "npm --prefix Photography_Landing_page install --no-audit --no-fund",
-  "buildCommand": "npm --prefix Photography_Landing_page run vercel-build",
-  "outputDirectory": "Photography_Landing_page/dist",
+  "installCommand": "npm install --no-audit --no-fund",
+  "buildCommand": "npm run vercel-build",
+  "outputDirectory": "dist",
   "redirects": [
     { "source": "/m9", "destination": "/m9/", "permanent": false },
-    { "source": "/products", "destination": "/products/", "permanent": false }
+    { "source": "/products", "destination": "/products/", "permanent": false },
+    { "source": "/admin", "destination": "/admin/", "permanent": false },
+    { "source": "/rm", "destination": "/rm/", "permanent": false }
   ],
   "rewrites": [
     { "source": "/api/admin/(.*)", "destination": "https://memories9-admin.vercel.app/api/admin/$1" },
@@ -14,6 +16,10 @@
     { "source": "/m9/(.*)", "destination": "/m9/index.html" },
     { "source": "/products/", "destination": "/products/index.html" },
     { "source": "/products/(.*)", "destination": "/products/index.html" },
+    { "source": "/admin/", "destination": "/admin/index.html" },
+    { "source": "/admin/(.*)", "destination": "/admin/index.html" },
+    { "source": "/rm/", "destination": "/rm/index.html" },
+    { "source": "/rm/(.*)", "destination": "/rm/index.html" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

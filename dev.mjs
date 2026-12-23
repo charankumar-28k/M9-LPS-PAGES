@@ -1,3 +1,4 @@
+
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,8 +42,18 @@ function shutdown(exitCode = 0) {
 process.on('SIGINT', () => shutdown(0));
 process.on('SIGTERM', () => shutdown(0));
 
-startProcess('admin-server', process.execPath, ['--watch', 'index.js'], path.join(__dirname, 'admin-server'));
-startProcess('rm-server', process.execPath, ['--watch', 'index.js'], path.join(__dirname, 'rm-server'));
+startProcess(
+  'admin-server',
+  process.execPath,
+  ['--watch', 'index.js'],
+  path.join(__dirname, 'backend', 'admin-server')
+);
+startProcess(
+  'rm-server',
+  process.execPath,
+  ['--watch', 'index.js'],
+  path.join(__dirname, 'backend', 'rm-server')
+);
 
 const viteBin = path.join(__dirname, 'node_modules', 'vite', 'bin', 'vite.js');
 startProcess('vite', process.execPath, [viteBin, ...process.argv.slice(2)], __dirname, { required: true });
