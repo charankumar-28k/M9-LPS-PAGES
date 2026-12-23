@@ -21,7 +21,8 @@ const QUICK_SUGGESTIONS = [
 const WELCOME_MESSAGE = {
   id: 'welcome',
   role: 'assistant',
-  content: 'Hello! I am the Memories 9 assistant powered by Gemini. How can I help you today?',
+  content:
+    'Hello! I am the Memories 9 AI Assistant. Ask me any general question, photography tips, photo keepsakes, or event booking details!',
 };
 
 export default function MemoriesChatbot({
@@ -264,7 +265,7 @@ export default function MemoriesChatbot({
                   <h2 className="m9-chatbot-title">Memories 9 Assistant</h2>
                   <p className="m9-chatbot-subtitle">
                     {apiStatus.configured
-                      ? `Gemini (${apiStatus.model || 'gemini-3.5-flash-lite'})`
+                      ? 'AI Assistant'
                       : 'Setup Required (GEMINI_API_KEY)'}
                   </p>
                 </div>
