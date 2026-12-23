@@ -103,11 +103,12 @@ function ScrollHandler() {
 
 function ProductsChatbot() {
   const location = useLocation();
-  if (location.pathname === '/') return null;
 
   return (
     <MemoriesChatbot
       isAuthenticated={isCustomerAuthenticated()}
+      showAfterHeroScroll={location.pathname === '/'}
+      pageContext="products"
       onNavigateDashboardTab={(tab) => {
         window.location.assign(getUserDashboardUrl(tab));
       }}

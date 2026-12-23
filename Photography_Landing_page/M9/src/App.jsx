@@ -33,14 +33,14 @@ function Layout({ children }) {
       </div>
       {/* Floating cart — visible on all booking wizard steps */}
       {!isThankYou && !isLanding && <FloatingCart />}
-      {!isLanding && (
-        <MemoriesChatbot
-          isAuthenticated={false}
-          onNavigatePath={(path) => {
-            window.location.assign(path);
-          }}
-        />
-      )}
+      <MemoriesChatbot
+        isAuthenticated={false}
+        showAfterHeroScroll={isLanding}
+        pageContext="events"
+        onNavigatePath={(path) => {
+          window.location.assign(path);
+        }}
+      />
     </div>
   );
 }
