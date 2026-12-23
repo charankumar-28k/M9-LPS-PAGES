@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { useStore } from '../context/StoreContext';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { computeConfiguredUnitPrice, useStore } from '../context/StoreContext';
 import { formatPrice, isFrameRelatedProduct } from '../data/products';
 import { isCustomerAuthenticated, redirectToLogin } from '../utils/dashboardUrl';
 import Icon from '../components/Icon';
@@ -14,9 +14,13 @@ function formatFileSize(bytes) {
 
 export default function ProductCustomizePage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const editingCartItemKey = searchParams.get('cartItemKey') || '';
   const {
     selectedProduct,
+    cartItems,
     addToCart,
+    updateCartItemConfig,
     startBuyNow,
     uploadedPhotos,
     addUploadedPhotos,
@@ -25,6 +29,10 @@ export default function ProductCustomizePage() {
     customization,
     updateCustomization,
   } = useStore();
+
+  const editingCartItem = editingCartItemKey
+    ? cartItems.find((it) => it.key === editingCartItemKey) || null
+    : null;
 
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
   const [isUploading, setIsUploading] = useState(false);
@@ -82,7 +90,19 @@ export default function ProductCustomizePage() {
   const activePhoto = uploadedPhotos[activePhotoIdx] || uploadedPhotos[0] || null;
   const hasUploadedPhotos = uploadedPhotos.length > 0;
   const isFrameProduct = isFrameRelatedProduct(selectedProduct);
-  const previewSrc = activePhoto?.dataUrl || selectedProduct?.img || './images/hq-product-03-12-x-18-wooden-photo-frame.jpg';
+  const previewSrc =
+    activePhoto?.dataUrl ||
+    selectedProduct?.img ||
+    './images/hq-product-03-12-x-18-wooden-photo-frame.jpg';
+  const configuredUnitPrice = computeConfiguredUnitPrice(selectedProduct, customization);
+
+  const buildCustomPayload = () => ({
+    product: selectedProduct,
+    customization,
+    engraving: customization.engraving,
+    uploadedPhotos,
+    unitPrice: configuredUnitPrice,
+  });
 
   return (
     <main
@@ -125,10 +145,10 @@ export default function ProductCustomizePage() {
         </div>
         <Link
           className="inline-flex items-center gap-1.5 font-label-lg text-label-lg text-primary hover:underline"
-          to="/product-details"
+          to={editingCartItem ? '/cart' : '/product-details'}
         >
           <Icon name="arrow_back" className="text-[18px]" />
-          <span>Back to Product</span>
+          <span>{editingCartItem ? 'Back to Cart' : 'Back to Product'}</span>
         </Link>
       </div>
 
@@ -198,7 +218,7 @@ export default function ProductCustomizePage() {
               Configuration Details
             </h2>
             <span className="font-headline-md text-headline-md text-[#3F2512]">
-              {selectedProduct?.price ? formatPrice(selectedProduct.price) : '₹1,299'}
+              {selectedProduct?.price ? formatPrice(configuredUnitPrice) : '₹1,299'}
             </span>
           </div>
 
@@ -290,56 +310,84 @@ export default function ProductCustomizePage() {
           </div>
 
           <div className="pt-4 border-t border-[#E8DAC7] space-y-3">
-            {!hasUploadedPhotos && (
+            {!hasUploadedPhotos && !editingCartItem && (
               <div
                 role="alert"
                 className="rounded-lg bg-error-container/50 border border-error/20 px-4 py-3 flex items-center gap-2.5 font-body-sm text-body-sm text-on-error-container"
               >
                 <Icon name="warning" className="text-[18px] text-error shrink-0" />
                 <span>
-                  <strong className="font-semibold">No Photo Yet</strong> — Upload at least one photograph below to enable Buy Now.
+                  <strong className="font-semibold">No photos uploaded yet</strong> — Upload at least one photograph below to enable Buy Now.
                 </span>
               </div>
             )}
-            <div className="flex flex-col sm:flex-row gap-3">
-              <button
-                type="button"
-                disabled={!hasUploadedPhotos}
-                aria-disabled={!hasUploadedPhotos}
-                className={`flex-1 py-3 px-5 rounded-lg border font-label-lg text-label-lg transition-colors inline-flex items-center justify-center gap-2 ${
-                  hasUploadedPhotos
-                    ? 'border-[#3F2512] text-[#3F2512] hover:bg-[#3F2512] hover:text-white cursor-pointer'
-                    : 'border-[#E8DAC7] bg-surface-container text-on-surface-variant opacity-60 cursor-not-allowed'
-                }`}
-                onClick={() => {
-                  if (!hasUploadedPhotos) return;
-                  if (!isCustomerAuthenticated()) {
-                    redirectToLogin('/product-customize');
-                    return;
-                  }
-                  startBuyNow(1);
-                  navigate('/checkout?mode=buy-now');
-                }}
-              >
-                <Icon name="shopping_bag" className="text-[18px]" />
-                <span>Buy Now</span>
-              </button>
-              <button
-                type="button"
-                className="flex-1 py-3 px-5 rounded-lg bg-[#B88846] text-white font-label-lg text-label-lg hover:bg-[#3F2512] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
-                onClick={() => {
-                  if (!isCustomerAuthenticated()) {
-                    redirectToLogin('/product-customize');
-                    return;
-                  }
-                  addToCart(1);
-                  navigate('/cart');
-                }}
-              >
-                <Icon name="shopping_cart" className="text-[18px]" />
-                <span>Add to Cart</span>
-              </button>
-            </div>
+
+            {editingCartItem ? (
+              <div className="flex flex-col sm:flex-row gap-3">
+                <button
+                  type="button"
+                  className="flex-1 py-3 px-5 rounded-lg bg-[#B88846] text-white font-label-lg text-label-lg hover:bg-[#3F2512] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
+                  onClick={() => {
+                    updateCartItemConfig(editingCartItem.key, {
+                      customization,
+                      uploadedPhotos,
+                      unitPrice: configuredUnitPrice,
+                    });
+                    navigate('/cart');
+                  }}
+                >
+                  <Icon name="check_circle" className="text-[18px]" />
+                  <span>Save Cart Item Configuration</span>
+                </button>
+                <button
+                  type="button"
+                  className="py-3 px-5 rounded-lg border border-[#E8DAC7] text-[#3F2512] font-label-lg text-label-lg hover:border-[#3F2512] transition-colors cursor-pointer"
+                  onClick={() => navigate('/cart')}
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <div className="flex flex-col sm:flex-row gap-3">
+                <button
+                  type="button"
+                  disabled={!hasUploadedPhotos}
+                  aria-disabled={!hasUploadedPhotos}
+                  className={`flex-1 py-3 px-5 rounded-lg border font-label-lg text-label-lg transition-colors inline-flex items-center justify-center gap-2 ${
+                    hasUploadedPhotos
+                      ? 'border-[#3F2512] text-[#3F2512] hover:bg-[#3F2512] hover:text-white cursor-pointer'
+                      : 'border-[#E8DAC7] bg-surface-container text-on-surface-variant opacity-60 cursor-not-allowed'
+                  }`}
+                  onClick={() => {
+                    if (!hasUploadedPhotos) return;
+                    if (!isCustomerAuthenticated()) {
+                      redirectToLogin('/product-customize');
+                      return;
+                    }
+                    startBuyNow(1, buildCustomPayload());
+                    navigate('/checkout?mode=buy-now');
+                  }}
+                >
+                  <Icon name="shopping_bag" className="text-[18px]" />
+                  <span>Buy Now</span>
+                </button>
+                <button
+                  type="button"
+                  className="flex-1 py-3 px-5 rounded-lg bg-[#B88846] text-white font-label-lg text-label-lg hover:bg-[#3F2512] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
+                  onClick={() => {
+                    if (!isCustomerAuthenticated()) {
+                      redirectToLogin('/product-customize');
+                      return;
+                    }
+                    addToCart(1, buildCustomPayload());
+                    navigate('/cart');
+                  }}
+                >
+                  <Icon name="shopping_cart" className="text-[18px]" />
+                  <span>Add to Cart</span>
+                </button>
+              </div>
+            )}
           </div>
         </section>
       </div>
@@ -358,7 +406,7 @@ export default function ProductCustomizePage() {
             {uploadedPhotos.length > 0 && (
               <button
                 type="button"
-                onClick={clearUploadedPhotos}
+                onClick={() => clearUploadedPhotos()}
                 className="px-3.5 py-2.5 rounded-lg border border-[#E8DAC7] bg-white text-[#6B4B2E] font-label-md text-label-md hover:border-[#3F2512] hover:text-[#3F2512] transition-colors"
               >
                 Clear All

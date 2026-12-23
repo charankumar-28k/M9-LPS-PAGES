@@ -23,8 +23,8 @@ export default function CheckoutPage() {
   const [searchParams] = useSearchParams();
   const { profile, updateProfile } = useSharedCustomerProfile();
   const {
-    cartItems,
-    buyNowItem,
+    resolveCheckoutContext,
+    selectProduct,
     addresses,
     selectedAddress,
     selectAddress,
@@ -36,17 +36,13 @@ export default function CheckoutPage() {
     updateCustomerInfo,
     checkoutPrefs,
     updateCheckoutPrefs,
-    checkoutTotals,
     computeTotals,
   } = useStore();
 
-  const isBuyNow = searchParams.get('mode') === 'buy-now' && Boolean(buyNowItem);
-  const checkoutItems = isBuyNow ? [buyNowItem] : cartItems;
-  const checkoutCount = checkoutItems.reduce(
-    (sum, item) => sum + Math.max(1, Number(item.qty) || 1),
-    0
+  const { isBuyNow, mode, items: checkoutItems } = resolveCheckoutContext(
+    searchParams.get('mode')
   );
-  const activeTotals = isBuyNow ? computeTotals(checkoutItems) : checkoutTotals;
+  const activeTotals = computeTotals(checkoutItems);
 
   const resolvedCustomer = {
     name: profile?.fullName || customerInfo?.name || 'Ananya Sharma',
@@ -78,8 +74,12 @@ export default function CheckoutPage() {
   }, [customerInfo, profile]);
 
   useEffect(() => {
-    if (selectedAddress) setCheckoutError('');
-  }, [selectedAddress]);
+    setPointsInput(activeTotals.appliedPoints > 0 ? String(activeTotals.appliedPoints) : '');
+  }, [activeTotals.appliedPoints]);
+
+  useEffect(() => {
+    if (selectedAddress && checkoutItems.length > 0) setCheckoutError('');
+  }, [selectedAddress, checkoutItems.length]);
 
   const openAddAddressModal = () => {
     setEditingAddressId(null);
@@ -111,34 +111,31 @@ export default function CheckoutPage() {
 
   const handleSaveAddress = (e) => {
     e.preventDefault();
-    if (!addressDraft.name.trim() || !addressDraft.phone.trim() || !addressDraft.line1.trim() || !addressDraft.city.trim() || !addressDraft.pincode.trim()) {
+    if (
+      !addressDraft.name.trim() ||
+      !addressDraft.phone.trim() ||
+      !addressDraft.line1.trim() ||
+      !addressDraft.city.trim() ||
+      !addressDraft.pincode.trim()
+    ) {
       setAddressError('Please fill in Full Name, Phone, Address Line 1, City, and PIN Code.');
       return;
     }
+    const payload = {
+      ...addressDraft,
+      name: addressDraft.name.trim(),
+      phone: addressDraft.phone.trim(),
+      line1: addressDraft.line1.trim(),
+      line2: addressDraft.line2.trim(),
+      city: addressDraft.city.trim(),
+      state: addressDraft.state.trim(),
+      pincode: addressDraft.pincode.trim(),
+      country: addressDraft.country.trim() || 'India',
+    };
     if (editingAddressId) {
-      updateAddress(editingAddressId, {
-        ...addressDraft,
-        name: addressDraft.name.trim(),
-        phone: addressDraft.phone.trim(),
-        line1: addressDraft.line1.trim(),
-        line2: addressDraft.line2.trim(),
-        city: addressDraft.city.trim(),
-        state: addressDraft.state.trim(),
-        pincode: addressDraft.pincode.trim(),
-        country: addressDraft.country.trim() || 'India',
-      });
+      updateAddress(editingAddressId, payload);
     } else {
-      addAddress({
-        ...addressDraft,
-        name: addressDraft.name.trim(),
-        phone: addressDraft.phone.trim(),
-        line1: addressDraft.line1.trim(),
-        line2: addressDraft.line2.trim(),
-        city: addressDraft.city.trim(),
-        state: addressDraft.state.trim(),
-        pincode: addressDraft.pincode.trim(),
-        country: addressDraft.country.trim() || 'India',
-      });
+      addAddress(payload);
     }
     setAddressModalOpen(false);
     setEditingAddressId(null);
@@ -180,19 +177,39 @@ export default function CheckoutPage() {
   };
 
   const handleContinue = () => {
+    if (checkoutItems.length === 0) {
+      setCheckoutError(
+        isBuyNow
+          ? 'No active Buy Now product found. Please select a product first.'
+          : 'Your shopping cart is empty. Please add a product before continuing.'
+      );
+      return;
+    }
+    if (!resolvedCustomer.name.trim() || !resolvedCustomer.email.trim() || !resolvedCustomer.phone.trim()) {
+      setCheckoutError('Please complete your Customer Information before continuing.');
+      setEditingCustomer(true);
+      return;
+    }
     if (!selectedAddress) {
       setCheckoutError('Please add and select a delivery address before continuing.');
       return;
     }
-    navigate(isBuyNow ? '/order-review?mode=buy-now' : '/order-review');
+    navigate(`/order-review?mode=${mode}`);
   };
 
   return (
     <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-8 sm:py-10">
       <div className="mb-6">
-        <div className="flex items-center gap-2 text-primary font-label-sm text-label-sm uppercase mb-1">
-          <Icon name="lock" className="text-[16px]" />
-          <span>Secure Checkout Flow</span>
+        <div className="flex flex-wrap items-center gap-2.5 mb-1">
+          <div className="flex items-center gap-2 text-primary font-label-sm text-label-sm uppercase">
+            <Icon name="lock" className="text-[16px]" />
+            <span>Secure Checkout Flow</span>
+          </div>
+          {isBuyNow && (
+            <span className="px-2.5 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm">
+              Express Buy Now Session (Cart Unchanged)
+            </span>
+          )}
         </div>
         <h1 className="font-display-lg-mobile sm:font-display-lg text-display-lg-mobile sm:text-display-lg text-on-surface">
           Secure Checkout
@@ -208,12 +225,20 @@ export default function CheckoutPage() {
       >
         <ol className="flex items-center justify-between min-w-[540px] max-w-4xl mx-auto">
           <li className="flex items-center gap-2.5 shrink-0">
-            <Link className="flex items-center gap-2.5 group" to="/cart">
+            <Link
+              className="flex items-center gap-2.5 group"
+              to={isBuyNow ? '/product-details' : '/cart'}
+              onClick={() => {
+                if (isBuyNow && checkoutItems[0]?.id) {
+                  selectProduct(checkoutItems[0].id);
+                }
+              }}
+            >
               <span className="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0">
                 <Icon name="check" className="text-[18px]" />
               </span>
               <span className="font-label-lg text-label-lg text-[#1E1712] group-hover:text-primary transition-colors">
-                Cart
+                {isBuyNow ? 'Product' : 'Cart'}
               </span>
             </Link>
           </li>
@@ -692,14 +717,17 @@ export default function CheckoutPage() {
             <div className="flex items-center justify-between pb-3 border-b border-outline-variant mb-4">
               <h2 className="font-headline-sm text-headline-sm text-on-surface">Order Summary</h2>
               <span className="px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">
-                {checkoutCount} {checkoutCount === 1 ? 'ITEM' : 'ITEMS'}
+                {activeTotals.distinctItemCount}{' '}
+                {activeTotals.distinctItemCount === 1 ? 'ITEM' : 'ITEMS'}
               </span>
             </div>
 
             <div className="space-y-3 mb-4 pb-4 border-b border-outline-variant">
               {checkoutItems.length === 0 ? (
                 <p className="font-body-sm text-body-sm text-on-surface-variant">
-                  Your cart is currently empty.{' '}
+                  {isBuyNow
+                    ? 'No Buy Now product is currently selected.'
+                    : 'Your cart is currently empty.'}{' '}
                   <Link to="/shop" className="text-primary underline">
                     Browse products
                   </Link>
@@ -716,8 +744,13 @@ export default function CheckoutPage() {
                         </p>
                         <p className="font-body-sm text-body-sm text-on-surface-variant truncate">
                           Qty: {qty}
-                          {item.specs ? ` • ${item.specs.split('•')[0].trim()}` : ''}
+                          {item.specs ? ` • ${item.specs}` : ''}
                         </p>
+                        {item.engraving && (
+                          <p className="font-body-sm text-xs text-[#3F2512] truncate">
+                            Engraving: “{item.engraving}”
+                          </p>
+                        )}
                       </div>
                       <span className="font-body-md text-body-md text-on-surface font-medium shrink-0 tabular-nums">
                         {formatPrice(lineTotal)}
@@ -783,6 +816,13 @@ export default function CheckoutPage() {
 
             <div className="space-y-2.5 mb-5 tabular-nums">
               <div className="flex items-center justify-between font-body-md text-body-md text-on-surface-variant">
+                <span>Total Unit Quantity</span>
+                <span className="text-on-surface font-medium">
+                  {activeTotals.totalUnitQuantity}{' '}
+                  {activeTotals.totalUnitQuantity === 1 ? 'Unit' : 'Units'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between font-body-md text-body-md text-on-surface-variant">
                 <span>Subtotal</span>
                 <span className="text-on-surface font-medium">
                   ₹{activeTotals.subtotal.toLocaleString('en-IN')}
@@ -824,8 +864,9 @@ export default function CheckoutPage() {
 
             <button
               type="button"
+              disabled={checkoutItems.length === 0}
               onClick={handleContinue}
-              className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-lg bg-primary-container text-on-primary font-label-lg text-label-lg hover:bg-primary transition-colors duration-200 cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-lg bg-primary-container text-on-primary font-label-lg text-label-lg hover:bg-primary transition-colors duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <span>Continue to Order Review</span>
               <Icon name="arrow_forward" className="text-[18px]" />

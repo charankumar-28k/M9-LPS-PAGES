@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useStore } from '../context/StoreContext';
+import { computeConfiguredUnitPrice, useStore } from '../context/StoreContext';
 import { formatPrice, isFrameRelatedProduct } from '../data/products';
 import { isCustomerAuthenticated, redirectToLogin } from '../utils/dashboardUrl';
 import Icon from '../components/Icon';
@@ -9,7 +9,11 @@ export default function ProductPreviewPage() {
   const navigate = useNavigate();
   const { selectedProduct, addToCart, uploadedPhotos, customization } = useStore();
   const isFrameProduct = isFrameRelatedProduct(selectedProduct);
-  const primaryPhoto = uploadedPhotos[0]?.dataUrl || selectedProduct?.img || './images/hq-product-03-12-x-18-wooden-photo-frame.jpg';
+  const primaryPhoto =
+    uploadedPhotos[0]?.dataUrl ||
+    selectedProduct?.img ||
+    './images/hq-product-03-12-x-18-wooden-photo-frame.jpg';
+  const configuredUnitPrice = computeConfiguredUnitPrice(selectedProduct, customization);
 
   return (
     <main className="max-w-[1440px] mx-auto w-full px-4 sm:px-6 lg:px-10 py-8">
@@ -74,7 +78,7 @@ export default function ProductPreviewPage() {
               {selectedProduct?.name || 'Personalized Photo Frame'}
             </h1>
             <p className="font-headline-md text-headline-md text-[#3F2512] mt-2">
-              {selectedProduct?.price ? formatPrice(selectedProduct.price) : '₹1,299'}
+              {selectedProduct?.price ? formatPrice(configuredUnitPrice) : '₹1,299'}
             </p>
           </div>
 
@@ -106,13 +110,19 @@ export default function ProductPreviewPage() {
           <div className="space-y-3">
             <button
               type="button"
-              className="w-full py-3.5 px-6 rounded-lg bg-[#B88846] text-white font-label-lg text-label-lg hover:bg-[#3F2512] transition-colors inline-flex items-center justify-center gap-2"
+              className="w-full py-3.5 px-6 rounded-lg bg-[#B88846] text-white font-label-lg text-label-lg hover:bg-[#3F2512] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
               onClick={() => {
                 if (!isCustomerAuthenticated()) {
                   redirectToLogin('/product-preview');
                   return;
                 }
-                addToCart(1);
+                addToCart(1, {
+                  product: selectedProduct,
+                  customization,
+                  engraving: customization.engraving,
+                  uploadedPhotos,
+                  unitPrice: configuredUnitPrice,
+                });
                 navigate('/cart');
               }}
             >

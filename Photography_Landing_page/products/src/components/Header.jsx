@@ -431,20 +431,10 @@ export default function Header() {
                           type="button"
                           role="menuitem"
                           onClick={() => {
-                            const isProtected = [
-                              '/wishlist',
-                              '/cart',
-                              '/checkout',
-                              '/order-review',
-                              '/payment',
-                              '/order-confirmation',
-                            ].includes(location.pathname);
                             setProfileMenuOpen(false);
-                            if (isProtected) {
-                              navigate('/', { replace: true });
-                            }
                             signOutCustomer();
                             setIsSignedIn(false);
+                            window.location.assign(getHomeLandingUrl());
                           }}
                           className="m9-profile-popover-item"
                         >

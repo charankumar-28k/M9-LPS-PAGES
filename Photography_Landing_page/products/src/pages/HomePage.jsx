@@ -380,8 +380,8 @@ export default function HomePage() {
       </section>
 
       {/* About Band */}
-      <section className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-10">
-        <div className="about-band rounded-2xl border border-[#E8DAC7]/80 p-6 sm:p-8 lg:p-10">
+      <section className="w-full max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-10 py-10">
+        <div className="about-band rounded-2xl border border-[#E8DAC7]/80 p-4 sm:p-8 lg:p-10">
           <div className="about-bg" aria-hidden="true">
             <i style={{ backgroundImage: 'url(./images/hero-wedding-album.png)' }} />
             <i style={{ backgroundImage: 'url(./images/hero-slide-2-print-quality.jpg)' }} />
@@ -397,7 +397,7 @@ export default function HomePage() {
               At Memories 9, we believe every photograph deserves to be treasured. We transform meaningful moments into beautifully crafted keepsakes through printing excellence, premium materials and attention to detail.
             </p>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
             {[
               { icon: 'support_agent', title: '24/7 Customer Care', desc: 'Always Here When You Need Us.' },
               { icon: 'workspace_premium', title: 'Premium Quality', desc: 'Luxury Products, Exceptional Standards.' },

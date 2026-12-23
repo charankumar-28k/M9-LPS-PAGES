@@ -2,7 +2,11 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { formatPrice } from '../data/products';
 import { getUserDashboardUrl, isCustomerAuthenticated, redirectToLogin } from '../utils/dashboardUrl';
-import { useStore } from '../context/StoreContext';
+import {
+  computeConfiguredUnitPrice,
+  parseOptionWithPrice,
+  useStore,
+} from '../context/StoreContext';
 import ProductGrid from '../components/ProductGrid';
 import Icon from '../components/Icon';
 
@@ -12,7 +16,16 @@ const FINISHES = ['Satin Matte', 'Natural Oil (+₹100)'];
 
 export default function ProductDetailsPage() {
   const navigate = useNavigate();
-  const { products, selectedProduct, wishlistIds, toggleWishlist, addToCart } = useStore();
+  const {
+    products,
+    selectedProduct,
+    wishlistIds,
+    toggleWishlist,
+    addToCart,
+    startBuyNow,
+    uploadedPhotos,
+    updateCustomization,
+  } = useStore();
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [size, setSize] = useState(SIZES[0]);
   const [material, setMaterial] = useState(MATERIALS[0]);
@@ -34,6 +47,10 @@ export default function ProductDetailsPage() {
 
   useEffect(() => {
     setActiveImageIdx(0);
+    setSize(SIZES[0]);
+    setMaterial(MATERIALS[0]);
+    setFinish(FINISHES[0]);
+    setEngraving('');
     setQty(1);
     setAddedNotice(false);
   }, [selectedProduct.id]);
@@ -50,14 +67,59 @@ export default function ProductDetailsPage() {
 
   const isWishlisted = isCustomerAuthenticated() && wishlistIds.includes(selectedProduct.id);
   const isFrame = selectedProduct.cat === 'Frames';
+  const hasUploadedPhotos = uploadedPhotos.length > 0;
+
+  const cleanSize = parseOptionWithPrice(size).label;
+  const cleanMaterial = parseOptionWithPrice(material).label;
+  const cleanFinish = parseOptionWithPrice(finish).label;
+
+  const configuredUnitPrice = useMemo(() => {
+    if (!isFrame) {
+      return selectedProduct.price ? Number(selectedProduct.price) : null;
+    }
+    return computeConfiguredUnitPrice(selectedProduct, { size, material, finish });
+  }, [isFrame, selectedProduct, size, material, finish]);
+
+  const buildSelectedConfig = () => {
+    const cust = {
+      size: cleanSize,
+      material: cleanMaterial,
+      finish: cleanFinish,
+      template: 'Timeless Editorial',
+      engraving: engraving.trim(),
+      designerNotes: '',
+    };
+    const specs = isFrame
+      ? [cleanSize, cleanMaterial, cleanFinish].filter(Boolean).join(' • ')
+      : selectedProduct.desc || [cleanSize, cleanMaterial, cleanFinish].filter(Boolean).join(' • ');
+    return {
+      product: selectedProduct,
+      specs,
+      customization: cust,
+      engraving: cust.engraving,
+      unitPrice: isFrame
+        ? computeConfiguredUnitPrice(selectedProduct, { size, material, finish })
+        : Number(selectedProduct.price) || 1299,
+      uploadedPhotos,
+    };
+  };
 
   const handleAddToCart = () => {
     if (!isCustomerAuthenticated()) {
       redirectToLogin('/product-details');
       return;
     }
-    addToCart(qty);
+    addToCart(qty, buildSelectedConfig());
     setAddedNotice(true);
+  };
+
+  const handleBuyNow = () => {
+    if (!isCustomerAuthenticated()) {
+      redirectToLogin('/product-details');
+      return;
+    }
+    startBuyNow(qty, buildSelectedConfig());
+    navigate('/checkout?mode=buy-now');
   };
 
   return (
@@ -131,7 +193,7 @@ export default function ProductDetailsPage() {
               {selectedProduct.name}
             </h1>
             <p className="font-primaryFont text-[length:var(--fs-price-detail)] font-bold tracking-[-0.02em] text-[#3F2512] tabular-nums leading-tight">
-              {formatPrice(selectedProduct.price)}
+              {formatPrice(configuredUnitPrice)}
             </p>
           </div>
 
@@ -243,7 +305,7 @@ export default function ProductDetailsPage() {
                 <button
                   type="button"
                   aria-label="Increase quantity"
-                  onClick={() => setQty((q) => q + 1)}
+                  onClick={() => setQty((q) => Math.min(99, q + 1))}
                   className="px-3 py-1.5 text-[#3F2512] hover:bg-[#F3E6D3] rounded-r-lg"
                 >
                   +
@@ -253,11 +315,39 @@ export default function ProductDetailsPage() {
           </div>
 
           <div className="space-y-3 pt-4 border-t border-[#E8DAC7]">
+            {!hasUploadedPhotos && (
+              <div
+                role="alert"
+                className="rounded-lg bg-error-container/50 border border-error/20 px-4 py-3 flex items-center gap-2.5 font-body-sm text-body-sm text-on-error-container"
+              >
+                <Icon name="warning" className="text-[18px] text-error shrink-0" />
+                <span>
+                  <strong className="font-semibold">No photos uploaded yet</strong> — Upload photos in Customize &amp; Upload Photos to enable Buy Now.
+                </span>
+              </div>
+            )}
             <div className="flex flex-col sm:flex-row gap-3">
               <button
                 type="button"
+                disabled={!hasUploadedPhotos}
+                aria-disabled={!hasUploadedPhotos}
+                onClick={() => {
+                  if (!hasUploadedPhotos) return;
+                  handleBuyNow();
+                }}
+                className={`flex-1 py-3 px-6 rounded-lg border font-label-lg text-label-lg inline-flex items-center justify-center gap-2 transition-colors ${
+                  hasUploadedPhotos
+                    ? 'border-[#3F2512] text-[#3F2512] hover:bg-[#3F2512] hover:text-white cursor-pointer'
+                    : 'border-[#E8DAC7] bg-surface-container text-on-surface-variant opacity-60 cursor-not-allowed'
+                }`}
+              >
+                <Icon name="shopping_bag" className="text-[20px]" />
+                <span>Buy Now</span>
+              </button>
+              <button
+                type="button"
                 onClick={handleAddToCart}
-                className="flex-1 py-3 px-6 rounded-lg font-label-lg text-label-lg inline-flex items-center justify-center gap-2 transition-colors bg-[#B88846] text-white hover:bg-[#3F2512]"
+                className="flex-1 py-3 px-6 rounded-lg font-label-lg text-label-lg inline-flex items-center justify-center gap-2 transition-colors bg-[#B88846] text-white hover:bg-[#3F2512] cursor-pointer"
               >
                 <Icon name="shopping_cart" className="text-[20px]" />
                 <span>{addedNotice ? 'Added to Cart!' : 'Add to Cart'}</span>
@@ -271,7 +361,7 @@ export default function ProductDetailsPage() {
                   }
                   toggleWishlist(selectedProduct.id);
                 }}
-                className="px-5 py-3 rounded-lg border font-label-lg text-label-lg inline-flex items-center justify-center gap-2 transition-colors border-[#B88846] bg-[#F3E6D3]/60 text-[#3F2512]"
+                className="px-5 py-3 rounded-lg border font-label-lg text-label-lg inline-flex items-center justify-center gap-2 transition-colors border-[#B88846] bg-[#F3E6D3]/60 text-[#3F2512] cursor-pointer"
               >
                 <Icon
                   name="favorite"
@@ -284,7 +374,7 @@ export default function ProductDetailsPage() {
 
             {addedNotice && (
               <div className="flex items-center justify-between bg-[#F3E6D3]/70 border border-[#B88846]/50 rounded-lg px-4 py-2.5 text-body-sm text-[#3F2512]">
-                <span>Added {qty} item(s) to your cart.</span>
+                <span>Added {qty} unit(s) of {selectedProduct.name} to your cart.</span>
                 <Link className="font-semibold underline text-primary" to="/cart">
                   View Cart →
                 </Link>
@@ -293,8 +383,19 @@ export default function ProductDetailsPage() {
 
             <button
               type="button"
-              onClick={() => navigate('/product-customize')}
-              className="w-full py-2.5 px-4 rounded-lg border border-[#3F2512] text-[#3F2512] font-label-lg text-label-lg inline-flex items-center justify-center gap-2 hover:bg-[#3F2512] hover:text-white transition-colors"
+              onClick={() => {
+                updateCustomization(
+                  {
+                    size: cleanSize,
+                    material: cleanMaterial,
+                    finish: cleanFinish,
+                    engraving: engraving.trim(),
+                  },
+                  selectedProduct.id
+                );
+                navigate('/product-customize');
+              }}
+              className="w-full py-2.5 px-4 rounded-lg border border-[#3F2512] text-[#3F2512] font-label-lg text-label-lg inline-flex items-center justify-center gap-2 hover:bg-[#3F2512] hover:text-white transition-colors cursor-pointer"
             >
               <Icon name="edit_note" className="text-[18px]" />
               <span>Customize &amp; Upload Photos</span>

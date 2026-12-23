@@ -16,3 +16,11 @@
   .input { @apply w-full border border-cardBorder rounded-xl px-3 py-2 text-sm bg-white outline-none focus:border-gold; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+@media (max-width: 1023px) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: .01ms !important;
+    transition-delay: 0ms !important;
+  }
+}
