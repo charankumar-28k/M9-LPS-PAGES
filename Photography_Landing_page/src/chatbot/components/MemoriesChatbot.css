@@ -1,0 +1,478 @@
+.m9-chatbot-root {
+  position: fixed;
+  bottom: 16px;
+  left: 16px;
+  z-index: 1000;
+  font-family: inherit;
+}
+
+.m9-chatbot-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  background: rgba(0, 0, 0, 0.12);
+}
+
+.m9-chatbot-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(360px, calc(100vw - 2rem));
+  height: min(620px, calc(100vh - 2.5rem));
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid #E5E7EB;
+  background-color: #FFFFFF;
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.22);
+}
+
+.m9-chatbot-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background-color: #3F2512;
+  color: #FFFFFF;
+  border-bottom: 1px solid #E5E7EB;
+}
+
+.m9-chatbot-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.m9-chatbot-avatar-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 9999px;
+  background-color: rgba(30, 23, 18, 0.6);
+  flex-shrink: 0;
+}
+
+.m9-chatbot-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: #FFFFFF;
+}
+
+.m9-chatbot-subtitle {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: rgba(255, 238, 221, 0.9);
+}
+
+.m9-chatbot-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.m9-chatbot-header-btn {
+  border: none;
+  background: transparent;
+  color: #FFEEDD;
+  font-size: 12px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.m9-chatbot-header-btn:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+.m9-chatbot-banner {
+  padding: 8px 12px;
+  background-color: #F7F6F3;
+  border-bottom: 1px solid #E5E7EB;
+  font-size: 12px;
+  color: #4A3320;
+}
+
+.m9-chatbot-banner-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.m9-chatbot-load-btn {
+  flex-shrink: 0;
+  border: none;
+  border-radius: 8px;
+  background-color: #B88846;
+  color: #1E1712;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 10px;
+  cursor: pointer;
+}
+
+.m9-chatbot-load-btn:hover {
+  background-color: #9B6E2F;
+  color: #FFFFFF;
+}
+
+.m9-chatbot-messages {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background-color: #FFFFFF;
+}
+
+@keyframes m9BubblePopIn {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.m9-chatbot-msg {
+  display: flex;
+  flex-direction: column;
+  animation: m9BubblePopIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m9-chatbot-msg {
+    animation: none;
+  }
+}
+
+.m9-chatbot-msg--user {
+  align-items: flex-end;
+  transform-origin: bottom right;
+}
+
+.m9-chatbot-msg--assistant {
+  align-items: flex-start;
+  transform-origin: bottom left;
+}
+
+.m9-chatbot-bubble {
+  max-width: 86%;
+  white-space: pre-wrap;
+  border-radius: 18px;
+  padding: 10px 14px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+}
+
+.m9-chatbot-bubble--user {
+  background-color: #3F2512;
+  color: #FFFFFF;
+  border-bottom-right-radius: 4px;
+}
+
+.m9-chatbot-bubble--assistant {
+  background-color: #EFECE6;
+  color: #1E1712;
+  border-bottom-left-radius: 4px;
+}
+
+.m9-chatbot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.m9-chatbot-action-chip {
+  border-radius: 9999px;
+  border: 1px solid rgba(184, 136, 70, 0.5);
+  background-color: #FFEEDD;
+  color: #462B00;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+.m9-chatbot-action-chip:hover {
+  background-color: #B88846;
+  color: #1E1712;
+}
+
+.m9-chatbot-footer {
+  border-top: 1px solid #E5E7EB;
+  background-color: #F7F6F3;
+  padding: 8px 12px;
+}
+
+.m9-chatbot-suggestions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  max-height: 120px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: 4px;
+  margin-bottom: 8px;
+}
+
+.m9-chatbot-suggestion-pill {
+  width: 100%;
+  text-align: left;
+  border-radius: 10px;
+  border: 1px solid #E5E7EB;
+  background-color: #FFFFFF;
+  color: #4A3320;
+  font-size: 11.5px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+.m9-chatbot-suggestion-pill--primary {
+  border-color: #3F2512;
+  color: #3F2512;
+  font-weight: 600;
+}
+
+.m9-chatbot-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.m9-chatbot-input {
+  flex: 1;
+  min-width: 0;
+  border-radius: 12px;
+  border: 1px solid #E5E7EB;
+  background-color: #FFFFFF;
+  padding: 8px 12px;
+  font-size: 12.5px;
+  color: #1E1712;
+  outline: none;
+}
+
+.m9-chatbot-input:focus {
+  border-color: #B88846;
+}
+
+.m9-chatbot-send {
+  flex-shrink: 0;
+  border: none;
+  border-radius: 12px;
+  background-color: #3F2512;
+  color: #FFFFFF;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 8px 14px;
+  cursor: pointer;
+}
+
+.m9-chatbot-send:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.m9-chatbot-progress-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.m9-chatbot-progress-track {
+  height: 6px;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 9999px;
+  background-color: #E5E7EB;
+}
+
+.m9-chatbot-progress-bar {
+  height: 100%;
+  background-color: #B88846;
+  transition: width 0.2s ease;
+}
+
+.m9-chatbot-progress-text {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: #4A3320;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.m9-chatbot-alert {
+  border-radius: 12px;
+  padding: 8px 12px;
+  font-size: 12px;
+}
+
+.m9-chatbot-alert--error {
+  border: 1px solid rgba(186, 26, 26, 0.3);
+  background-color: #FFEDEA;
+  color: #690004;
+}
+
+.m9-chatbot-alert--success {
+  background-color: #EDF3EC;
+  color: #233822;
+}
+
+.m9-chatbot-retry-btn {
+  margin-top: 4px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: #690004;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.m9-chatbot-retry-outline {
+  flex-shrink: 0;
+  border: 1px solid #BA1A1A;
+  border-radius: 8px;
+  background: transparent;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #BA1A1A;
+  cursor: pointer;
+}
+
+/* Enquiry Draft Form */
+.m9-enquiry-card {
+  border-radius: 12px;
+  border: 1px solid #E5E7EB;
+  background-color: #F7F6F3;
+  padding: 12px;
+  font-size: 12px;
+  color: #1E1712;
+}
+
+.m9-enquiry-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.m9-enquiry-title {
+  font-weight: 600;
+  color: #3F2512;
+}
+
+.m9-enquiry-link-btn {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-size: 12px;
+  color: #7F5618;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.m9-enquiry-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.m9-enquiry-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.m9-enquiry-label {
+  display: block;
+  margin-bottom: 3px;
+  font-weight: 500;
+  color: #4A3320;
+}
+
+.m9-enquiry-control {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 8px;
+  border: 1px solid #E5E7EB;
+  background-color: #FFFFFF;
+  padding: 6px 10px;
+  font-size: 12px;
+  color: #1E1712;
+  outline: none;
+}
+
+.m9-enquiry-control:focus {
+  border-color: #B88846;
+}
+
+.m9-enquiry-error {
+  margin: 3px 0 0;
+  font-size: 11px;
+  color: #BA1A1A;
+}
+
+.m9-enquiry-submit {
+  width: 100%;
+  border: none;
+  border-radius: 8px;
+  background-color: #3F2512;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #FFFFFF;
+  cursor: pointer;
+}
+
+.m9-enquiry-submit:hover {
+  background-color: #1E1712;
+}
+
+.m9-enquiry-dl {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: #4A3320;
+}
+
+.m9-enquiry-note {
+  margin: 8px 0 0;
+  border-radius: 6px;
+  background-color: #FFF2DF;
+  padding: 6px 8px;
+  font-size: 11px;
+  color: #462B00;
+}
+
+.m9-enquiry-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.m9-enquiry-cancel {
+  border: 1px solid #E5E7EB;
+  border-radius: 8px;
+  background-color: #FFFFFF;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #4A3320;
+  cursor: pointer;
+}

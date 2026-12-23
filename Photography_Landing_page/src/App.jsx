@@ -9,6 +9,7 @@ import PasswordResetSuccessPage from './pages/PasswordResetSuccessPage';
 import SelectExperiencePage from './pages/SelectExperiencePage';
 import DashboardApp from './dashboard/DashboardApp';
 import { customerProfileRepository } from './shared/customerProfileStore';
+import MemoriesChatbot from './chatbot/components/MemoriesChatbot';
 
 const AUTH_STORAGE_KEY = 'm9_customer_session';
 const AUTH_SYNC_CHANNEL = 'm9_auth_sync_v1';
@@ -296,17 +297,34 @@ export default function App() {
 
   if (screen === 'landing') {
     return (
-      <LandingPage
-        isAuthenticated={Boolean(signedInEmail)}
-        userEmail={signedInEmail}
-        onNavigateLogin={navigateToExperience}
-        onOpenDashboard={(tab = 'overview') => {
-          setDashboardTab(tab);
-          setSelectionKey((k) => k + 1);
-          setScreen('dashboard');
-        }}
-        onSignOut={goHome}
-      />
+      <>
+        <LandingPage
+          isAuthenticated={Boolean(signedInEmail)}
+          userEmail={signedInEmail}
+          onNavigateLogin={navigateToExperience}
+          onOpenDashboard={(tab = 'overview') => {
+            setDashboardTab(tab);
+            setSelectionKey((k) => k + 1);
+            setScreen('dashboard');
+          }}
+          onSignOut={goHome}
+        />
+        <MemoriesChatbot
+          isAuthenticated={Boolean(signedInEmail)}
+          showAfterHeroScroll
+          pageContext="landing"
+          onNavigateDashboardTab={(tab) => {
+            if (signedInEmail) {
+              setDashboardTab(tab);
+              setSelectionKey((k) => k + 1);
+              setScreen('dashboard');
+            }
+          }}
+          onNavigatePath={(path) => {
+            window.location.assign(path);
+          }}
+        />
+      </>
     );
   }
 

@@ -4,6 +4,7 @@ import { BookingProvider } from './context/BookingContext';
 import Sidebar from './components/Sidebar';
 import PageHeader from './components/PageHeader';
 import FloatingCart from './components/FloatingCart';
+import MemoriesChatbot from '../../src/chatbot/components/MemoriesChatbot';
 
 import LandingPage from './pages/LandingPage';
 import ServicesPage from './pages/ServicesPage';
@@ -32,6 +33,14 @@ function Layout({ children }) {
       </div>
       {/* Floating cart — visible on all booking wizard steps */}
       {!isThankYou && !isLanding && <FloatingCart />}
+      <MemoriesChatbot
+        isAuthenticated={false}
+        showAfterHeroScroll={isLanding}
+        pageContext="events"
+        onNavigatePath={(path) => {
+          window.location.assign(path);
+        }}
+      />
     </div>
   );
 }
