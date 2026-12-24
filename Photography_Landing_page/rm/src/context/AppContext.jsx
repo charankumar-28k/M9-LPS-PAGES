@@ -16,6 +16,8 @@ import {
   INITIAL_TASKS,
   USER_PROFILE,
 } from '../data/dashboardData';
+// NOTE: INITIAL_* arrays are used only as structural fallbacks for empty localStorage.
+// After DB hydration, all state is replaced with authoritative Supabase records.
 import { formatDateDisplay, formatTime12h, getLocalDateStr } from '../utils/followUpUtils';
 import { normalizePhone } from '../utils/customerUtils';
 import {
@@ -37,6 +39,39 @@ import {
   INITIAL_PM_SERVICES,
   PM_PRODUCT_STAGES,
 } from '../data/pmData';
+import { supabase } from '../lib/supabaseClient';
+import { createAuthenticatedApiClient } from '../../../shared/auth/apiClient';
+import { uploadPrivateMedia, fetchAuthorizedSignedUrl } from '../../../shared/storage/mediaService';
+import { validateUploadFile, sanitizeFileName } from '../../../shared/storage/fileValidation';
+import { STORAGE_BUCKETS } from '../../../shared/storage/storageConfig';
+import { useRealtimeSubscription } from '../../../shared/realtime/useRealtimeSubscription';
+import { REALTIME_TABLES } from '../../../shared/realtime/realtimeConfig';
+import { useAuth } from './AuthContext';
+
+const rmApiFetch = createAuthenticatedApiClient(async () => {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  return data?.session?.access_token || null;
+});
+
+function isBackendUnavailable(err) {
+  return (
+    err?.status === 503 ||
+    /backend service is unavailable|failed to fetch|networkerror/i.test(err?.message || '')
+  );
+}
+
+const PAYMENT_METHOD_MAP = {
+  upi: 'UPI',
+  card: 'Card',
+  'credit / debit card': 'Card',
+  netbanking: 'NetBanking',
+  'net banking': 'NetBanking',
+  banktransfer: 'BankTransfer',
+  'bank transfer': 'BankTransfer',
+  'bank transfer (neft/imps)': 'BankTransfer',
+  cash: 'Cash',
+};
 
 const ENQUIRIES_STORAGE_KEY = 'memories9_enquiries_v1';
 const CUSTOMERS_STORAGE_KEY = 'memories9_customers_v1';
@@ -46,11 +81,11 @@ const BOOKING_PROGRESS_STORAGE_KEY = 'memories9_booking_progress_v1';
 function readStoredEnquiries() {
   try {
     const raw = localStorage.getItem(ENQUIRIES_STORAGE_KEY);
-    if (!raw) return INITIAL_ENQUIRIES;
+    if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : INITIAL_ENQUIRIES;
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
-    return INITIAL_ENQUIRIES;
+    return [];
   }
 }
 
@@ -59,22 +94,22 @@ const FOLLOWUPS_STORAGE_KEY = 'memories9_followups_v1';
 function readStoredCustomers() {
   try {
     const raw = localStorage.getItem(CUSTOMERS_STORAGE_KEY);
-    if (!raw) return INITIAL_CUSTOMERS;
+    if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : INITIAL_CUSTOMERS;
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
-    return INITIAL_CUSTOMERS;
+    return [];
   }
 }
 
 function readStoredFollowUps() {
   try {
     const raw = localStorage.getItem(FOLLOWUPS_STORAGE_KEY);
-    if (!raw) return INITIAL_FOLLOWUPS;
+    if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : INITIAL_FOLLOWUPS;
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
-    return INITIAL_FOLLOWUPS;
+    return [];
   }
 }
 
@@ -116,39 +151,22 @@ export function AppProvider({ children }) {
   const [enquiries, setEnquiries] = useState(() => readStoredEnquiries());
   const [customers, setCustomers] = useState(() => readStoredCustomers());
   const [followUps, setFollowUps] = useState(() => readStoredFollowUps());
-  const [verifications, setVerifications] = useState(() => readStoredVerifications());
-  const [bookingProgressMap, setBookingProgressMap] = useState(() =>
-    readStoredBookingProgress()
-  );
-  const [quotations, setQuotations] = useState(() =>
-    readStoredJson(QUOTATIONS_STORAGE_KEY, INITIAL_QUOTATIONS)
-  );
-  const [bookings, setBookings] = useState(() =>
-    readStoredJson(BOOKINGS_STORAGE_KEY, INITIAL_BOOKINGS)
-  );
-  const [communications, setCommunications] = useState(() =>
-    readStoredJson(COMMUNICATIONS_STORAGE_KEY, INITIAL_COMMUNICATIONS)
-  );
-  const [tasks, setTasks] = useState(() =>
-    readStoredJson(TASKS_STORAGE_KEY, INITIAL_TASKS)
-  );
-  const [notifications, setNotifications] = useState(() =>
-    readStoredJson(NOTIFICATIONS_STORAGE_KEY, INITIAL_NOTIFICATIONS)
-  );
-  const [pmOrders, setPmOrders] = useState(() =>
-    readStoredJson(PM_ORDERS_STORAGE_KEY, INITIAL_PM_ORDERS)
-  );
-  const [pmNotifications, setPmNotifications] = useState(() =>
-    readStoredJson(PM_NOTIFICATIONS_STORAGE_KEY, INITIAL_PM_NOTIFICATIONS)
-  );
-  const [pmServices, setPmServices] = useState(() =>
-    readStoredJson(PM_SERVICES_STORAGE_KEY, INITIAL_PM_SERVICES)
-  );
-  const [pmProducts, setPmProducts] = useState(() =>
-    readStoredJson(PM_PRODUCTS_STORAGE_KEY, INITIAL_PM_PRODUCTS)
-  );
+  const [verifications, setVerifications] = useState({});
+  const [bookingProgressMap, setBookingProgressMap] = useState(() => readStoredBookingProgress());
+  const [quotations, setQuotations] = useState(() => readStoredJson(QUOTATIONS_STORAGE_KEY, []));
+  const [bookings, setBookings] = useState(() => readStoredJson(BOOKINGS_STORAGE_KEY, []));
+  const [communications, setCommunications] = useState(() => readStoredJson(COMMUNICATIONS_STORAGE_KEY, []));
+  const [tasks, setTasks] = useState(() => readStoredJson(TASKS_STORAGE_KEY, []));
+  const [notifications, setNotifications] = useState(() => readStoredJson(NOTIFICATIONS_STORAGE_KEY, []));
+  const [pmOrders, setPmOrders] = useState([]);
+  const [pmNotifications, setPmNotifications] = useState([]);
+  const [pmServices, setPmServices] = useState([]);
+  const [pmProducts, setPmProducts] = useState([]);
   const remoteHydratedKeysRef = useRef(new Set());
   const hasMountedRef = useRef(false);
+  const seenEnquiryIdsRef = useRef(null);
+  const rmBackendCooldownUntilRef = useRef(0);
+  const { user: authUser } = useAuth();
   const [profile, setProfile] = useState(() => {
     try {
       const raw = localStorage.getItem('memories9_rm_profile_v1');
@@ -158,11 +176,701 @@ export function AppProvider({ children }) {
     }
     return USER_PROFILE;
   });
+  const soundAlertsRef = useRef(profile?.preferences?.soundAlerts !== false);
+  useEffect(() => {
+    soundAlertsRef.current = profile?.preferences?.soundAlerts !== false;
+  }, [profile?.preferences?.soundAlerts]);
+
+  const playNewEnquiryChime = useCallback(() => {
+    if (!soundAlertsRef.current || typeof window === 'undefined') return;
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const now = ctx.currentTime;
+      const notes = [880, 1174.66]; // A5 -> D6 soft chime
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.11);
+        gain.gain.setValueAtTime(0.001, now + idx * 0.11);
+        gain.gain.exponentialRampToValueAtTime(0.12, now + idx * 0.11 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.11 + 0.22);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + idx * 0.11);
+        osc.stop(now + idx * 0.11 + 0.24);
+      });
+      setTimeout(() => {
+        ctx.close().catch(() => {});
+      }, 600);
+    } catch {
+      /* ignore audio autoplay blocks */
+    }
+  }, []);
+
+  // Hydrate from DB — role-scoped, no duplication
+  const hydrateFromDb = useCallback(async (role) => {
+    if (!supabase) return;
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (!sessionData?.session?.access_token) return;
+    const currentUserId = sessionData.session.user?.id || '';
+
+    const isRm = role === 'RM' || role === 'Admin';
+    const isPm = role === 'PM' || role === 'Admin';
+
+    if (isRm) {
+      let skipRmBackend = Date.now() < rmBackendCooldownUntilRef.current;
+      if (!skipRmBackend) {
+        try {
+          const hRes = await fetch('/api/rm/health', { cache: 'no-store' });
+          const hJson = await hRes.json().catch(() => null);
+          if (!hRes.ok || hJson?.offline || hJson?.ok === false) {
+            skipRmBackend = true;
+            rmBackendCooldownUntilRef.current = Date.now() + 30000;
+          }
+        } catch {
+          skipRmBackend = true;
+          rmBackendCooldownUntilRef.current = Date.now() + 30000;
+        }
+      }
+      const [enqR, fuR, taskR, commR, qtnR, bkR, payR, custR, notifR, profR] = skipRmBackend
+        ? new Array(10).fill({ status: 'rejected', reason: { status: 503 } })
+        : await Promise.allSettled([
+            rmApiFetch('/api/rm/event-enquiries'),
+            rmApiFetch('/api/rm/followups'),
+            rmApiFetch('/api/rm/tasks'),
+            rmApiFetch('/api/rm/communications'),
+            rmApiFetch('/api/rm/quotations'),
+            rmApiFetch('/api/rm/event-bookings'),
+            rmApiFetch('/api/rm/payment-transactions'),
+            rmApiFetch('/api/rm/customers'),
+            rmApiFetch('/api/rm/notifications'),
+            rmApiFetch('/api/rm/profile'),
+          ]);
+
+      if (!skipRmBackend && [enqR, fuR, qtnR, bkR].every((r) => r.status === 'rejected' && (r.reason?.status === 503 || !r.reason?.status))) {
+        rmBackendCooldownUntilRef.current = Date.now() + 30000;
+      }
+
+      let enqRes = enqR.status === 'fulfilled' ? enqR.value : null;
+      let fuRes = fuR.status === 'fulfilled' ? fuR.value : null;
+      const taskRes = taskR.status === 'fulfilled' ? taskR.value : null;
+      let commRes = commR.status === 'fulfilled' ? commR.value : null;
+      let qtnRes = qtnR.status === 'fulfilled' ? qtnR.value : null;
+      let bkRes = bkR.status === 'fulfilled' ? bkR.value : null;
+      let payRes = payR.status === 'fulfilled' ? payR.value : null;
+      const custRes = custR.status === 'fulfilled' ? custR.value : null;
+      let notifRes = notifR.status === 'fulfilled' ? notifR.value : null;
+      let profRes = profR.status === 'fulfilled' ? profR.value : null;
+
+      // Direct Supabase RLS fallback if rm-server is temporarily unreachable
+      if (supabase) {
+        if (!Array.isArray(enqRes?.enquiries)) {
+          const { data: fallbackEnqs } = await supabase
+            .from('event_enquiries')
+            .select(`
+              id, enquiry_number, customer_id, customer_name, email, phone, city,
+              event_type, event_date, venue_name, venue_id,
+              package_type, budget_tier, budget_amount, guest_count,
+              selected_services, selected_features,
+              preferred_contact_time, special_instructions, special_requirements,
+              status, priority, source, received_date, created_at, updated_at,
+              rm_assignments(id, rm_user_id, region, admin_note, is_active, assigned_at),
+              event_venues(id, name, city, address_line)
+            `)
+            .order('created_at', { ascending: false });
+          if (Array.isArray(fallbackEnqs)) enqRes = { ok: true, enquiries: fallbackEnqs };
+        }
+        if (!Array.isArray(fuRes?.followups)) {
+          const { data: fallbackFu } = await supabase
+            .from('rm_followups')
+            .select('*, event_enquiries(enquiry_number, customer_name, phone, email, event_type)')
+            .order('scheduled_date', { ascending: true });
+          if (Array.isArray(fallbackFu)) fuRes = { ok: true, followups: fallbackFu };
+        }
+        if (!Array.isArray(commRes?.communications)) {
+          const { data: fallbackComms } = await supabase
+            .from('rm_communications')
+            .select('*, event_enquiries(enquiry_number, customer_name)')
+            .order('sent_at', { ascending: false });
+          if (Array.isArray(fallbackComms)) {
+            commRes = {
+              ok: true,
+              communications: fallbackComms.map((c) => ({
+                ...c,
+                customer: c.event_enquiries?.customer_name || c.subject || 'Customer',
+                enquiryId: c.event_enquiries?.enquiry_number || c.enquiry_id,
+                enquiryDbId: c.enquiry_id,
+                summary: c.message || '',
+                timestamp: c.sent_at
+                  ? new Date(c.sent_at).toLocaleString('en-IN', {
+                      day: '2-digit',
+                      month: 'short',
+                      year: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })
+                  : 'Recent',
+              })),
+            };
+          }
+        }
+        if (!profRes?.profile && currentUserId) {
+          const { data: fallbackProf } = await supabase
+            .from('profiles')
+            .select('id, email, full_name, phone, employee_id, region, availability_status, avatar_url, preferences, created_at, updated_at')
+            .eq('id', currentUserId)
+            .maybeSingle();
+          if (fallbackProf) profRes = { ok: true, profile: fallbackProf };
+        }
+        if (!Array.isArray(notifRes?.notifications)) {
+          const { data: fallbackNotifs } = await supabase
+            .from('notifications')
+            .select('*')
+            .order('created_at', { ascending: false });
+          if (Array.isArray(fallbackNotifs)) {
+            notifRes = {
+              ok: true,
+              notifications: fallbackNotifs.map((n) => ({
+                id: n.id,
+                title: n.title,
+                message: n.message,
+                route: n.route || '/enquiries',
+                read: Boolean(n.is_read),
+                entityType: n.entity_type,
+                entityId: n.entity_id,
+                createdAt: n.created_at,
+                time: n.created_at
+                  ? new Date(n.created_at).toLocaleString('en-IN', {
+                      day: '2-digit',
+                      month: 'short',
+                      year: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })
+                  : 'Recent',
+              })),
+            };
+          }
+        }
+        if (!Array.isArray(qtnRes?.quotations)) {
+          const { data: fallbackQtn } = await supabase
+            .from('quotations')
+            .select('*, quotation_items(*)')
+            .order('created_at', { ascending: false });
+          if (Array.isArray(fallbackQtn)) qtnRes = { ok: true, quotations: fallbackQtn };
+        }
+        if (!Array.isArray(bkRes?.bookings)) {
+          const { data: fallbackBk } = await supabase
+            .from('event_bookings')
+            .select('*, booking_progress(*), event_enquiries(enquiry_number, customer_name)')
+            .order('created_at', { ascending: false });
+          if (Array.isArray(fallbackBk)) bkRes = { ok: true, bookings: fallbackBk };
+        }
+        if (!Array.isArray(payRes?.transactions)) {
+          const { data: fallbackPay } = await supabase
+            .from('payment_transactions')
+            .select('*')
+            .order('created_at', { ascending: false });
+          if (Array.isArray(fallbackPay)) {
+            const mediaIds = [...new Set(fallbackPay.map((p) => p.proof_media_id).filter(Boolean))];
+            const signedMap = {};
+            if (mediaIds.length > 0) {
+              const { data: mediaRows } = await supabase
+                .from('media_assets')
+                .select('id, bucket_name, storage_path, file_name')
+                .in('id', mediaIds);
+              await Promise.all(
+                (mediaRows || []).map(async (m) => {
+                  const { data: signed } = await supabase.storage.from(m.bucket_name).createSignedUrl(m.storage_path, 120);
+                  if (signed?.signedUrl) signedMap[m.id] = { url: signed.signedUrl, fileName: m.file_name };
+                })
+              );
+            }
+            payRes = {
+              ok: true,
+              transactions: fallbackPay.map((p) => ({
+                ...p,
+                proofSignedUrl: p.proof_media_id ? signedMap[p.proof_media_id]?.url || null : null,
+                proofFileName: p.proof_media_id ? signedMap[p.proof_media_id]?.fileName || p.metadata?.proofName || null : p.metadata?.proofName || null,
+              })),
+            };
+          }
+        }
+      }
+
+      const enqNumByDbId = {};
+      if (Array.isArray(enqRes?.enquiries)) {
+        // Build RM name map from backend-enriched assignedRm & embedded profiles
+        const rmProfileMap = {};
+        for (const e of enqRes.enquiries) {
+          if (e.id && e.enquiry_number) enqNumByDbId[e.id] = e.enquiry_number;
+          if (e.assignedRm?.id && e.assignedRm?.name) {
+            rmProfileMap[e.assignedRm.id] = e.assignedRm.name;
+          }
+          for (const a of (e.rm_assignments || [])) {
+            if (a.rm_user_id && a.profiles?.full_name) {
+              rmProfileMap[a.rm_user_id] = a.profiles.full_name;
+            }
+          }
+        }
+        // Fetch current user's own profile name if not already resolved
+        if (currentUserId && !rmProfileMap[currentUserId]) {
+          const { data: mp } = await supabase
+            .from('profiles')
+            .select('id, full_name')
+            .eq('id', currentUserId)
+            .maybeSingle();
+          if (mp?.full_name) rmProfileMap[currentUserId] = mp.full_name;
+        }
+        const mappedEnqs = enqRes.enquiries.map((e) => {
+          const activeAssignment = (e.rm_assignments || []).find((a) => a.is_active) || null;
+          const rmUuid = activeAssignment?.rm_user_id || e.assignedRm?.id || '';
+          return {
+            id: e.enquiry_number || e.id,
+            dbId: e.id,
+            customerId: e.customer_id,
+            customer: e.customer_name,
+            email: e.email,
+            phone: e.phone,
+            city: e.city || '',
+            category: e.event_type,
+            eventDate: e.event_date ? new Date(e.event_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '',
+            eventDateIso: e.event_date || '',
+            venue: e.venue_name || e.event_venues?.name || '',
+            guests: e.guest_count || 0,
+            budget: e.budget_amount ? `₹${Number(e.budget_amount).toLocaleString('en-IN')}` : e.budget_tier || '',
+            budgetTier: e.budget_tier || '',
+            budgetAmount: e.budget_amount || null,
+            packageType: e.package_type || '',
+            selectedServices: e.selected_services || [],
+            selectedFeatures: e.selected_features || [],
+            specialInstructions: e.special_instructions || '',
+            specialRequirements: e.special_requirements || '',
+            preferredContactTime: e.preferred_contact_time || '',
+            status: e.status === 'Cancelled' ? 'Lost' : e.status,
+            priority: e.priority || 'Medium',
+            source: e.source || 'Website',
+            receivedDate: e.received_date || e.created_at?.slice(0, 10) || '',
+            assignedDate: activeAssignment?.assigned_at?.slice(0, 10) || e.assignedRm?.assignedAt?.slice(0, 10) || '',
+            assignedToId: rmUuid,
+            assignedTo: rmUuid ? (rmProfileMap[rmUuid] || e.assignedRm?.name || rmUuid) : '',
+            assignedRmRegion: activeAssignment?.region || e.assignedRm?.region || '',
+            adminNote: activeAssignment?.admin_note || e.assignedRm?.note || '',
+            notes: e.special_requirements || '',
+            createdAt: e.created_at || '',
+          };
+        });
+        const nextIds = new Set(mappedEnqs.map((item) => item.dbId || item.id));
+        if (seenEnquiryIdsRef.current === null) {
+          seenEnquiryIdsRef.current = nextIds;
+        } else {
+          const newlyArrived = mappedEnqs.filter((item) => !seenEnquiryIdsRef.current.has(item.dbId || item.id));
+          seenEnquiryIdsRef.current = nextIds;
+          if (newlyArrived.length > 0) {
+            playNewEnquiryChime();
+          }
+        }
+        setEnquiries(mappedEnqs);
+
+        // Automatically sync every customer enquiry received from Admin into All Customers
+        const backendCustomers = Array.isArray(custRes?.customers) ? custRes.customers : null;
+        if (backendCustomers) {
+          setCustomers(backendCustomers);
+        } else {
+          setCustomers(
+            mappedEnqs.map((enq) => ({
+              id: enq.id,
+              enquiryDbId: enq.dbId,
+              enquiryId: enq.id,
+              customerId: enq.customerId || null,
+              name: enq.customer || 'Customer',
+              phone: enq.phone || '',
+              email: enq.email || '',
+              city: enq.city || '',
+              assignedToId: enq.assignedToId || '',
+              assignedTo: enq.assignedTo || '',
+              registrationDate: enq.receivedDate || enq.createdAt?.slice(0, 10) || '',
+              stage: enq.status === 'Lost' ? 'Lost' : 'Active Customer',
+              _fromDb: true,
+            }))
+          );
+        }
+      }
+
+      if (Array.isArray(fuRes?.followups)) {
+        setFollowUps(fuRes.followups.map((f) => ({
+          id: f.id,
+          dbId: f.id,
+          enquiryId: enqNumByDbId[f.enquiry_id] || f.event_enquiries?.enquiry_number || f.enquiry_id,
+          enquiryDbId: f.enquiry_id,
+          scheduledDate: f.scheduled_date,
+          scheduledTime: f.scheduled_time || '',
+          channel: f.channel,
+          priority: f.priority,
+          status: f.status,
+          note: f.notes || '',
+          notes: f.notes || '',
+          customer: f.event_enquiries?.customer_name || f.customer_name || '',
+          phone: f.event_enquiries?.phone || '',
+          email: f.event_enquiries?.email || '',
+          eventType: f.event_enquiries?.event_type || '',
+          reminderNotification: true,
+          dueTime: f.scheduled_date ? `${f.scheduled_date} · ${f.scheduled_time || '11:00 AM'}` : '',
+        })));
+      }
+      if (Array.isArray(taskRes?.tasks)) {
+        setTasks(taskRes.tasks.map((t) => ({
+          id: t.id, enquiryId: t.enquiry_id, title: t.title,
+          due: t.due_label || '', priority: t.priority, done: Boolean(t.is_completed),
+        })));
+      }
+      if (profRes?.profile) {
+        const dbP = profRes.profile;
+        const dbPrefs = dbP.preferences && typeof dbP.preferences === 'object' ? dbP.preferences : {};
+        if (typeof document !== 'undefined') {
+          document.documentElement.classList.toggle('dark', dbPrefs.theme === 'dark');
+        }
+        setProfile((prev) => ({
+          ...prev,
+          name: dbP.full_name || prev.name,
+          email: dbP.email || prev.email,
+          phone: dbP.phone || prev.phone,
+          rmId: dbP.employee_id || prev.rmId,
+          region: dbP.region || prev.region,
+          availabilityStatus: dbP.availability_status || prev.availabilityStatus || 'Available',
+          avatarUrl: dbP.avatar_url || prev.avatarUrl,
+          preferences: { ...(prev.preferences || {}), ...dbPrefs },
+          lastUpdated: dbP.updated_at
+            ? new Date(dbP.updated_at).toLocaleString('en-IN', {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+              })
+            : prev.lastUpdated,
+        }));
+      }
+      if (Array.isArray(notifRes?.notifications)) {
+        setNotifications(notifRes.notifications);
+      }
+      if (Array.isArray(commRes?.communications)) {
+        setCommunications(
+          commRes.communications.map((c) => ({
+            ...c,
+            customer: c.customer || c.event_enquiries?.customer_name || c.subject || 'Customer',
+            enquiryId: c.enquiryId || c.event_enquiries?.enquiry_number || c.enquiry_id || 'Manual Log',
+            summary: c.summary || c.message || '',
+            timestamp:
+              c.timestamp ||
+              (c.sent_at
+                ? new Date(c.sent_at).toLocaleString('en-IN', {
+                    day: '2-digit',
+                    month: 'short',
+                    year: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })
+                : 'Recent'),
+          }))
+        );
+      }
+      if (Array.isArray(qtnRes?.quotations)) {
+        setQuotations(qtnRes.quotations.map((q) => {
+          const items = q.quotation_items || [];
+          return {
+            id: q.id,
+            dbId: q.id,
+            quotationNumber: q.quotation_number,
+            enquiryId: enqNumByDbId[q.enquiry_id] || q.enquiry_id,
+            enquiryDbId: q.enquiry_id,
+            packageName: q.title,
+            packageDescription: q.notes || '',
+            category: q.category || '',
+            status: q.status,
+            amount: Number(q.subtotal_amount || q.total_amount || 0),
+            discount: Number(q.discount_amount || 0),
+            finalPayable: Number(q.total_amount || 0),
+            termsAndConditions: q.terms || '',
+            sentDate: q.sent_at ? new Date(q.sent_at).toLocaleDateString('en-IN') : '',
+            sentToDashboard: q.status !== 'Draft',
+            servicesIncluded: items.map((it) => it.item_name).filter(Boolean),
+            items,
+          };
+        }));
+      }
+      if (Array.isArray(bkRes?.bookings)) {
+        const enqByDbId = new Map((enqRes?.enquiries || []).map((e) => [e.id, e]));
+        const nextProgressMap = {};
+        setBookings(bkRes.bookings.map((b) => {
+          const matchedEnq = enqByDbId.get(b.enquiry_id);
+          const totalAmt = Number(b.total_amount ?? b.total_package_amount ?? 0);
+          const allEnqTxns = (payRes?.transactions || []).filter(
+            (t) =>
+              t.enquiry_id === b.enquiry_id &&
+              t.verification_status !== 'Rejected' &&
+              t.status !== 'Failed'
+          );
+          const advTxns = allEnqTxns.filter(
+            (t) => t.payment_type !== 'final' && t.payment_type !== 'partial' && t.payment_purpose !== 'booking_balance'
+          );
+          const verifiedAdvTxns = advTxns.filter(
+            (t) => t.verification_status === 'Verified' || t.status === 'Captured'
+          );
+          const balanceTxns = allEnqTxns.filter(
+            (t) => t.payment_type === 'final' || t.payment_type === 'partial' || t.payment_purpose === 'booking_balance'
+          );
+          const advAmt =
+            verifiedAdvTxns.length > 0
+              ? Number(verifiedAdvTxns[0].amount || 0)
+              : advTxns.length > 0
+                ? Number(advTxns[0].amount || 0)
+                : balanceTxns.length === 0
+                  ? Number(b.advance_amount || 0)
+                  : 0;
+          const displayId = b.booking_number || b.id;
+          const mappedAddPayments = balanceTxns.slice(0, 1).map((t) => ({
+            id: t.id,
+            amount: Number(t.amount || 0),
+            date: t.payment_date || t.created_at?.slice(0, 10) || '',
+            method: t.method || 'UPI',
+            reference: t.transaction_ref || '',
+            remarks: t.metadata?.remarks || '',
+            proofName: t.proofFileName || t.metadata?.proofName || '',
+            proofDataUrl: t.proofSignedUrl || '',
+            verified: t.verification_status === 'Verified' || t.status === 'Captured',
+            verifiedBy: t.verifiedByName || '',
+            verifiedAt: t.verified_at ? t.verified_at.slice(0, 16).replace('T', ' · ') : '',
+          }));
+          if (Array.isArray(b.booking_progress) && b.booking_progress.length > 0) {
+            const stagesObj = {};
+            for (const st of b.booking_progress) {
+              stagesObj[st.stage_key] = {
+                completed: Boolean(st.completed),
+                delayed: Boolean(st.delayed),
+                completedAt: st.completed_at ? st.completed_at.slice(0, 16).replace('T', ' · ') : '',
+                verifiedBy: '',
+                remarks: st.remarks || '',
+              };
+            }
+            nextProgressMap[displayId] = {
+              ...createDefaultBookingProgress({ bookingAmount: totalAmt, advancePaid: advAmt }, null),
+              totalPackageAmount: totalAmt,
+              advanceAmount: advAmt,
+              additionalPayments: mappedAddPayments,
+              stages: stagesObj,
+            };
+          }
+          return {
+            id: displayId,
+            dbId: b.id,
+            enquiryId: enqNumByDbId[b.enquiry_id] || b.event_enquiries?.enquiry_number || b.enquiry_id,
+            enquiryDbId: b.enquiry_id,
+            quotationId: b.quotation_id || '',
+            customer: b.event_enquiries?.customer_name || matchedEnq?.customer_name || 'Customer',
+            assignedRm: matchedEnq?.assignedRm?.name || '',
+            title: b.event_name || b.title || 'Event Booking',
+            date: b.event_date ? new Date(b.event_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '',
+            eventDate: b.event_date || '',
+            venue: b.venue_name || '',
+            totalPackageAmount: totalAmt,
+            advanceAmount: advAmt,
+            bookingAmount: totalAmt,
+            advancePaid: advAmt,
+            status: b.booking_status || b.status || 'Confirmed',
+            confirmedAt: b.confirmed_at || '',
+          };
+        }));
+        if (Object.keys(nextProgressMap).length > 0) {
+          setBookingProgressMap((prev) => ({ ...prev, ...nextProgressMap }));
+        }
+      }
+      if (Array.isArray(payRes?.transactions)) {
+        const mappedEnqs = enqRes?.enquiries || [];
+        const mappedQtns = qtnRes?.quotations || [];
+        const mappedBkgs = bkRes?.bookings || [];
+        const txnsByEnqKey = new Map();
+        for (const t of payRes.transactions) {
+          const enqKey = enqNumByDbId[t.enquiry_id] || t.enquiry_id;
+          if (!enqKey) continue;
+          const arr = txnsByEnqKey.get(enqKey) || [];
+          arr.push(t);
+          txnsByEnqKey.set(enqKey, arr);
+        }
+        setVerifications((prev) => {
+          const next = { ...prev };
+          for (const [enqKey, txns] of txnsByEnqKey.entries()) {
+            const rawEnq = mappedEnqs.find((e) => (e.enquiry_number || e.id) === enqKey);
+            const rawQuote = mappedQtns.find((q) => (enqNumByDbId[q.enquiry_id] || q.enquiry_id) === enqKey);
+            const rawBkg = mappedBkgs.find((b) => (enqNumByDbId[b.enquiry_id] || b.enquiry_id) === enqKey);
+            const base = prev[enqKey] || createDefaultVerification(
+              rawEnq ? { id: enqKey, budgetAmount: rawEnq.budget_amount } : null,
+              rawQuote ? { finalPayable: Number(rawQuote.total_amount || 0) } : null,
+              rawBkg ? { bookingAmount: Number(rawBkg.total_package_amount || 0) } : null
+            );
+            const latestMeta = txns[0]?.metadata || {};
+            const totalPkg =
+              Number(rawBkg?.total_package_amount) ||
+              Number(rawQuote?.total_amount) ||
+              Number(latestMeta.totalPackageAmount) ||
+              Number(rawEnq?.budget_amount) ||
+              base.payment.totalPackageAmount;
+            const advReq =
+              Number(latestMeta.advanceRequired) ||
+              Math.round(totalPkg * 0.3) ||
+              base.payment.advanceRequired;
+            const mappedTxns = txns.map((t) => ({
+              id: t.id,
+              dbId: t.id,
+              amount: Number(t.amount || 0),
+              date: t.payment_date || t.created_at?.slice(0, 10) || '',
+              method: t.method || 'UPI',
+              paymentType: t.payment_type || 'advance',
+              reference: t.transaction_ref,
+              proofMediaId: t.proof_media_id || null,
+              proofSignedUrl: t.proofSignedUrl || '',
+              proofName: t.proofFileName || t.metadata?.proofName || 'payment-proof.png',
+              proofDataUrl: t.proofSignedUrl || '',
+              uploadedAt: t.created_at ? t.created_at.slice(0, 16).replace('T', ' · ') : '',
+              verified: t.verification_status === 'Verified' || t.status === 'Captured',
+              rejected: t.verification_status === 'Rejected' || t.status === 'Failed',
+              rejectionReason: t.metadata?.rejectionReason || '',
+              verifiedBy: t.verifiedByName || '',
+              verifiedById: t.verifiedByEmployeeId || '',
+              verifiedAt: t.verified_at ? t.verified_at.slice(0, 16).replace('T', ' · ') : '',
+            }));
+            const hasVerified = mappedTxns.some((t) => t.verified && !t.rejected);
+            const hasRejected = !hasVerified && mappedTxns.some((t) => t.rejected);
+            next[enqKey] = {
+              ...base,
+              checklist: rawBkg
+                ? (rawBkg.verification_checklist &&
+                  Object.keys(rawBkg.verification_checklist).length > 0
+                    ? rawBkg.verification_checklist
+                    : {
+                        eventDetailsVerified: true,
+                        termsConfirmed: true,
+                        advancePaymentReceived: true,
+                        finalBookingApproval: true,
+                      })
+                : base.checklist,
+              payment: {
+                ...base.payment,
+                totalPackageAmount: totalPkg,
+                advanceRequired: advReq,
+                transactions: mappedTxns,
+              },
+              approval: {
+                ...base.approval,
+                status: rawBkg
+                  ? 'Confirmed Booking'
+                  : hasVerified
+                  ? 'Payment Verified'
+                  : hasRejected
+                  ? 'Rejected / On Hold'
+                  : 'Pending Verification',
+                confirmedBy: rawBkg
+                  ? (rawEnq?.assignedRm?.name || mappedTxns[0]?.verifiedBy || 'RM')
+                  : base.approval?.confirmedBy || '',
+                confirmedAt: rawBkg?.confirmed_at
+                  ? rawBkg.confirmed_at.slice(0, 16).replace('T', ' · ')
+                  : base.approval?.confirmedAt || '',
+              },
+            };
+          }
+          return next;
+        });
+      }
+    }
+
+    if (isPm) {
+      const pmRes = await rmApiFetch('/api/pm/orders').catch(() => null);
+      if (Array.isArray(pmRes?.orders)) {
+        const mapPmOrderLocal = (o) => {
+          const firstItem = (o.product_order_items || [])[0];
+          const delivery = Array.isArray(o.deliveries) ? o.deliveries[0] : o.deliveries;
+          return {
+            id: o.order_number || o.id, dbId: o.id, orderId: o.order_number,
+            customerName: o.customer_name, email: o.email, phone: o.phone,
+            city: o.shipping_address?.city || '', address: o.shipping_address?.line1 || '',
+            title: firstItem?.product_name || 'Product Order',
+            category: firstItem?.category_name || 'Products', specs: firstItem?.specs || '',
+            amount: Number(o.total_amount || 0),
+            orderDate: o.placed_at ? new Date(o.placed_at).toLocaleDateString('en-IN') : '',
+            estimatedDelivery: delivery?.estimated_delivery || o.estimated_delivery || '',
+            courier: delivery?.courier || '', trackingId: delivery?.tracking_id || '',
+            currentStageIndex: Number(o.current_stage_index || 0), status: o.fulfilment_status,
+          };
+        };
+        setPmOrders(pmRes.orders.map(mapPmOrderLocal));
+      }
+    }
+  }, []);
+
+  const refreshAllOperations = useCallback(() => {
+    hydrateFromDb(authUser?.role);
+  }, [authUser?.role, hydrateFromDb]);
+
+  useRealtimeSubscription({
+    supabase,
+    channelKey: 'operations-rm-live',
+    scope: 'rm',
+    enabled: Boolean(authUser && authUser.role !== 'PM'),
+    subscriptions: [
+      { table: REALTIME_TABLES.EVENT_ENQUIRIES },
+      { table: REALTIME_TABLES.RM_ASSIGNMENTS },
+      { table: REALTIME_TABLES.QUOTATIONS },
+      { table: REALTIME_TABLES.EVENT_BOOKINGS },
+      { table: REALTIME_TABLES.BOOKING_PROGRESS },
+      { table: REALTIME_TABLES.PAYMENT_TRANSACTIONS },
+      { table: REALTIME_TABLES.NOTIFICATIONS },
+    ],
+    onInvalidate: refreshAllOperations,
+  });
+
+  useRealtimeSubscription({
+    supabase,
+    channelKey: 'operations-pm-live',
+    scope: 'pm',
+    enabled: Boolean(authUser && (authUser.role === 'PM' || authUser.role === 'Admin')),
+    subscriptions: [
+      { table: REALTIME_TABLES.PRODUCT_ORDERS },
+      { table: REALTIME_TABLES.PRODUCT_ORDER_PROGRESS },
+      { table: REALTIME_TABLES.NOTIFICATIONS },
+    ],
+    onInvalidate: refreshAllOperations,
+  });
+
+  // Sync profile with authenticated user whenever auth user changes
+  useEffect(() => {
+    if (!authUser) return;
+    setProfile((prev) => ({
+      ...prev,
+      name: authUser.name || prev.name,
+      email: authUser.email || prev.email,
+      role: authUser.title || prev.role,
+      employeeId: authUser.userId || prev.employeeId,
+    }));
+  }, [authUser?.id, authUser?.name, authUser?.email]);
+
+  // Single initial hydration triggered when auth user is known
+  useEffect(() => {
+    if (!authUser?.role) return undefined;
+    let active = true;
+    hydrateFromDb(authUser.role).then(() => {
+      if (!active) return;
+    });
+    return () => { active = false; };
+  }, [authUser?.role, hydrateFromDb]);
   const [searchQuery, setSearchQuery] = useState('');
   const [isLoggedIn, setIsLoggedIn] = useState(true);
   const [toast, setToast] = useState(null);
 
   const syncSlice = (key, data) => {
+    if (key === VERIFICATIONS_STORAGE_KEY) return;
     writeStoredJson(key, data);
     if (!hasMountedRef.current) return;
     if (remoteHydratedKeysRef.current.has(key)) {
@@ -412,6 +1120,13 @@ export function AppProvider({ children }) {
         prev.map((item) => (item.id === id ? { ...item, status } : item))
       );
 
+      // Persist to DB — use dbId (UUID) if available, fall back to display id
+      const dbId = targetEnq?.dbId || id;
+      rmApiFetch(`/api/rm/event-enquiries/${dbId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      }).catch(() => {});
+
       if (status === 'Confirmed' || status === 'Approved') {
         const now = new Date();
         const todayStr = getLocalDateStr(now);
@@ -511,7 +1226,7 @@ export function AppProvider({ children }) {
   );
 
   const uploadPaymentProof = useCallback(
-    (enquiryId, txn) => {
+    async (enquiryId, txn) => {
       const amountNum = Number(txn.amount);
       if (!amountNum || amountNum <= 0) {
         return { success: false, error: 'Enter a valid payment amount.' };
@@ -519,29 +1234,225 @@ export function AppProvider({ children }) {
       if (!txn.reference?.trim()) {
         return { success: false, error: 'Transaction ID / UPI reference number is required.' };
       }
+      if (!txn.proofFile) {
+        return { success: false, error: 'Please select a payment screenshot image (JPEG, PNG, or WEBP).' };
+      }
+
+      const matchedEnq = enquiries.find((e) => e.id === enquiryId);
+      const enquiryDbId = matchedEnq?.dbId || enquiryId;
+      const customerUuid = matchedEnq?.customerId;
+      if (!customerUuid) {
+        return { success: false, error: 'Customer UUID not found for this enquiry.' };
+      }
+
+      const paymentUuid =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `${Date.now()}`;
+
+      let uploadedAsset = null;
+      try {
+        uploadedAsset = await uploadPrivateMedia({
+          supabase,
+          apiFetch: rmApiFetch,
+          file: txn.proofFile,
+          purpose: 'payment_proof',
+          entityId: paymentUuid,
+          customerId: customerUuid,
+          paymentId: paymentUuid,
+        });
+      } catch (uploadErr) {
+        if (!isBackendUnavailable(uploadErr) || !supabase) {
+          return { success: false, error: uploadErr?.message || 'Failed to upload screenshot to Storage.' };
+        }
+        const check = await validateUploadFile(txn.proofFile, 'payment_proof');
+        if (!check.valid) return { success: false, error: check.error };
+        const fileId = crypto.randomUUID();
+        const storagePath = `${customerUuid}/${paymentUuid}/${fileId}-${sanitizeFileName(txn.proofFile.name)}`;
+        const { error: stErr } = await supabase.storage
+          .from(STORAGE_BUCKETS.PAYMENT_PROOFS)
+          .upload(storagePath, txn.proofFile, { contentType: check.mimeType, upsert: false });
+        if (stErr) {
+          return { success: false, error: stErr.message || 'Direct Storage upload failed.' };
+        }
+        const { data: sessionData } = await supabase.auth.getSession();
+        const { data: assetRow, error: assetErr } = await supabase
+          .from('media_assets')
+          .insert({
+            owner_id: sessionData?.session?.user?.id,
+            entity_type: 'payment_proof',
+            entity_id: paymentUuid,
+            bucket_name: STORAGE_BUCKETS.PAYMENT_PROOFS,
+            storage_path: storagePath,
+            file_name: check.safeFileName,
+            mime_type: check.mimeType,
+            byte_size: check.byteSize,
+            is_private: true,
+          })
+          .select('*')
+          .single();
+        if (assetErr || !assetRow?.id) {
+          return { success: false, error: assetErr?.message || 'Failed to record payment proof metadata.' };
+        }
+        uploadedAsset = assetRow;
+      }
+
+      if (!uploadedAsset?.id) {
+        return { success: false, error: 'Payment proof upload did not return a media asset ID.' };
+      }
+
       const now = new Date();
       const todayStr = getLocalDateStr(now);
       const timeStr = now.toLocaleTimeString('en-IN', {
         hour: '2-digit',
         minute: '2-digit',
       });
+
+      let savedTxn = null;
+      try {
+        const res = await rmApiFetch(`/api/rm/event-enquiries/${enquiryDbId}/payments`, {
+          method: 'POST',
+          body: {
+            paymentId: paymentUuid,
+            proofMediaId: uploadedAsset.id,
+            amount: amountNum,
+            date: txn.date || todayStr,
+            method: txn.method || 'UPI',
+            paymentType: txn.paymentType || 'advance',
+            reference: txn.reference.trim(),
+            totalPackageAmount: Number(txn.totalPackageAmount) || 0,
+            advanceRequired: Number(txn.advanceRequired) || 0,
+            proofName: uploadedAsset.file_name || txn.proofFile.name,
+          },
+        });
+        savedTxn = res?.transaction || null;
+        if (!savedTxn?.id) {
+          return { success: false, error: 'Failed to persist payment to database.' };
+        }
+      } catch (err) {
+        if (!isBackendUnavailable(err) || !supabase) {
+          return {
+            success: false,
+            error: err?.message || 'Unable to save payment transaction to database.',
+          };
+        }
+        const { data: sessionData } = await supabase.auth.getSession();
+        const currentUserId = sessionData?.session?.user?.id || null;
+        const normalizedMethod = PAYMENT_METHOD_MAP[String(txn.method || 'UPI').trim().toLowerCase()] || 'UPI';
+        const pType = ['advance', 'partial', 'final'].includes(String(txn.paymentType || '').toLowerCase())
+          ? String(txn.paymentType).toLowerCase()
+          : 'advance';
+        const refClean = txn.reference.trim();
+        const sbPayload = {
+          transaction_ref: refClean,
+          customer_id: customerUuid,
+          enquiry_id: enquiryDbId,
+          proof_media_id: uploadedAsset.id,
+          payment_purpose: pType === 'final' ? 'booking_balance' : 'booking_advance',
+          payment_type: pType,
+          provider: 'pending_gateway',
+          method: normalizedMethod,
+          amount: Number(amountNum.toFixed(2)),
+          currency: 'INR',
+          status: 'Pending',
+          verification_status: 'Pending',
+          payment_date: txn.date || todayStr,
+          recorded_by: currentUserId,
+          metadata: {
+            totalPackageAmount: Number(txn.totalPackageAmount) || Number(matchedEnq?.budgetAmount || 0),
+            advanceRequired: Number(txn.advanceRequired) || 0,
+            proofName: uploadedAsset.file_name || txn.proofFile.name,
+          },
+        };
+
+        let existingSb = null;
+        const { data: byId } = await supabase
+          .from('payment_transactions')
+          .select('id, enquiry_id, status, verification_status')
+          .eq('id', paymentUuid)
+          .maybeSingle();
+        if (byId && byId.enquiry_id === enquiryDbId) {
+          existingSb = byId;
+        } else {
+          const { data: byType } = await supabase
+            .from('payment_transactions')
+            .select('id, status, verification_status')
+            .eq('enquiry_id', enquiryDbId)
+            .eq('payment_type', pType)
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          if (byType) existingSb = byType;
+        }
+
+        const safeId = byId && byId.enquiry_id !== enquiryDbId ? crypto.randomUUID() : paymentUuid;
+        const { data: sbInserted, error: sbErr } = existingSb
+          ? await supabase
+              .from('payment_transactions')
+              .update({
+                ...sbPayload,
+                status: existingSb.status === 'Captured' ? 'Captured' : 'Pending',
+                verification_status:
+                  existingSb.status === 'Captured' || existingSb.verification_status === 'Verified'
+                    ? existingSb.verification_status
+                    : 'Pending',
+              })
+              .eq('id', existingSb.id)
+              .select('*')
+              .single()
+          : await supabase
+              .from('payment_transactions')
+              .insert({
+                id: safeId,
+                idempotency_key: `evt-${enquiryDbId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+                ...sbPayload,
+              })
+              .select('*')
+              .single();
+        if (sbErr || !sbInserted?.id) {
+          return {
+            success: false,
+            error: sbErr?.message || 'Unable to save payment transaction to database.',
+          };
+        }
+        savedTxn = sbInserted;
+      }
+
+      let signedUrl = savedTxn.proofSignedUrl || '';
+      if (!signedUrl) {
+        try {
+          signedUrl = (await fetchAuthorizedSignedUrl(rmApiFetch, uploadedAsset.id)) || '';
+        } catch {
+          if (supabase && uploadedAsset.bucket_name && uploadedAsset.storage_path) {
+            const { data: s } = await supabase.storage
+              .from(uploadedAsset.bucket_name)
+              .createSignedUrl(uploadedAsset.storage_path, 120);
+            signedUrl = s?.signedUrl || '';
+          }
+        }
+      }
+
       const newTxn = {
-        id: `TXN-${Date.now()}`,
-        amount: amountNum,
-        date: txn.date || todayStr,
-        method: txn.method || 'UPI',
-        reference: txn.reference.trim(),
-        proofName: txn.proofName || 'payment-screenshot.png',
-        proofDataUrl: txn.proofDataUrl || '',
+        id: savedTxn.id,
+        dbId: savedTxn.id,
+        amount: Number(savedTxn.amount || amountNum),
+        date: savedTxn.payment_date || txn.date || todayStr,
+        method: savedTxn.method || txn.method || 'UPI',
+        paymentType: savedTxn.payment_type || txn.paymentType || 'advance',
+        reference: savedTxn.transaction_ref || txn.reference.trim(),
+        proofMediaId: uploadedAsset.id,
+        proofSignedUrl: signedUrl,
+        proofName: uploadedAsset.file_name || txn.proofFile.name,
+        proofDataUrl: signedUrl,
         uploadedAt: `${todayStr} · ${timeStr}`,
-        verified: false, // Screenshot uploaded != Payment verified
+        verified: false,
         rejected: false,
         rejectionReason: '',
         verifiedBy: '',
         verifiedAt: '',
       };
 
-      // IMPORTANT: Uploading a screenshot NEVER auto-ticks checklist items or verifies payment.
+      // IMPORTANT: Recording payment NEVER auto-ticks checklist items or verifies payment.
       setVerifications((prev) => {
         const base = prev[enquiryId] || getVerificationForEnquiry(enquiryId);
         const nextTotal =
@@ -569,9 +1480,9 @@ export function AppProvider({ children }) {
               history: [
                 {
                   id: `HIST-${Date.now()}`,
-                  action: 'Payment Screenshot Uploaded (Pending Verification)',
-                  actor: 'Customer / RM',
-                  role: 'Upload',
+                  action: 'Payment Recorded (Pending Verification)',
+                  actor: profile.name || 'RM',
+                  role: 'RM',
                   timestamp: `${todayStr} · ${timeStr}`,
                   note: `Amount ₹${amountNum.toLocaleString('en-IN')} · Ref: ${newTxn.reference}`,
                 },
@@ -581,25 +1492,135 @@ export function AppProvider({ children }) {
           },
         };
       });
-      setEnquiries((prev) =>
-        prev.map((e) =>
-          e.id === enquiryId && e.status !== 'Confirmed'
-            ? { ...e, status: 'Verification Pending' }
-            : e
-        )
-      );
-      showToast('Payment screenshot uploaded — awaiting manager verification');
+      showToast('Payment saved to database — awaiting manual verification');
+      return { success: true, transaction: newTxn };
+    },
+    [enquiries, getVerificationForEnquiry, profile.name, showToast]
+  );
+
+  const updatePaymentScreenshot = useCallback(
+    async (enquiryId, txnId, proofFile) => {
+      if (!txnId || !proofFile) return { success: false, error: 'Screenshot file is required.' };
+      const matchedEnq = enquiries.find((e) => e.id === enquiryId);
+      const customerUuid = matchedEnq?.customerId;
+      if (!customerUuid) return { success: false, error: 'Customer UUID not found.' };
+
+      let uploadedAsset = null;
+      try {
+        uploadedAsset = await uploadPrivateMedia({
+          supabase,
+          apiFetch: rmApiFetch,
+          file: proofFile,
+          purpose: 'payment_proof',
+          entityId: txnId,
+          customerId: customerUuid,
+          paymentId: txnId,
+        });
+      } catch (uploadErr) {
+        return { success: false, error: uploadErr?.message || 'Unable to upload screenshot to Storage.' };
+      }
+
+      let signedUrl = '';
+      try {
+        const res = await rmApiFetch(`/api/rm/payment-transactions/${txnId}/proof`, {
+          method: 'PATCH',
+          body: { proofMediaId: uploadedAsset.id, proofName: uploadedAsset.file_name },
+        });
+        signedUrl = res?.transaction?.proofSignedUrl || '';
+      } catch (err) {
+        if (!isBackendUnavailable(err) || !supabase) {
+          showToast(err?.message || 'Unable to save screenshot to database.');
+          return { success: false, error: err?.message };
+        }
+        const { data: existing } = await supabase
+          .from('payment_transactions')
+          .select('metadata')
+          .eq('id', txnId)
+          .maybeSingle();
+        const nextMeta = { ...(existing?.metadata || {}), proofName: uploadedAsset.file_name };
+        delete nextMeta.proofDataUrl;
+        const { error: sbErr } = await supabase
+          .from('payment_transactions')
+          .update({ proof_media_id: uploadedAsset.id, metadata: nextMeta })
+          .eq('id', txnId);
+        if (sbErr) {
+          showToast(sbErr.message || 'Unable to save screenshot to database.');
+          return { success: false, error: sbErr.message };
+        }
+      }
+
+      if (!signedUrl && uploadedAsset.id) {
+        try {
+          signedUrl = (await fetchAuthorizedSignedUrl(rmApiFetch, uploadedAsset.id)) || '';
+        } catch {
+          /* ignore */
+        }
+      }
+
+      setVerifications((prev) => {
+        const base = prev[enquiryId] || getVerificationForEnquiry(enquiryId);
+        return {
+          ...prev,
+          [enquiryId]: {
+            ...base,
+            payment: {
+              ...base.payment,
+              transactions: (base.payment.transactions || []).map((t) =>
+                t.id === txnId
+                  ? {
+                      ...t,
+                      proofMediaId: uploadedAsset.id,
+                      proofName: uploadedAsset.file_name,
+                      proofSignedUrl: signedUrl,
+                      proofDataUrl: signedUrl,
+                    }
+                  : t
+              ),
+            },
+          },
+        };
+      });
+      showToast('Payment screenshot saved to private Storage');
       return { success: true };
     },
-    [getVerificationForEnquiry, showToast]
+    [enquiries, getVerificationForEnquiry, showToast]
   );
 
   const verifyPaymentTransaction = useCallback(
-    (enquiryId, txnId, actorName, actorRole, actorId) => {
+    async (enquiryId, txnId, actorName, actorRole, actorId) => {
       if (actorRole !== 'Admin' && actorRole !== 'RM') {
         showToast('Only an authorized CRM Manager can verify payment records');
         return { success: false };
       }
+
+      try {
+        await rmApiFetch(`/api/rm/payment-transactions/${txnId}/verify`, {
+          method: 'PATCH',
+          body: { action: 'verify' },
+        });
+      } catch (err) {
+        if (!isBackendUnavailable(err) || !supabase) {
+          showToast(err?.message || 'Failed to verify payment in database');
+          return { success: false, error: err?.message };
+        }
+        const { data: sessionData } = await supabase.auth.getSession();
+        const currentUserId = sessionData?.session?.user?.id || null;
+        const { error: sbErr } = await supabase
+          .from('payment_transactions')
+          .update({
+            status: 'Captured',
+            verification_status: 'Verified',
+            provider: 'manual_verified',
+            verified_by: currentUserId,
+            verified_at: new Date().toISOString(),
+          })
+          .eq('id', txnId);
+        if (sbErr) {
+          showToast(sbErr.message || 'Failed to verify payment in database');
+          return { success: false, error: sbErr.message };
+        }
+      }
+
       const now = new Date();
       const todayStr = getLocalDateStr(now);
       const timestamp = `${todayStr} · ${now.toLocaleTimeString('en-IN', {
@@ -651,14 +1672,14 @@ export function AppProvider({ children }) {
           },
         };
       });
-      showToast('Payment verified! Complete the manual checklist to confirm booking.');
+      showToast('Payment verified in database! Complete the manual checklist to confirm booking.');
       return { success: true };
     },
-    [getVerificationForEnquiry, profile.name, showToast]
+    [getVerificationForEnquiry, profile.employeeId, profile.name, showToast]
   );
 
   const rejectPaymentTransaction = useCallback(
-    (enquiryId, txnId, reason, actorName, actorRole) => {
+    async (enquiryId, txnId, reason, actorName, actorRole) => {
       if (actorRole !== 'Admin' && actorRole !== 'RM') {
         showToast('Only an authorized CRM Manager can reject payment records');
         return { success: false };
@@ -666,6 +1687,41 @@ export function AppProvider({ children }) {
       if (!reason?.trim()) {
         return { success: false, error: 'Please enter a reason for rejecting this payment.' };
       }
+
+      try {
+        await rmApiFetch(`/api/rm/payment-transactions/${txnId}/verify`, {
+          method: 'PATCH',
+          body: { action: 'reject', rejectionReason: reason.trim() },
+        });
+      } catch (err) {
+        if (!isBackendUnavailable(err) || !supabase) {
+          return { success: false, error: err?.message || 'Failed to reject payment in database.' };
+        }
+        const { data: sessionData } = await supabase.auth.getSession();
+        const currentUserId = sessionData?.session?.user?.id || null;
+        const { data: existing } = await supabase
+          .from('payment_transactions')
+          .select('metadata')
+          .eq('id', txnId)
+          .maybeSingle();
+        const { error: sbErr } = await supabase
+          .from('payment_transactions')
+          .update({
+            status: 'Failed',
+            verification_status: 'Rejected',
+            verified_by: currentUserId,
+            verified_at: new Date().toISOString(),
+            metadata: {
+              ...(existing?.metadata || {}),
+              rejectionReason: reason.trim(),
+            },
+          })
+          .eq('id', txnId);
+        if (sbErr) {
+          return { success: false, error: sbErr.message || 'Failed to reject payment in database.' };
+        }
+      }
+
       const todayStr = getLocalDateStr();
       setVerifications((prev) => {
         const base = prev[enquiryId] || getVerificationForEnquiry(enquiryId);
@@ -768,36 +1824,38 @@ export function AppProvider({ children }) {
         },
       }));
 
-      let targetEnq = null;
+      const matchedEnq = enquiries.find((item) => item.id === enquiryId) || null;
       setEnquiries((prev) =>
-        prev.map((item) => {
-          if (item.id !== enquiryId) return item;
-          targetEnq = { ...item, status: 'Confirmed' };
-          return targetEnq;
-        })
+        prev.map((item) =>
+          item.id === enquiryId ? { ...item, status: 'Confirmed' } : item
+        )
       );
 
-      if (targetEnq) {
+      if (matchedEnq) {
         const approvedQuote =
           quotations.find((q) => q.enquiryId === enquiryId && q.status === 'Approved') ||
           quotations.find((q) => q.enquiryId === enquiryId) ||
           null;
+        const tempBookingId = `BKG-2026-${207 + bookings.length}`;
         setBookings((prev) => {
           if (prev.some((b) => b.enquiryId === enquiryId)) return prev;
           return [
             {
-              id: `BKG-2026-${207 + prev.length}`,
-              customerId: targetEnq.customerId || '',
-              enquiryId: targetEnq.id,
-              quotationId: approvedQuote?.id || targetEnq.approvedQuotationId || '',
+              id: tempBookingId,
+              customerId: matchedEnq.customerId || '',
+              enquiryId: matchedEnq.id,
+              enquiryDbId: matchedEnq.dbId || '',
+              quotationId: approvedQuote?.id || matchedEnq.approvedQuotationId || '',
               packageName:
-                approvedQuote?.packageName || `${targetEnq.category} Signature Package`,
-              assignedRm: targetEnq.assignedTo || actorName || profile.name,
-              title: `${targetEnq.customer} — ${targetEnq.category}`,
-              customer: targetEnq.customer,
-              date: targetEnq.eventDate,
+                approvedQuote?.packageName || `${matchedEnq.category} Signature Package`,
+              assignedRm: matchedEnq.assignedTo || actorName || profile.name,
+              title: `${matchedEnq.customer} — ${matchedEnq.category}`,
+              customer: matchedEnq.customer,
+              date: matchedEnq.eventDate,
               time: '10:00 AM – 06:00 PM',
-              venue: targetEnq.venue,
+              venue: matchedEnq.venue,
+              totalPackageAmount: progress.paymentSummary.total,
+              advanceAmount: progress.paymentSummary.verifiedAmount,
               bookingAmount: `₹${progress.paymentSummary.total.toLocaleString('en-IN')}`,
               advancePaid: `₹${progress.paymentSummary.verifiedAmount.toLocaleString('en-IN')}`,
               paymentStatus: 'Payment Verified',
@@ -808,12 +1866,126 @@ export function AppProvider({ children }) {
             ...prev,
           ];
         });
+
+        const enquiryDbId = matchedEnq.dbId || matchedEnq.id;
+        const quoteDbId =
+          approvedQuote?.dbId ||
+          (approvedQuote?.id && !String(approvedQuote.id).startsWith('QTN-')
+            ? approvedQuote.id
+            : null);
+
+        rmApiFetch(`/api/rm/event-enquiries/${enquiryDbId}/confirm-booking`, {
+          method: 'POST',
+          body: {
+            quotationId: quoteDbId,
+            advanceAmount: Number(progress.paymentSummary.verifiedAmount || 0),
+            totalPackageAmount: Number(progress.paymentSummary.total || 0),
+            title: `${matchedEnq.customer} — ${matchedEnq.category}`,
+            verificationChecklist: current.checklist || {},
+          },
+        })
+          .then((res) => {
+            const saved = res?.booking;
+            if (!saved?.id) return;
+            setBookings((prev) =>
+              prev.map((b) =>
+                b.id === tempBookingId || b.enquiryId === enquiryId
+                  ? {
+                      ...b,
+                      id: saved.booking_number || b.id,
+                      dbId: saved.id,
+                      totalPackageAmount: Number(saved.total_package_amount ?? b.totalPackageAmount ?? 0),
+                      advanceAmount: Number(saved.advance_amount ?? b.advanceAmount ?? 0),
+                    }
+                  : b
+              )
+            );
+          })
+          .catch(async (err) => {
+            if (!isBackendUnavailable(err) || !supabase) {
+              console.error('[rm] Failed to persist confirmed booking:', err?.message || err);
+              return;
+            }
+            const { data: sessionData } = await supabase.auth.getSession();
+            const currentUserId = sessionData?.session?.user?.id || null;
+            const totalPkg = Number(progress.paymentSummary.total || 0);
+            const advAmt = Number(progress.paymentSummary.verifiedAmount || 0);
+            const balDue = Math.max(Number((totalPkg - advAmt).toFixed(2)), 0);
+            const bkNum = `BK-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+            const { data: existingBk } = await supabase
+              .from('event_bookings')
+              .select('id, booking_number')
+              .eq('enquiry_id', enquiryDbId)
+              .maybeSingle();
+            let savedBk = existingBk;
+            if (!savedBk) {
+              const { data: insBk, error: insErr } = await supabase
+                .from('event_bookings')
+                .insert({
+                  booking_number: bkNum,
+                  enquiry_id: enquiryDbId,
+                  quotation_id: quoteDbId,
+                  customer_id: matchedEnq.customerId,
+                  assigned_rm_id: currentUserId,
+                  title: `${matchedEnq.customer} — ${matchedEnq.category}`,
+                  event_type: matchedEnq.category || 'Event Photography',
+                  event_date: matchedEnq.eventDateIso || null,
+                  venue_name: matchedEnq.venue || null,
+                  total_package_amount: totalPkg,
+                  advance_amount: advAmt,
+                  balance_due: balDue,
+                  verification_checklist: current.checklist || {},
+                  verification_status: 'Confirmed Booking',
+                  status: 'Confirmed',
+                  confirmed_at: new Date().toISOString(),
+                })
+                .select('*')
+                .single();
+              if (insErr) {
+                console.error('[rm] Supabase confirm-booking fallback failed:', insErr.message);
+                return;
+              }
+              savedBk = insBk;
+              const nowIso = new Date().toISOString();
+              const progressRows = BOOKING_TRACK_STAGES.map((st, idx) => {
+                const done = idx === 0 || (idx === 1 && advAmt > 0);
+                return {
+                  booking_id: savedBk.id,
+                  stage_key: st.key,
+                  stage_label: st.title,
+                  stage_order: idx + 1,
+                  completed: done,
+                  completed_at: done ? nowIso : null,
+                  verified_by: done ? currentUserId : null,
+                };
+              });
+              await supabase.from('booking_progress').insert(progressRows);
+              await supabase
+                .from('payment_transactions')
+                .update({ booking_id: savedBk.id })
+                .eq('enquiry_id', enquiryDbId)
+                .is('booking_id', null);
+              await supabase
+                .from('event_enquiries')
+                .update({ status: 'Confirmed' })
+                .eq('id', enquiryDbId);
+            }
+            if (savedBk?.id) {
+              setBookings((prev) =>
+                prev.map((b) =>
+                  b.id === tempBookingId || b.enquiryId === enquiryId
+                    ? { ...b, id: savedBk.booking_number || b.id, dbId: savedBk.id }
+                    : b
+                )
+              );
+            }
+          });
       }
 
       showToast(`Booking confirmed for ${enquiryId}!`);
       return { success: true };
     },
-    [getVerificationForEnquiry, profile.name, showToast]
+    [bookings.length, enquiries, getVerificationForEnquiry, profile.name, quotations, showToast]
   );
 
   const resolveCustomerPhone = useCallback(
@@ -1064,6 +2236,69 @@ export function AppProvider({ children }) {
         )
       );
 
+      // Persist quotation to Supabase so Customer Dashboard receives it in real time
+      const enquiryDbId = enquiry.dbId || enquiry.id;
+      const lineItems = (
+        newQuotation.servicesIncluded.length > 0
+          ? newQuotation.servicesIncluded.map((srv, idx) => ({
+              itemName: srv,
+              description: idx === 0 ? newQuotation.packageDescription || newQuotation.packageName : null,
+              quantity: 1,
+              unitPrice: idx === 0 ? numericAmt + (Number(details.additionalCharges) || 0) : 0,
+            }))
+          : [
+              {
+                itemName: newQuotation.packageName,
+                description: newQuotation.packageDescription || null,
+                quantity: 1,
+                unitPrice: numericAmt + (Number(details.additionalCharges) || 0),
+              },
+            ]
+      );
+
+      rmApiFetch(`/api/rm/event-enquiries/${enquiryDbId}/quotations`, {
+        method: 'POST',
+        body: {
+          title: newQuotation.packageName,
+          category: enquiry.category || null,
+          items: lineItems,
+          discountAmount: Number(details.discount) || 0,
+          taxRate: (Number(details.taxPercent) || 0) / 100,
+          notes: newQuotation.packageDescription || null,
+          terms: newQuotation.termsAndConditions || null,
+          status: 'Sent',
+        },
+      })
+        .then((res) => {
+          const saved = res?.quotation;
+          if (!saved?.id) return;
+          setQuotations((prev) =>
+            prev.map((q) =>
+              q.id === nextQuoteId
+                ? {
+                    ...q,
+                    id: saved.id,
+                    dbId: saved.id,
+                    quotationNumber: saved.quotation_number,
+                    enquiryDbId: saved.enquiry_id,
+                    finalPayable: Number(saved.total_amount ?? q.finalPayable),
+                  }
+                : q
+            )
+          );
+          setEnquiries((prev) =>
+            prev.map((item) =>
+              item.id === enquiry.id
+                ? { ...item, latestQuotationId: saved.quotation_number || saved.id }
+                : item
+            )
+          );
+        })
+        .catch((err) => {
+          console.error('[rm] Failed to persist quotation:', err?.message || err);
+          showToast(err?.message || 'Quotation saved locally, but failed to sync to database.');
+        });
+
       const waResult =
         sendWhatsApp && resolvedPhone
           ? openQuotationWhatsApp(newQuotation, enquiry, resolvedPhone)
@@ -1137,6 +2372,61 @@ export function AppProvider({ children }) {
         prev.map((q) => (q.id === quotationId ? updatedQuote : q))
       );
 
+      if (targetQuote.dbId || (targetQuote.id && !String(targetQuote.id).startsWith('QTN-'))) {
+        rmApiFetch(`/api/rm/quotations/${targetQuote.dbId || targetQuote.id}`, {
+          method: 'PATCH',
+          body: { status: 'Sent' },
+        }).catch((err) => {
+          console.error('[rm] Failed to update quotation status to Sent:', err?.message || err);
+        });
+      } else if (matchedEnq?.dbId || targetQuote.enquiryDbId) {
+        const enquiryDbId = matchedEnq?.dbId || targetQuote.enquiryDbId;
+        const baseNumeric = Number(String(targetQuote.amount || '0').replace(/[^0-9]/g, '')) || 0;
+        const extraNumeric = Number(targetQuote.additionalCharges) || 0;
+        const services = Array.isArray(targetQuote.servicesIncluded) && targetQuote.servicesIncluded.length > 0
+          ? targetQuote.servicesIncluded
+          : [targetQuote.packageName || 'Event Photography Package'];
+        const lineItems = services.map((srv, idx) => ({
+          itemName: srv,
+          description: idx === 0 ? targetQuote.packageDescription || targetQuote.packageName || null : null,
+          quantity: 1,
+          unitPrice: idx === 0 ? baseNumeric + extraNumeric : 0,
+        }));
+        rmApiFetch(`/api/rm/event-enquiries/${enquiryDbId}/quotations`, {
+          method: 'POST',
+          body: {
+            title: targetQuote.packageName || 'Event Photography Package',
+            category: matchedEnq?.category || null,
+            items: lineItems,
+            discountAmount: Number(targetQuote.discount) || 0,
+            taxRate: (Number(targetQuote.taxPercent) || 0) / 100,
+            notes: targetQuote.packageDescription || null,
+            terms: targetQuote.termsAndConditions || null,
+            status: 'Sent',
+          },
+        })
+          .then((res) => {
+            const saved = res?.quotation;
+            if (!saved?.id) return;
+            setQuotations((prev) =>
+              prev.map((q) =>
+                q.id === quotationId
+                  ? {
+                      ...q,
+                      id: saved.id,
+                      dbId: saved.id,
+                      quotationNumber: saved.quotation_number,
+                      enquiryDbId: saved.enquiry_id,
+                    }
+                  : q
+              )
+            );
+          })
+          .catch((err) => {
+            console.error('[rm] Failed to persist quotation:', err?.message || err);
+          });
+      }
+
       if (targetQuote.enquiryId) {
         setEnquiries((prev) =>
           prev.map((item) =>
@@ -1207,6 +2497,12 @@ export function AppProvider({ children }) {
           )
         );
       }
+      const dbId = targetQuote.dbId || (targetQuote.id && !String(targetQuote.id).startsWith('QTN-') ? targetQuote.id : null);
+      if (dbId) {
+        rmApiFetch(`/api/rm/quotations/${dbId}`, { method: 'DELETE' }).catch((err) => {
+          console.error('[rm] Failed to delete quotation from DB:', err?.message || err);
+        });
+      }
       showToast(`Quotation ${quotationId} deleted. You can now send a new quotation.`);
       return true;
     },
@@ -1243,6 +2539,18 @@ export function AppProvider({ children }) {
             : q
         )
       );
+
+      const qDbId =
+        targetQuote.dbId ||
+        (targetQuote.id && !String(targetQuote.id).startsWith('QTN-') ? targetQuote.id : null);
+      if (qDbId) {
+        rmApiFetch(`/api/rm/quotations/${qDbId}`, {
+          method: 'PATCH',
+          body: { status: 'Approved' },
+        }).catch((err) => {
+          console.error('[rm] Failed to persist quotation approval:', err?.message || err);
+        });
+      }
 
       const enq = enquiries.find((e) => e.id === targetQuote.enquiryId);
       if (targetQuote.enquiryId) {
@@ -1286,6 +2594,8 @@ export function AppProvider({ children }) {
         });
 
         // Move customer into Customer Management (without creating duplicates)
+        const followUpNote = `Quotation ${targetQuote.quotationNumber || targetQuote.id} approved (${targetQuote.packageName}). Proceed with advance payment verification and booking checklist.`;
+        const tempFollowUpId = `FUP-${Date.now()}`;
         setFollowUps((prev) => {
           const exists = prev.some(
             (f) => f.enquiryId === targetQuote.enquiryId && f.status !== 'Cancelled'
@@ -1293,9 +2603,10 @@ export function AppProvider({ children }) {
           if (exists) return prev;
           return [
             {
-              id: `FUP-${Date.now()}`,
+              id: tempFollowUpId,
               customerId: enq?.customerId || '',
               enquiryId: targetQuote.enquiryId,
+              enquiryDbId: enq?.dbId || targetQuote.enquiryDbId || '',
               customer: enq?.customer || targetQuote.customer,
               phone: enq?.phone || '',
               email: enq?.email || '',
@@ -1307,13 +2618,37 @@ export function AppProvider({ children }) {
               scheduledTime: '11:00',
               dueTime: 'Today · 11:00 AM',
               priority: enq?.priority || 'Medium',
-              note: `Quotation ${targetQuote.id} approved (${targetQuote.packageName}). Proceed with advance payment verification and booking checklist.`,
+              note: followUpNote,
               reminderNotification: true,
               status: 'Pending',
             },
             ...prev,
           ];
         });
+
+        const enqDbId = enq?.dbId || targetQuote.enquiryDbId;
+        if (enqDbId) {
+          rmApiFetch(`/api/rm/event-enquiries/${enqDbId}/followups`, {
+            method: 'POST',
+            body: {
+              scheduledDate: todayStr,
+              scheduledTime: '11:00',
+              channel: 'Phone',
+              priority: enq?.priority || 'Medium',
+              notes: followUpNote,
+            },
+          })
+            .then((res) => {
+              const savedFu = res?.followup;
+              if (!savedFu?.id) return;
+              setFollowUps((prev) =>
+                prev.map((f) =>
+                  f.id === tempFollowUpId ? { ...f, id: savedFu.id, dbId: savedFu.id } : f
+                )
+              );
+            })
+            .catch(() => {});
+        }
 
         setCommunications((prev) => [
           {
@@ -1335,17 +2670,29 @@ export function AppProvider({ children }) {
   );
 
   const logCommunication = useCallback(
-    ({ customer, enquiryId, channel, summary }) => {
-      const entry = {
-        id: `COM-${Date.now()}`,
-        customer,
-        enquiryId,
-        channel,
-        timestamp: 'Just now',
-        summary,
-      };
-      setCommunications((prev) => [entry, ...prev]);
-      showToast(`${channel} logged for ${customer}`);
+    async ({ customer, customerId, enquiryId, enquiryDbId, channel, summary }) => {
+      try {
+        const res = await rmApiFetch('/api/rm/communications', {
+          method: 'POST',
+          body: {
+            enquiryId: enquiryDbId || enquiryId,
+            customerId,
+            customerName: customer,
+            channel,
+            summary,
+          },
+        });
+        const saved = res?.communication;
+        if (saved) {
+          setCommunications((prev) => [saved, ...prev]);
+          showToast(`${channel} logged for ${saved.customer || customer}`);
+          return { ok: true, communication: saved };
+        }
+      } catch (err) {
+        showToast(err?.message || 'Unable to save communication log to database.');
+        return { ok: false, error: err?.message };
+      }
+      return { ok: false };
     },
     [showToast]
   );
@@ -1390,6 +2737,27 @@ export function AppProvider({ children }) {
       });
 
       if (added) {
+        // Persist follow-up to DB — find the enquiry's dbId (UUID)
+        const enq = enquiries.find((e) => e.id === newRecord.enquiryId);
+        const enquiryDbId = enq?.dbId || newRecord.enquiryId;
+        rmApiFetch(`/api/rm/event-enquiries/${enquiryDbId}/followups`, {
+          method: 'POST',
+          body: JSON.stringify({
+            scheduledDate: newRecord.scheduledDate,
+            scheduledTime: newRecord.scheduledTime || null,
+            channel: newRecord.channel,
+            priority: newRecord.priority,
+            notes: newRecord.note || null,
+          }),
+        }).then((res) => {
+          // Replace temp id with DB-assigned id
+          if (res?.followup?.id) {
+            setFollowUps((prev) =>
+              prev.map((f) => (f.id === newRecord.id ? { ...f, id: res.followup.id } : f))
+            );
+          }
+        }).catch(() => {});
+
         if (newRecord.reminderNotification) {
           setTasks((prev) => [
             {
@@ -1413,7 +2781,7 @@ export function AppProvider({ children }) {
       }
       return added;
     },
-    [profile.name, showToast]
+    [enquiries, profile.name, showToast]
   );
 
   const updateFollowUp = useCallback(
@@ -1460,6 +2828,12 @@ export function AppProvider({ children }) {
       );
 
       if (targetItem) {
+        // Persist completion to DB
+        rmApiFetch(`/api/rm/followups/${id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ status: 'Completed' }),
+        }).catch(() => {});
+
         setTasks((prev) =>
           prev.map((t) =>
             t.followUpId === id ? { ...t, completed: true } : t
@@ -1503,26 +2877,48 @@ export function AppProvider({ children }) {
   );
 
   const toggleTask = useCallback((id) => {
-    setTasks((prev) =>
-      prev.map((task) =>
+    // Read current value first, then toggle
+    setTasks((prev) => {
+      const next = prev.map((task) =>
         task.id === id ? { ...task, completed: !task.completed } : task
-      )
-    );
+      );
+      const updated = next.find((t) => t.id === id);
+      if (updated) {
+        rmApiFetch(`/api/rm/tasks/${id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ isCompleted: updated.completed }),
+        }).catch(() => {});
+      }
+      return next;
+    });
   }, []);
 
   const addTask = useCallback(
-    (title, due = 'Tomorrow, 11:00 AM', priority = 'Medium') => {
+    (title, due = 'Tomorrow, 11:00 AM', priority = 'Medium', enquiryId = null) => {
       if (!title.trim()) return;
+      const tempId = `TSK-${Date.now()}`;
       setTasks((prev) => [
         {
-          id: `TSK-${Date.now()}`,
+          id: tempId,
           title: title.trim(),
           due,
           priority,
           completed: false,
+          enquiryId: enquiryId || null,
         },
         ...prev,
       ]);
+      // Persist to DB
+      rmApiFetch('/api/rm/tasks', {
+        method: 'POST',
+        body: JSON.stringify({ title: title.trim(), dueLabel: due, priority, enquiryId: enquiryId || null }),
+      }).then((res) => {
+        if (res?.task?.id) {
+          setTasks((prev) =>
+            prev.map((t) => (t.id === tempId ? { ...t, id: res.task.id } : t))
+          );
+        }
+      }).catch(() => {});
       showToast('Reminder added to Tasks & Reminders');
     },
     [showToast]
@@ -1536,11 +2932,27 @@ export function AppProvider({ children }) {
     setNotifications((prev) =>
       prev.map((n) => (n.id === id ? { ...n, read: true } : n))
     );
+    rmApiFetch(`/api/rm/notifications/${id}/read`, { method: 'PATCH' }).catch(async () => {
+      if (supabase) {
+        await supabase
+          .from('notifications')
+          .update({ is_read: true, read_at: new Date().toISOString() })
+          .eq('id', id);
+      }
+    });
   }, []);
 
   const markAllNotificationsRead = useCallback(() => {
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
     showToast('All notifications marked as read');
+    rmApiFetch('/api/rm/notifications/read-all', { method: 'PATCH' }).catch(async () => {
+      if (supabase) {
+        await supabase
+          .from('notifications')
+          .update({ is_read: true, read_at: new Date().toISOString() })
+          .eq('is_read', false);
+      }
+    });
   }, [showToast]);
 
   const unreadCount = useMemo(
@@ -1783,10 +3195,114 @@ export function AppProvider({ children }) {
           )
         );
       }
+
+      const bkg = bookings.find((b) => b.id === bookingId);
+      let bkgDbId = bkg?.dbId || (bookingId && !String(bookingId).startsWith('BKG-') ? bookingId : null);
+      const persistStage = async () => {
+        if (!bkgDbId && supabase && bkg?.enquiryId) {
+          const matchedEnq = enquiries.find((e) => e.id === bkg.enquiryId);
+          const enqDbId = bkg.enquiryDbId || matchedEnq?.dbId;
+          if (enqDbId) {
+            const { data: existingBk } = await supabase
+              .from('event_bookings')
+              .select('id, booking_number')
+              .eq('enquiry_id', enqDbId)
+              .maybeSingle();
+            if (existingBk?.id) {
+              bkgDbId = existingBk.id;
+            } else {
+              const { data: sessionData } = await supabase.auth.getSession();
+              const currentUserId = sessionData?.session?.user?.id || null;
+              const totalPkg = Number(bkg.totalPackageAmount || currentProgress.totalPackageAmount || 0);
+              const advAmt = Number(bkg.advanceAmount || currentProgress.advanceAmount || 0);
+              const balDue = Math.max(Number((totalPkg - advAmt).toFixed(2)), 0);
+              const bkNum = `BK-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+              const { data: insBk } = await supabase
+                .from('event_bookings')
+                .insert({
+                  booking_number: bkNum,
+                  enquiry_id: enqDbId,
+                  customer_id: matchedEnq?.customerId,
+                  assigned_rm_id: currentUserId,
+                  title: bkg.title || `${matchedEnq?.customer || 'Customer'} — ${matchedEnq?.category || 'Event'}`,
+                  event_type: matchedEnq?.category || 'Event Photography',
+                  event_date: matchedEnq?.eventDateIso || null,
+                  venue_name: matchedEnq?.venue || bkg.venue || null,
+                  total_package_amount: totalPkg,
+                  advance_amount: advAmt,
+                  balance_due: balDue,
+                  verification_status: 'Confirmed Booking',
+                  status: 'In Progress',
+                  confirmed_at: new Date().toISOString(),
+                })
+                .select('*')
+                .single();
+              if (insBk?.id) {
+                bkgDbId = insBk.id;
+                const nowIso = new Date().toISOString();
+                const rows = BOOKING_TRACK_STAGES.map((st, idx) => {
+                  const done = idx === 0 || (idx === 1 && advAmt > 0) || st.key === stageKey;
+                  return {
+                    booking_id: insBk.id,
+                    stage_key: st.key,
+                    stage_label: st.title,
+                    stage_order: idx + 1,
+                    completed: done,
+                    completed_at: done ? nowIso : null,
+                    verified_by: done ? currentUserId : null,
+                    remarks: st.key === stageKey ? (remarks || '').trim() || null : null,
+                  };
+                });
+                await supabase.from('booking_progress').insert(rows);
+                await supabase.from('event_enquiries').update({ status: 'Confirmed' }).eq('id', enqDbId);
+                await supabase.from('payment_transactions').update({ booking_id: insBk.id }).eq('enquiry_id', enqDbId).is('booking_id', null);
+                setBookings((prev) =>
+                  prev.map((b) => (b.id === bookingId ? { ...b, id: insBk.booking_number, dbId: insBk.id } : b))
+                );
+                return;
+              }
+            }
+          }
+        }
+        if (!bkgDbId) return;
+        try {
+          await rmApiFetch(`/api/rm/event-bookings/${bkgDbId}/progress`, {
+            method: 'PATCH',
+            body: { stageKey, completed: true, remarks: (remarks || '').trim() || null },
+          });
+        } catch (err) {
+          if (!isBackendUnavailable(err) || !supabase) {
+            console.error('[rm] Failed to persist booking stage:', err?.message || err);
+            return;
+          }
+          const { data: sessionData } = await supabase.auth.getSession();
+          const currentUserId = sessionData?.session?.user?.id || null;
+          await supabase
+            .from('booking_progress')
+            .update({
+              completed: true,
+              delayed: false,
+              completed_at: new Date().toISOString(),
+              verified_by: currentUserId,
+              remarks: (remarks || '').trim() || null,
+            })
+            .eq('booking_id', bkgDbId)
+            .eq('stage_key', stageKey);
+          await supabase
+            .from('event_bookings')
+            .update({
+              status: stageKey === 'delivered' ? 'Completed' : 'In Progress',
+              ...(stageKey === 'delivered' ? { completed_at: new Date().toISOString() } : {}),
+            })
+            .eq('id', bkgDbId);
+        }
+      };
+      persistStage();
+
       showToast(`${stageMeta?.title || stageKey} marked as completed`);
       return { success: true };
     },
-    [getBookingProgress, profile.name, showToast]
+    [bookings, getBookingProgress, profile.name, showToast]
   );
 
   const revertBookingStage = useCallback(
@@ -1850,10 +3366,36 @@ export function AppProvider({ children }) {
           )
         );
       }
+
+      const bkg = bookings.find((b) => b.id === bookingId);
+      const bkgDbId = bkg?.dbId || (bookingId && !String(bookingId).startsWith('BKG-') ? bookingId : null);
+      if (bkgDbId) {
+        rmApiFetch(`/api/rm/event-bookings/${bkgDbId}/progress`, {
+          method: 'PATCH',
+          body: { stageKey, completed: false, remarks: reason.trim() },
+        }).catch(async (err) => {
+          if (!isBackendUnavailable(err) || !supabase) {
+            console.error('[rm] Failed to revert booking stage:', err?.message || err);
+            return;
+          }
+          await supabase
+            .from('booking_progress')
+            .update({
+              completed: false,
+              delayed: false,
+              completed_at: null,
+              verified_by: null,
+              remarks: reason.trim(),
+            })
+            .eq('booking_id', bkgDbId)
+            .eq('stage_key', stageKey);
+        });
+      }
+
       showToast(`Reverted ${stageMeta?.title || stageKey}`);
       return { success: true };
     },
-    [getBookingProgress, profile.name, showToast]
+    [bookings, getBookingProgress, profile.name, showToast]
   );
 
   const toggleBookingStageDelay = useCallback(
@@ -1957,9 +3499,9 @@ export function AppProvider({ children }) {
   );
 
   const verifyBalancePayment = useCallback(
-    (
+    async (
       bookingId,
-      { amount, date, method, reference, remarks, proofName, proofDataUrl },
+      { amount, date, method, reference, remarks, proofName, proofDataUrl, proofFile },
       actorName,
       actorRole
     ) => {
@@ -1974,23 +3516,119 @@ export function AppProvider({ children }) {
       if (!reference?.trim()) {
         return { success: false, error: 'Transaction reference / receipt ID is required.' };
       }
+
+      const bkg = bookings.find((b) => b.id === bookingId);
+      const matchedEnq = enquiries.find((e) => e.id === bkg?.enquiryId);
+      const enquiryDbId = bkg?.enquiryDbId || matchedEnq?.dbId || null;
+      const customerUuid = matchedEnq?.customerId || null;
       const now = new Date();
-      const timestamp = `${getLocalDateStr(now)} · ${now.toLocaleTimeString('en-IN', {
+      const todayStr = getLocalDateStr(now);
+      const timestamp = `${todayStr} · ${now.toLocaleTimeString('en-IN', {
         hour: '2-digit',
         minute: '2-digit',
       })}`;
 
+      let paymentUuid =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `PAY-${Date.now()}`;
+      let signedProofUrl = proofDataUrl || '';
+      let finalProofName = proofName || proofFile?.name || '';
+
+      if (enquiryDbId && customerUuid && supabase) {
+        let proofMediaId = null;
+        if (proofFile) {
+          try {
+            const uploadedAsset = await uploadPrivateMedia({
+              supabase,
+              apiFetch: rmApiFetch,
+              file: proofFile,
+              purpose: 'payment_proof',
+              entityId: paymentUuid,
+              customerId: customerUuid,
+              paymentId: paymentUuid,
+            });
+            proofMediaId = uploadedAsset?.id || null;
+            finalProofName = uploadedAsset?.file_name || finalProofName;
+            if (proofMediaId) {
+              signedProofUrl = (await fetchAuthorizedSignedUrl(rmApiFetch, proofMediaId)) || signedProofUrl;
+            }
+          } catch (uploadErr) {
+            return { success: false, error: uploadErr?.message || 'Failed to upload balance payment proof.' };
+          }
+        }
+
+        const { data: sessionData } = await supabase.auth.getSession();
+        const currentUserId = sessionData?.session?.user?.id || null;
+        const normalizedMethod = PAYMENT_METHOD_MAP[String(method || 'UPI').trim().toLowerCase()] || 'UPI';
+        const refClean = reference.trim();
+
+        const { data: insPay, error: payErr } = await supabase
+          .from('payment_transactions')
+          .insert({
+            id: paymentUuid,
+            transaction_ref: refClean,
+            idempotency_key: `evt-${enquiryDbId}-${refClean.toLowerCase()}`,
+            customer_id: customerUuid,
+            enquiry_id: enquiryDbId,
+            booking_id: bkg?.dbId || null,
+            proof_media_id: proofMediaId,
+            payment_purpose: 'booking_balance',
+            payment_type: 'final',
+            provider: 'manual_verified',
+            method: normalizedMethod,
+            amount: Number(amt.toFixed(2)),
+            currency: 'INR',
+            status: 'Pending',
+            verification_status: 'Pending',
+            payment_date: date || todayStr,
+            recorded_by: currentUserId,
+            metadata: {
+              totalPackageAmount: Number(bkg?.totalPackageAmount || 0),
+              proofName: finalProofName || null,
+              remarks: (remarks || '').trim() || null,
+            },
+          })
+          .select('*')
+          .single();
+
+        if (payErr) {
+          return { success: false, error: payErr.message || 'Unable to save balance payment.' };
+        }
+
+        const { error: verErr } = await supabase
+          .from('payment_transactions')
+          .update({
+            status: 'Captured',
+            verification_status: 'Verified',
+            verified_by: currentUserId,
+            verified_at: new Date().toISOString(),
+          })
+          .eq('id', insPay.id);
+
+        if (verErr) {
+          return { success: false, error: verErr.message || 'Unable to verify balance payment.' };
+        }
+
+        if (bkg?.dbId) {
+          await supabase
+            .from('event_bookings')
+            .update({ balance_due: 0 })
+            .eq('id', bkg.dbId);
+        }
+      }
+
       setBookingProgressMap((prev) => {
         const base = prev[bookingId] || getBookingProgress(bookingId);
         const newPayment = {
-          id: `PAY-${Date.now()}`,
+          id: paymentUuid,
           amount: amt,
-          date: date || getLocalDateStr(now),
+          date: date || todayStr,
           method: method || 'UPI',
           reference: reference.trim(),
           remarks: (remarks || '').trim(),
-          proofName: proofName || '',
-          proofDataUrl: proofDataUrl || '',
+          proofName: finalProofName,
+          proofDataUrl: signedProofUrl,
           verified: true,
           verifiedBy: actorName || profile.name,
           verifiedAt: timestamp,
@@ -2018,10 +3656,10 @@ export function AppProvider({ children }) {
           },
         };
       });
-      showToast(`Balance payment of ₹${amt.toLocaleString('en-IN')} verified and confirmed`);
+      showToast(`Balance payment of ₹${amt.toLocaleString('en-IN')} verified and saved to database`);
       return { success: true };
     },
-    [getBookingProgress, profile.name, showToast]
+    [bookings, enquiries, getBookingProgress, profile.name, showToast]
   );
 
   const updateBookingAdditionalPayment = useCallback(
@@ -2147,6 +3785,7 @@ export function AppProvider({ children }) {
     getVerificationForEnquiry,
     toggleManualChecklistItem,
     uploadPaymentProof,
+    updatePaymentScreenshot,
     verifyPaymentTransaction,
     rejectPaymentTransaction,
     confirmCustomerBooking,

@@ -16,8 +16,18 @@ export function createAuthenticatedApiClient(getAccessToken) {
       headers.set('Authorization', `Bearer ${token}`);
     }
 
+    const body =
+      options.body &&
+      typeof options.body === 'object' &&
+      !(options.body instanceof FormData) &&
+      !(options.body instanceof Blob) &&
+      !(options.body instanceof URLSearchParams)
+        ? JSON.stringify(options.body)
+        : options.body;
+
     const response = await fetch(safeUrl, {
       ...options,
+      body,
       headers,
       credentials: 'same-origin',
     });

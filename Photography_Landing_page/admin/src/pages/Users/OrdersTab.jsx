@@ -1,25 +1,110 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Calendar, CheckCircle2, Eye, IndianRupee, MapPin, Phone, UserCheck, UserPlus } from 'lucide-react';
-import { INITIAL_ORDERS } from '../../data/orders.js';
-import { PRODUCT_MANAGERS, RELATIONSHIP_MANAGERS } from '../../data/team.js';
-import useLocalStorage from '../../hooks/useLocalStorage.js';
 import SearchBar from '../../components/common/SearchBar.jsx';
 import FilterDropdown from '../../components/common/FilterDropdown.jsx';
 import StatusBadge from '../../components/common/StatusBadge.jsx';
 import Modal from '../../components/common/Modal.jsx';
+import { supabase } from '../../lib/supabaseClient.js';
+import { createAuthenticatedApiClient } from '../../../../shared/auth/apiClient.js';
+import { useRealtimeSubscription } from '../../../../shared/realtime/useRealtimeSubscription.js';
+import { REALTIME_TABLES } from '../../../../shared/realtime/realtimeConfig.js';
+
+const apiFetch = createAuthenticatedApiClient(async () => {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  return data?.session?.access_token || null;
+});
 
 export default function OrdersTab() {
-  const [orders, setOrders] = useLocalStorage('m9_user_orders', INITIAL_ORDERS);
-  const [rmList] = useLocalStorage('m9_relationship_managers', RELATIONSHIP_MANAGERS);
-  const [pmList] = useLocalStorage('m9_product_managers', PRODUCT_MANAGERS);
+  const [orders, setOrders] = useState([]);
+  const [rmList, setRmList] = useState([]);
+  const [pmList] = useState([]);
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState('All');
   const [viewOrder, setViewOrder] = useState(null);
   const [assignOrder, setAssignOrder] = useState(null);
-  const [selectedRmId, setSelectedRmId] = useState(rmList[0]?.id || '');
+  const [selectedRmId, setSelectedRmId] = useState('');
   const [assignNote, setAssignNote] = useState('');
   const [banner, setBanner] = useState('');
+
+  const loadAdminEvents = useCallback(async () => {
+    try {
+      const [enqRes, rmRes, prodOrdRes] = await Promise.all([
+        apiFetch('/api/admin/event-enquiries'),
+        apiFetch('/api/admin/rms'),
+        apiFetch('/api/admin/product-orders').catch(() => ({ orders: [] })),
+      ]);
+      const eventRows = (enqRes?.enquiries || []).map((e) => ({
+        id: e.id,
+        orderId: e.enquiry_number,
+        customerName: e.customer_name,
+        email: e.email,
+        phone: e.phone,
+        city: e.city || 'TBD',
+        eventType: e.event_type,
+        eventDate: e.event_date || 'Upcoming Date',
+        budget: e.budget_amount ? `₹${Number(e.budget_amount).toLocaleString('en-IN')}` : e.budget_tier || 'Pending',
+        venue: e.venue_name || 'Location TBD',
+        notes: e.special_requirements || '',
+        status: e.assignedRm ? 'Assigned' : e.status,
+        assignedRm: e.assignedRm,
+        syncedFrom: 'm9-booking',
+        createdAt: e.created_at || '',
+      }));
+      const productRows = (prodOrdRes?.orders || []).map((o) => {
+        const firstItem = (o.product_order_items || [])[0];
+        return {
+          id: o.id,
+          orderId: o.order_number || o.id,
+          customerName: o.customer_name || 'Customer',
+          email: o.email || '',
+          phone: o.phone || '',
+          city: o.shipping_address?.city || 'TBD',
+          eventType: firstItem?.product_name || 'Product Order',
+          eventDate: o.placed_at ? new Date(o.placed_at).toLocaleDateString('en-IN') : 'Recent',
+          budget: `₹${Number(o.total_amount || 0).toLocaleString('en-IN')}`,
+          venue: o.payment_status === 'Paid' ? 'Paid · PM Queue' : 'Pending Payment',
+          notes: firstItem?.specs || o.delivery_method || '',
+          status: o.fulfilment_status || 'Order placed',
+          assignedRm: null,
+          assignedPm: o.payment_status === 'Paid' ? { name: 'PM Queue' } : null,
+          syncedFrom: 'products',
+          createdAt: o.created_at || o.placed_at || '',
+        };
+      });
+      const merged = [...eventRows, ...productRows].sort(
+        (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+      );
+      setOrders(merged);
+      const rms = (rmRes?.rms || []).map((r) => ({
+        id: r.id,
+        name: r.full_name,
+        email: r.email,
+        region: r.region || 'General',
+      }));
+      setRmList(rms);
+    } catch (err) {
+      setBanner(err?.message || 'Unable to load event enquiries.');
+    }
+  }, []);
+
+  useEffect(() => {
+    loadAdminEvents();
+  }, [loadAdminEvents]);
+
+  useRealtimeSubscription({
+    supabase,
+    channelKey: 'admin-orders-tab',
+    scope: 'admin',
+    subscriptions: [
+      { table: REALTIME_TABLES.EVENT_ENQUIRIES },
+      { table: REALTIME_TABLES.RM_ASSIGNMENTS },
+      { table: REALTIME_TABLES.EVENT_BOOKINGS },
+      { table: REALTIME_TABLES.PRODUCT_ORDERS },
+    ],
+    onInvalidate: loadAdminEvents,
+  });
 
   const filtered = useMemo(() => {
     const query = q.trim().toLowerCase();
@@ -53,56 +138,29 @@ export default function OrdersTab() {
     }
   };
 
-  const confirmAssign = () => {
+  const confirmAssign = async () => {
     if (!assignOrder) return;
     const productOrder = isProductOrder(assignOrder);
-    const assignee = productOrder
-      ? pmList.find((p) => p.id === selectedRmId)
-      : rmList.find((r) => r.id === selectedRmId);
+    if (productOrder) return;
+    const assignee = rmList.find((r) => r.id === selectedRmId);
     if (!assignee) return;
 
-    const assignedAt = new Date().toLocaleDateString('en-IN', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    });
-
-    setOrders((prev) =>
-      prev.map((o) => {
-        if (o.id !== assignOrder.id) return o;
-        if (productOrder) {
-          return {
-            ...o,
-            status: 'Assigned',
-            assignedPm: {
-              id: assignee.id,
-              name: assignee.name,
-              assignedAt,
-              note: assignNote.trim(),
-            },
-          };
-        }
-        return {
-          ...o,
-          status: 'Assigned',
-          assignedRm: {
-            id: assignee.id,
-            name: assignee.name,
-            region: assignee.region || 'General',
-            assignedAt,
-            note: assignNote.trim(),
-          },
-        };
-      })
-    );
-
-    setBanner(
-      `Assigned ${assignOrder.customerName} (${assignOrder.orderId}) to ${assignee.name} (${
-        productOrder ? 'PM' : 'RM'
-      }).`
-    );
-    setAssignOrder(null);
-    setAssignNote('');
+    try {
+      await apiFetch(`/api/admin/event-enquiries/${assignOrder.id}/assign-rm`, {
+        method: 'POST',
+        body: JSON.stringify({
+          rmUserId: assignee.id,
+          region: assignee.region || 'General',
+          adminNote: assignNote.trim(),
+        }),
+      });
+      setBanner(`Assigned ${assignOrder.customerName} (${assignOrder.orderId}) to ${assignee.name} (RM).`);
+      setAssignOrder(null);
+      setAssignNote('');
+      await loadAdminEvents();
+    } catch (err) {
+      setBanner(err?.message || 'Failed to assign RM.');
+    }
   };
 
   return (

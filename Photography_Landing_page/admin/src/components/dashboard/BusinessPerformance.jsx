@@ -2,6 +2,9 @@ import { motion } from 'framer-motion';
 import { inr, num } from '../../utils/format.js';
 
 export default function BusinessPerformance({ items }) {
+  if (!items?.length) {
+    return <p className="py-6 text-center text-sm text-muted">No service category data recorded yet.</p>;
+  }
   return (
     <ul className="divide-y divide-cardBorder/60">
       {items.map((b, i) => (

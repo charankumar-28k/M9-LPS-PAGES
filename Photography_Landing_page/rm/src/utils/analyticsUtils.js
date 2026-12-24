@@ -1,4 +1,5 @@
 import { parseInrAmount } from './customerUtils';
+import { computePaymentSummary } from './verificationUtils';
 import { classifyFollowUp, getLocalDateStr, offsetDateStr } from './followUpUtils';
 
 /**
@@ -67,32 +68,38 @@ export function getMonthLabel(iso) {
 }
 
 export function computeVerifiedBookingFinancials(booking, verification, progressRecord) {
+  const paySummary = verification?.payment ? computePaymentSummary(verification.payment) : null;
   const totalPackage =
     Number(progressRecord?.totalPackageAmount) ||
-    Number(verification?.payment?.totalPackageAmount) ||
+    Number(paySummary?.total) ||
     parseInrAmount(booking?.bookingAmount);
 
-  // Verified advance from Customer Management or synced Booking Progress
-  const verifiedTxns = (verification?.payment?.transactions || []).filter(
-    (t) => t.verified && !t.rejected
-  );
-  const txnVerifiedAdvance = verifiedTxns.reduce(
-    (sum, t) => sum + (Number(t.amount) || 0),
-    0
-  );
-  const advanceReceived =
-    txnVerifiedAdvance > 0
-      ? txnVerifiedAdvance
-      : Number(progressRecord?.advanceAmount) ||
-        (booking?.status === 'Confirmed' || booking?.status === 'Completed'
-          ? parseInrAmount(booking?.advancePaid)
-          : 0);
+  const hasTxns = Array.isArray(verification?.payment?.transactions) && verification.payment.transactions.length > 0;
+  const verifiedFromTxns = Number(paySummary?.verifiedAmount || 0);
 
-  const additionalReceived = (progressRecord?.additionalPayments || [])
-    .filter((p) => p.verified)
-    .reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+  const advanceReceived = hasTxns
+    ? verifiedFromTxns
+    : Number(progressRecord?.advanceAmount) ||
+      (booking?.status === 'Confirmed' || booking?.status === 'Completed' || booking?.status === 'In Progress'
+        ? parseInrAmount(booking?.advancePaid)
+        : 0);
 
-  const totalReceived = advanceReceived + additionalReceived;
+  const additionalReceived = hasTxns
+    ? 0
+    : (progressRecord?.additionalPayments || [])
+        .filter((p) => p.verified)
+        .reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+
+  const isCompleted =
+    booking?.status === 'Completed' ||
+    Boolean(progressRecord?.stages?.delivered?.completed);
+
+  const rawReceived = advanceReceived + additionalReceived;
+  const totalReceived = isCompleted && totalPackage > 0
+    ? totalPackage
+    : totalPackage > 0
+      ? Math.min(totalPackage, rawReceived)
+      : rawReceived;
   const remainingBalance = Math.max(0, totalPackage - totalReceived);
 
   let paymentStatus = 'Payment Pending';

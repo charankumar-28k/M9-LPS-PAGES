@@ -72,10 +72,12 @@ const SECTION_META = [
 ];
 
 export default function FollowUpsPage() {
+  const [sectionTab, setSectionTab] = useState('All');
   const {
     followUps,
     enquiries,
     quotations,
+    bookings,
     getVerificationForEnquiry,
     markFollowUpDone,
     cancelFollowUp,
@@ -103,27 +105,80 @@ export default function FollowUpsPage() {
       ...enquiries
         .filter((e) => e.status === 'Approved' || e.status === 'Confirmed')
         .map((e) => e.id),
+      ...bookings.map((b) => b.enquiryId).filter(Boolean),
     ]);
 
-    return followUps
+    const mapped = followUps
       .filter((item) => approvedEnquiryIds.has(item.enquiryId))
       .map((item) => {
         const ver = getVerificationForEnquiry(item.enquiryId);
         const progress = computeVerificationProgress(ver);
+        const matchedBooking = bookings.find((b) => b.enquiryId === item.enquiryId);
         const isDone =
           item.status === 'Completed' ||
+          Boolean(matchedBooking) ||
           progress.isBookingConfirmed ||
           progress.isPaymentVerified;
+        const matchedEnq = enquiries.find(
+          (e) => e.id === item.enquiryId || (item.enquiryDbId && e.dbId === item.enquiryDbId)
+        );
         const effectiveItem = isDone && item.status !== 'Completed'
           ? { ...item, status: 'Completed' }
           : item;
         return {
           ...effectiveItem,
-          _bucket: isDone ? 'completed' : classifyFollowUp(effectiveItem, now),
+          _bucket: isDone
+            ? 'completed'
+            : classifyFollowUp(
+                { ...effectiveItem, eventDateIso: matchedEnq?.eventDateIso || effectiveItem.eventDateIso },
+                now
+              ),
         };
       })
       .filter((item) => item._bucket !== 'cancelled');
-  }, [followUps, quotations, enquiries, getVerificationForEnquiry]);
+
+    // Deduplicate by enquiryId so each assigned enquiry appears at most once in Customer Management
+    const byEnquiry = new Map();
+    for (const item of mapped) {
+      const key = item.enquiryId || item.id;
+      const prev = byEnquiry.get(key);
+      if (!prev) {
+        byEnquiry.set(key, item);
+      } else {
+        const prevScore = (prev._bucket === 'completed' ? 2 : 0) + (prev.dbId ? 1 : 0);
+        const nextScore = (item._bucket === 'completed' ? 2 : 0) + (item.dbId ? 1 : 0);
+        if (nextScore >= prevScore) {
+          byEnquiry.set(key, item);
+        }
+      }
+    }
+
+    // Ensure every confirmed/completed booking enquiry also appears even if no follow-up row was cached locally
+    for (const b of bookings) {
+      if (!b.enquiryId || byEnquiry.has(b.enquiryId)) continue;
+      const matchedEnq = enquiries.find((e) => e.id === b.enquiryId || e.dbId === b.enquiryDbId);
+      const matchedQuote = quotations.find((q) => q.enquiryId === b.enquiryId && q.status === 'Approved') || quotations.find((q) => q.enquiryId === b.enquiryId);
+      byEnquiry.set(b.enquiryId, {
+        id: `FUP-BKG-${b.id}`,
+        enquiryId: b.enquiryId,
+        enquiryDbId: b.enquiryDbId || matchedEnq?.dbId,
+        customer: b.customer || matchedEnq?.customer || 'Customer',
+        phone: matchedEnq?.phone || '',
+        email: matchedEnq?.email || '',
+        eventType: matchedEnq?.category || b.title || '',
+        scheduledDate: b.confirmedAt ? b.confirmedAt.slice(0, 10) : '',
+        scheduledTime: '11:00',
+        channel: 'Phone',
+        priority: matchedEnq?.priority || 'Medium',
+        status: 'Completed',
+        note: matchedQuote
+          ? `Quotation ${matchedQuote.quotationNumber || matchedQuote.id} approved (${matchedQuote.packageName}). Proceed with advance payment verification and booking checklist.`
+          : `Booking ${b.id} confirmed (${b.title}).`,
+        _bucket: 'completed',
+      });
+    }
+    return Array.from(byEnquiry.values());
+  }, [followUps, quotations, enquiries, bookings, getVerificationForEnquiry]);
 
   // Dynamic summary counts from actual records
   const summaryCounts = useMemo(() => {
@@ -308,10 +363,51 @@ export default function FollowUpsPage() {
         onViewModeChange={setViewMode}
       />
 
-      {/* List View: 4 Ordered Sections */}
+      {/* List View: Section Tabs + Ordered Sections */}
       {viewMode === 'list' ? (
-        <div className="flex flex-col gap-gutter-xl">
-          {orderedSections.map((sec) => {
+        <div className="flex flex-col gap-gutter-lg">
+          <div className="flex flex-wrap items-center gap-2">
+            {[
+              {
+                id: 'All',
+                label: `All (${
+                  groupedSections.today.length +
+                  groupedSections.overdue.length +
+                  groupedSections.upcoming.length +
+                  groupedSections.completed.length
+                })`,
+              },
+              { id: 'today', label: `Today's Follow-ups (${groupedSections.today.length})` },
+              { id: 'overdue', label: `Overdue (${groupedSections.overdue.length})` },
+              { id: 'upcoming', label: `Upcoming (${groupedSections.upcoming.length})` },
+              { id: 'completed', label: `Completed (${groupedSections.completed.length})` },
+            ].map((tab) => {
+              const active = sectionTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setSectionTab(tab.id)}
+                  className={`px-4 py-1.5 rounded-full text-[13px] font-semibold border transition-colors ${
+                    active
+                      ? tab.id === 'completed'
+                        ? 'bg-[#E5F5ED] border-[#2E9D70] text-[#176B42]'
+                        : tab.id === 'overdue'
+                        ? 'bg-[#FCE4E4] border-[#C45151] text-[#A83D3D]'
+                        : 'bg-[#F3E5D0] border-[#C5A46D] text-[#292929]'
+                      : 'bg-white border-[#EAE5DC] text-[#6B7280] hover:border-[#C5A46D] hover:text-[#292929]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {(sectionTab === 'All'
+            ? orderedSections
+            : orderedSections.filter((s) => s.key === sectionTab)
+          ).map((sec) => {
             const items = groupedSections[sec.key];
             const Icon = sec.icon;
             return (

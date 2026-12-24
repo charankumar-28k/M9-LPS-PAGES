@@ -70,22 +70,26 @@ export default function QuotationDetailModal({
             </h2>
           </div>
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white border border-[#EAE5DC] text-[12px] font-medium text-[#292929] hover:border-[#C5A46D]"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              Print
-            </button>
-            <button
-              type="button"
-              onClick={() => downloadQuotationDocument(quotation, enquiry)}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#F8F2E8] border border-[#C5A46D] text-[12px] font-semibold text-[#292929]"
-            >
-              <Download className="w-3.5 h-3.5 text-[#C5A46D]" />
-              Download PDF
-            </button>
+            {quotation.status !== 'Draft' && quotation.sentToDashboard !== false && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white border border-[#EAE5DC] text-[12px] font-medium text-[#292929] hover:border-[#C5A46D]"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  Print
+                </button>
+                <button
+                  type="button"
+                  onClick={() => downloadQuotationDocument(quotation, enquiry)}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#F8F2E8] border border-[#C5A46D] text-[12px] font-semibold text-[#292929]"
+                >
+                  <Download className="w-3.5 h-3.5 text-[#C5A46D]" />
+                  Download PDF
+                </button>
+              </>
+            )}
             <button
               type="button"
               onClick={onClose}

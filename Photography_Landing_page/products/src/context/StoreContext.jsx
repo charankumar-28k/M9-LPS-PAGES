@@ -1,4 +1,14 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { supabase } from '../lib/supabaseClient';
+import { createAuthenticatedApiClient } from '../../../shared/auth/apiClient';
+import { validateUploadFile } from '../../../shared/storage/fileValidation';
+import { uploadPrivateMedia } from '../../../shared/storage/mediaService';
+
+const storageApiFetch = createAuthenticatedApiClient(async () => {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  return data?.session?.access_token || null;
+});
 import { PRODUCTS } from '../data/products';
 import {
   buildStorefrontCategories,
@@ -422,22 +432,13 @@ export function StoreProvider({ children }) {
     };
 
     refresh();
-    const timer = window.setInterval(refresh, 6000);
     window.addEventListener('focus', refresh);
     window.addEventListener('storage', refreshFromLocal);
 
-    let channel = null;
-    if (typeof BroadcastChannel !== 'undefined') {
-      channel = new BroadcastChannel('m9_portal_sync_v1');
-      channel.onmessage = () => refresh();
-    }
-
     return () => {
       active = false;
-      window.clearInterval(timer);
       window.removeEventListener('focus', refresh);
       window.removeEventListener('storage', refreshFromLocal);
-      if (channel) channel.close();
     };
   }, []);
 
@@ -916,25 +917,46 @@ export function StoreProvider({ children }) {
   const addUploadedPhotos = useCallback(
     async (fileList, targetPid = null) => {
       const pid = String(targetPid || selectedProductId || 'p14');
-      const files = Array.from(fileList || []).filter(
-        (f) =>
-          f.type?.startsWith('image/') ||
-          /\.(png|jpe?g|webp|gif|avif|bmp|svg)$/i.test(f.name || '')
-      );
+      const files = Array.from(fileList || []);
       if (files.length === 0) return [];
+
+      const { data: sessionData } = supabase ? await supabase.auth.getSession() : { data: null };
+      const hasAuth = Boolean(sessionData?.session?.access_token);
 
       const processed = (
         await Promise.all(
           files.map(async (file, idx) => {
             try {
-              const dataUrl = await readFileAsOptimizedDataUrl(file);
-              if (!dataUrl) return null;
+              const check = await validateUploadFile(file, 'product_upload');
+              if (!check.valid) return null;
+              const previewUrl = typeof URL !== 'undefined' ? URL.createObjectURL(file) : '';
+              if (hasAuth) {
+                const asset = await uploadPrivateMedia({
+                  supabase,
+                  apiFetch: storageApiFetch,
+                  file,
+                  purpose: 'product_upload',
+                  entityId: pid,
+                });
+                return {
+                  id: asset?.id || `photo-${Date.now()}-${idx}`,
+                  mediaAssetId: asset?.id || null,
+                  storagePath: asset?.storage_path || null,
+                  bucket: asset?.bucket_name || 'customer-uploads',
+                  name: asset?.file_name || check.safeFileName,
+                  type: check.mimeType,
+                  size: check.byteSize,
+                  dataUrl: previewUrl,
+                  uploadedAt: new Date().toISOString(),
+                };
+              }
               return {
                 id: `photo-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
-                name: file.name || `photo-${idx + 1}.jpg`,
-                type: file.type || 'image/jpeg',
-                size: file.size || 0,
-                dataUrl,
+                name: check.safeFileName,
+                type: check.mimeType,
+                size: check.byteSize,
+                dataUrl: previewUrl,
+                pendingUpload: true,
                 uploadedAt: new Date().toISOString(),
               };
             } catch {

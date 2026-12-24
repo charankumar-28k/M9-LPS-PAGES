@@ -165,8 +165,8 @@ export function queueAdminSync(key, value) {
 export function ensureAdminSyncStarted() {
   if (started || typeof window === 'undefined') return;
   started = true;
-
-  pullAdminSync(true);
+  // Legacy global JSON polling disabled when Supabase Realtime is active
+  if (supabase) return;
 
   const ch = getChannel();
   if (ch) {

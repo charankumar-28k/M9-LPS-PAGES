@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { getDashboardPathForRole, useAuth } from '../../context/AuthContext';
-import { pullRmSync } from '../../services/syncClient';
 import ForgotPassword from './ForgotPassword';
 import loginBackgroundImg from '../../assets/login background.png';
 import logoImg from '../../assets/logo.png';
@@ -23,10 +22,6 @@ export default function Login() {
   const [formError, setFormError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
-
-  useEffect(() => {
-    pullRmSync(true);
-  }, []);
 
   useEffect(() => {
     const saved = getRememberedUser(portalTab);

@@ -1,5 +1,6 @@
-import ModulePage from '../Common/ModulePage.jsx';
+import { Navigate } from 'react-router-dom';
 
+// Team & Roles management is handled by UsersPage (/users)
 export default function RolesPage() {
-  return <ModulePage key="roles" moduleKey="roles" />;
+  return <Navigate to="/users" replace />;
 }

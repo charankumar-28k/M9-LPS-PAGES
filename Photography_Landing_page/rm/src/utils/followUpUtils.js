@@ -40,6 +40,14 @@ export function classifyFollowUp(item, now = new Date()) {
   }
 
   if (item.scheduledDate === todayStr) {
+    // Auto-created quotation-approval follow-ups for future events stay in Today's Follow-ups
+    if (
+      item.eventDateIso &&
+      item.eventDateIso > todayStr &&
+      String(item.note || '').includes('Proceed with advance payment verification')
+    ) {
+      return 'today';
+    }
     const scheduledDt = parseLocalDateTime(item.scheduledDate, item.scheduledTime);
     if (scheduledDt && scheduledDt.getTime() < now.getTime()) {
       return 'overdue';

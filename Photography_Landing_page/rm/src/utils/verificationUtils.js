@@ -2,10 +2,10 @@ import { parseInrAmount } from './customerUtils';
 import { getLocalDateStr } from './followUpUtils';
 
 export const MANUAL_CHECKLIST_ITEMS = [
-  { key: 'eventDetailsVerified', label: 'Customer and event details verified.' },
-  { key: 'termsConfirmed', label: 'Package and booking terms confirmed.' },
-  { key: 'advancePaymentReceived', label: 'Advance payment received and verified.' },
-  { key: 'finalBookingApproval', label: 'Final booking approval.' },
+  { key: 'eventDetailsVerified', label: 'User details received' },
+  { key: 'termsConfirmed', label: 'User confirmed event' },
+  { key: 'advancePaymentReceived', label: 'Advance received' },
+  { key: 'finalBookingApproval', label: 'Payment verified' },
 ];
 
 export const BOOKING_STATUS_BADGES = {
@@ -118,13 +118,25 @@ export function computePaymentSummary(payment) {
   const txns = Array.isArray(payment?.transactions) ? payment.transactions : [];
   const latestTxn = txns[0] || null;
 
-  const amountPaid = txns
-    .filter((t) => !t.rejected)
-    .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+  const activeTxns = txns.filter((t) => !t.rejected);
+  const advIdx = activeTxns.findIndex(
+    (t) => !['final', 'partial', 'booking_balance'].includes(t.paymentType)
+  );
+  const balIdx = activeTxns.findIndex((t) =>
+    ['final', 'partial', 'booking_balance'].includes(t.paymentType)
+  );
+  const latestAdvance = advIdx >= 0 ? activeTxns[advIdx] : null;
+  // Only add a balance payment if it was recorded more recently than the advance payment (or no advance exists)
+  const latestBalance =
+    balIdx >= 0 && (advIdx === -1 || balIdx < advIdx) ? activeTxns[balIdx] : null;
 
-  const verifiedAmount = txns
-    .filter((t) => t.verified && !t.rejected)
-    .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+  const amountPaid =
+    (latestAdvance ? Number(latestAdvance.amount) || 0 : 0) +
+    (latestBalance ? Number(latestBalance.amount) || 0 : 0);
+
+  const verifiedAmount =
+    (latestAdvance?.verified ? Number(latestAdvance.amount) || 0 : 0) +
+    (latestBalance?.verified ? Number(latestBalance.amount) || 0 : 0);
 
   const remainingBalance = Math.max(0, total - amountPaid);
 

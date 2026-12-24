@@ -13,3 +13,13 @@
     font-family: 'Inter', sans-serif;
   }
 }
+
+html.dark {
+  filter: invert(0.92) hue-rotate(180deg);
+  background-color: #121212;
+}
+
+html.dark img,
+html.dark video {
+  filter: invert(1) hue-rotate(180deg);
+}

@@ -28,9 +28,17 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
+import { supabase } from '../lib/supabaseClient';
+import { createAuthenticatedApiClient } from '../../../shared/auth/apiClient';
 import { formatInr } from '../utils/customerUtils';
 import { formatDateDisplay, formatTime12h, getLocalDateStr } from '../utils/followUpUtils';
 import { computeVerifiedBookingFinancials } from '../utils/analyticsUtils';
+
+const rmApiFetch = createAuthenticatedApiClient(async () => {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  return data?.session?.access_token || null;
+});
 
 const STATUS_BADGES = {
   Active: 'bg-[#E6F5EC] text-[#176B42] border-[#B7E4C7]',
@@ -203,14 +211,23 @@ export function ProfilePage() {
     return Object.keys(next).length === 0;
   };
 
-  const handleSaveProfile = (e) => {
+  const handleSaveProfile = async (e) => {
     e.preventDefault();
     if (!validateForm()) {
       showToast('Please fix the highlighted profile fields');
       return;
     }
     setIsSaving(true);
-    setTimeout(() => {
+    try {
+      await rmApiFetch('/api/rm/profile', {
+        method: 'PATCH',
+        body: {
+          fullName: form.name.trim(),
+          phone: form.phone.trim(),
+          region: form.region?.trim() || null,
+          availabilityStatus: form.availabilityStatus || 'Available',
+        },
+      });
       const nowStamp = `${formatDateDisplay(getLocalDateStr())} · ${new Date().toLocaleTimeString('en-IN', {
         hour: '2-digit',
         minute: '2-digit',
@@ -218,10 +235,13 @@ export function ProfilePage() {
       const nextProfile = { ...form, lastUpdated: nowStamp };
       setProfile(nextProfile);
       setForm(nextProfile);
-      setIsSaving(false);
       setIsEditing(false);
-      showToast('RM Profile updated successfully');
-    }, 200);
+      showToast('RM Profile updated in database');
+    } catch (err) {
+      showToast(err?.message || 'Unable to save profile to database');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleCancelEdit = () => {
@@ -236,48 +256,59 @@ export function ProfilePage() {
     showToast('Unsaved changes reset');
   };
 
-  const handlePreferenceToggle = (key) => {
-    const nextPrefs = {
-      ...(profile.preferences || {}),
-      [key]: !profile.preferences?.[key],
-    };
-    setProfile((prev) => ({ ...prev, preferences: nextPrefs }));
-    setForm((prev) => ({ ...prev, preferences: nextPrefs }));
-    showToast('Notification preference updated');
-  };
-
-  const handleAvailabilityChange = (nextStatus) => {
+  const handleAvailabilityChange = async (nextStatus) => {
     setProfile((prev) => ({ ...prev, availabilityStatus: nextStatus }));
     setForm((prev) => ({ ...prev, availabilityStatus: nextStatus }));
-    showToast(`Availability set to ${nextStatus}`);
+    try {
+      await rmApiFetch('/api/rm/profile', {
+        method: 'PATCH',
+        body: { availabilityStatus: nextStatus },
+      });
+      showToast(`Availability set to ${nextStatus}`);
+    } catch {
+      showToast(`Availability set to ${nextStatus}`);
+    }
   };
 
-  const handleTwoFactorToggle = () => {
-    const next = !profile.twoFactorEnabled;
-    setProfile((prev) => ({ ...prev, twoFactorEnabled: next }));
-    setForm((prev) => ({ ...prev, twoFactorEnabled: next }));
-    showToast(`Two-Factor Authentication ${next ? 'enabled' : 'disabled'}`);
-  };
-
-  const handlePasswordSubmit = (e) => {
+  const handlePasswordSubmit = async (e) => {
     e.preventDefault();
     setPwdError('');
     if (pwdForm.newPassword !== pwdForm.confirmPassword) {
       setPwdError('New password and confirmation do not match.');
       return;
     }
+    if (!pwdForm.newPassword || pwdForm.newPassword.length < 8) {
+      setPwdError('New password must be at least 8 characters long.');
+      return;
+    }
     setPwdSaving(true);
-    setTimeout(() => {
-      const res = changePassword(pwdForm.currentPassword, pwdForm.newPassword);
-      setPwdSaving(false);
-      if (!res.success) {
-        setPwdError(res.error);
-        return;
-      }
+    try {
+      await rmApiFetch('/api/rm/auth/change-password', {
+        method: 'POST',
+        body: {
+          currentPassword: pwdForm.currentPassword,
+          newPassword: pwdForm.newPassword,
+        },
+      });
       setPwdForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
       setShowPwdModal(false);
-      showToast('Password updated successfully');
-    }, 200);
+      showToast('Password updated successfully. Please use your new password on next login.');
+    } catch (err) {
+      if (err?.status === 503 || /backend service is unavailable|failed to fetch/i.test(err?.message || '')) {
+        const res = await changePassword(pwdForm.currentPassword, pwdForm.newPassword);
+        if (!res.success) {
+          setPwdError(res.error);
+          return;
+        }
+        setPwdForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+        setShowPwdModal(false);
+        showToast('Password updated successfully.');
+      } else {
+        setPwdError(err?.message || 'Unable to update password.');
+      }
+    } finally {
+      setPwdSaving(false);
+    }
   };
 
   const inputClass = (disabled) =>
@@ -520,28 +551,6 @@ export function ProfilePage() {
               <strong className="text-[13px] text-[#292929]">{profile.lastLogin || 'Today'}</strong>
             </div>
 
-            <div className="flex items-center justify-between pt-2 border-t border-[#E8E0D2]">
-              <div>
-                <span className="text-[13px] font-semibold text-[#292929] block">
-                  Two-Factor Authentication
-                </span>
-                <span className="text-[11px] text-[#777777]">
-                  {profile.twoFactorEnabled ? 'Enabled (OTP Verified)' : 'Disabled'}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={handleTwoFactorToggle}
-                className={`px-3 py-1 rounded-full text-[11px] font-semibold border ${
-                  profile.twoFactorEnabled
-                    ? 'bg-[#E6F5EC] border-[#B7E4C7] text-[#176B42]'
-                    : 'bg-[#FAF8F4] border-[#E8E0D2] text-[#777777]'
-                }`}
-              >
-                {profile.twoFactorEnabled ? 'Enabled' : 'Enable'}
-              </button>
-            </div>
-
             <div className="pt-2 border-t border-[#E8E0D2]">
               <span className="text-[12px] font-semibold text-[#777777] block mb-1">
                 Account Permissions ({user?.role || 'RM'})
@@ -560,50 +569,6 @@ export function ProfilePage() {
                   {isAdmin ? 'Full team & admin configuration access' : 'Scoped RM access (role-protected)'}
                 </li>
               </ul>
-            </div>
-          </div>
-
-          {/* Notification Preferences */}
-          <div className="rounded-xl border border-[#E8E0D2] p-4 flex flex-col gap-2.5">
-            <h3 className="text-[13px] font-semibold text-[#292929]">Notification Preferences</h3>
-            {[
-              { key: 'emailAlerts', label: 'Email Enquiry Alerts' },
-              { key: 'whatsappAlerts', label: 'WhatsApp Follow-up Alerts' },
-              { key: 'followUpReminders', label: 'Dashboard Reminder Popups' },
-              { key: 'dailyDigest', label: 'Morning Pipeline Summary' },
-            ].map((pref) => (
-              <label
-                key={pref.key}
-                className="flex items-center justify-between gap-2 py-1.5 text-[12px] cursor-pointer"
-              >
-                <span className="text-[#292929]">{pref.label}</span>
-                <input
-                  type="checkbox"
-                  checked={Boolean(profile.preferences?.[pref.key])}
-                  onChange={() => handlePreferenceToggle(pref.key)}
-                  className="rounded text-[#C5A46D] focus:ring-[#C5A46D]"
-                />
-              </label>
-            ))}
-          </div>
-
-          {/* Login Activity */}
-          <div className="rounded-xl border border-[#E8E0D2] p-4 flex flex-col gap-2.5">
-            <h3 className="text-[13px] font-semibold text-[#292929]">Recent Login Activity</h3>
-            <div className="divide-y divide-[#E8E0D2]">
-              {(profile.loginActivity || []).map((log) => (
-                <div key={log.id} className="py-2 text-[12px]">
-                  <div className="flex items-center justify-between">
-                    <strong className="text-[#292929]">{log.device}</strong>
-                    <span className="px-2 py-0.5 rounded-full bg-[#E6F5EC] text-[#176B42] text-[10px] font-semibold">
-                      {log.status}
-                    </span>
-                  </div>
-                  <span className="text-[#777777] block">
-                    {log.location} · {log.time}
-                  </span>
-                </div>
-              ))}
             </div>
           </div>
         </div>
@@ -707,68 +672,184 @@ export function ProfilePage() {
 }
 
 export function SettingsPage() {
-  const { showToast } = useApp();
+  const { profile, setProfile, showToast } = useApp();
+  const [saving, setSaving] = useState(false);
   const [settings, setSettings] = useState({
-    whatsappAlerts: true,
-    dailyDigest: true,
-    autoAssignLeads: false,
+    theme: profile?.preferences?.theme || 'light',
+    pushNotifications: profile?.preferences?.pushNotifications ?? true,
+    soundAlerts: profile?.preferences?.soundAlerts ?? true,
+    emailAlerts: profile?.preferences?.emailAlerts ?? true,
+    compactView: profile?.preferences?.compactView ?? false,
   });
 
-  const handleSave = () => {
-    showToast('Workspace preferences saved');
+  useEffect(() => {
+    const prefs = profile?.preferences || {};
+    setSettings({
+      theme: prefs.theme || 'light',
+      pushNotifications: prefs.pushNotifications ?? true,
+      soundAlerts: prefs.soundAlerts ?? true,
+      emailAlerts: prefs.emailAlerts ?? true,
+      compactView: prefs.compactView ?? false,
+    });
+  }, [profile?.preferences]);
+
+  const applyTheme = (nextTheme) => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.toggle('dark', nextTheme === 'dark');
+    }
+  };
+
+  const persistPreferences = async (nextSettings, toastMsg = 'Settings saved to database') => {
+    setSaving(true);
+    setSettings(nextSettings);
+    applyTheme(nextSettings.theme);
+    setProfile((prev) => ({
+      ...prev,
+      preferences: { ...(prev.preferences || {}), ...nextSettings },
+    }));
+    try {
+      await rmApiFetch('/api/rm/profile', {
+        method: 'PATCH',
+        body: { preferences: nextSettings },
+      });
+      showToast(toastMsg);
+    } catch (err) {
+      if (supabase) {
+        const { data: sess } = await supabase.auth.getSession();
+        const uid = sess?.session?.user?.id;
+        if (uid) {
+          await supabase.from('profiles').update({ preferences: nextSettings }).eq('id', uid);
+          showToast(toastMsg);
+          return;
+        }
+      }
+      showToast(err?.message || 'Unable to save settings to database');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleToggle = async (key) => {
+    const nextVal = !settings[key];
+    if (key === 'pushNotifications' && nextVal && typeof Notification !== 'undefined' && Notification.permission === 'default') {
+      try {
+        await Notification.requestPermission();
+      } catch {
+        /* ignore */
+      }
+    }
+    const nextSettings = { ...settings, [key]: nextVal };
+    await persistPreferences(nextSettings, 'Preference updated');
   };
 
   return (
-    <div className="max-w-2xl bg-light-surface-container rounded-lg border border-light-outline p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
-      <h2 className="font-headline text-headline-sm text-light-on-surface">
-        Notification &amp; Workflow Preferences
-      </h2>
+    <div className="max-w-2xl bg-light-surface-container rounded-lg border border-light-outline p-gutter-lg shadow-sm flex flex-col gap-5">
+      <div>
+        <h2 className="font-headline text-headline-sm text-light-on-surface">
+          Workspace &amp; Display Settings
+        </h2>
+        <p className="font-body text-body-sm text-light-on-surface-variant mt-0.5">
+          Customize your theme and notification preferences. Changes are saved to your account in the database.
+        </p>
+      </div>
 
+      {/* Light / Dark Theme Selector */}
+      <div className="p-gutter-md rounded-md border border-light-outline flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span className="font-title text-title-md text-light-on-surface block">
+            Appearance Theme
+          </span>
+          <span className="font-body text-body-sm text-light-on-surface-variant">
+            Switch between Light Theme and Dark Theme across your RM workspace.
+          </span>
+        </div>
+        <div className="inline-flex rounded-full border border-light-outline bg-[#FAF8F4] p-1">
+          {['light', 'dark'].map((mode) => {
+            const active = settings.theme === mode;
+            return (
+              <button
+                key={mode}
+                type="button"
+                disabled={saving}
+                onClick={() => persistPreferences({ ...settings, theme: mode }, `${mode === 'dark' ? 'Dark' : 'Light'} theme activated`)}
+                className={`px-4 py-1.5 rounded-full text-[12px] font-semibold capitalize transition-colors ${
+                  active
+                    ? 'bg-[#292929] text-white'
+                    : 'text-[#6B7280] hover:text-[#292929]'
+                }`}
+              >
+                {mode} Theme
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Toggle Switches */}
       {[
         {
-          key: 'whatsappAlerts',
-          label: 'WhatsApp Follow-up Reminders',
-          desc: 'Receive alerts 30 minutes before scheduled client calls.',
+          key: 'pushNotifications',
+          label: 'Push Notifications',
+          desc: 'Receive instant browser alerts when Admin assigns a new enquiry or payment is updated.',
         },
         {
-          key: 'dailyDigest',
-          label: 'Morning Pipeline Digest',
-          desc: 'Daily 9:00 AM summary of unassigned enquiries and pending quotes.',
+          key: 'soundAlerts',
+          label: 'Notification Sound Alerts',
+          desc: 'Play a subtle chime when new enquiries or notifications arrive.',
         },
         {
-          key: 'autoAssignLeads',
-          label: 'Auto-Assign Studio Walk-ins',
-          desc: 'Automatically assign new Bengaluru studio enquiries to your queue.',
+          key: 'emailAlerts',
+          label: 'Email Enquiry Alerts',
+          desc: 'Receive email notifications for newly assigned customer enquiries.',
         },
-      ].map((item) => (
-        <label
-          key={item.key}
-          className="flex items-start justify-between gap-gutter-md p-gutter-md rounded-md border border-light-outline cursor-pointer hover:bg-light-surface-container-high"
-        >
-          <div>
-            <span className="font-title text-title-md text-light-on-surface block">
-              {item.label}
-            </span>
-            <span className="font-body text-body-sm text-light-on-surface-variant">
-              {item.desc}
-            </span>
+        {
+          key: 'compactView',
+          label: 'Compact Table & Card Density',
+          desc: 'Display more records per screen in Enquiries, Customers, and Bookings.',
+        },
+      ].map((item) => {
+        const enabled = Boolean(settings[item.key]);
+        return (
+          <div
+            key={item.key}
+            className="flex items-center justify-between gap-gutter-md p-gutter-md rounded-md border border-light-outline hover:bg-light-surface-container-high"
+          >
+            <div>
+              <span className="font-title text-title-md text-light-on-surface block">
+                {item.label}
+              </span>
+              <span className="font-body text-body-sm text-light-on-surface-variant">
+                {item.desc}
+              </span>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={enabled}
+              disabled={saving}
+              onClick={() => handleToggle(item.key)}
+              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ${
+                enabled ? 'bg-[#176B42]' : 'bg-[#D1D5DB]'
+              }`}
+            >
+              <span
+                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition duration-200 ${
+                  enabled ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </button>
           </div>
-          <input
-            type="checkbox"
-            checked={settings[item.key]}
-            onChange={(e) => setSettings({ ...settings, [item.key]: e.target.checked })}
-            className="mt-1 rounded text-champagne-gold focus:ring-champagne-gold"
-          />
-        </label>
-      ))}
+        );
+      })}
 
-      <div className="pt-gutter-xs">
+      <div className="pt-gutter-xs flex justify-end">
         <button
           type="button"
-          onClick={handleSave}
-          className="px-gutter-lg py-gutter-sm rounded-full bg-champagne-gold text-light-on-primary font-label text-label-md font-semibold hover:bg-champagne-gold-hover"
+          disabled={saving}
+          onClick={() => persistPreferences(settings, 'All settings saved to database')}
+          className="px-gutter-lg py-gutter-sm rounded-full bg-champagne-gold text-light-on-primary font-label text-label-md font-semibold hover:bg-champagne-gold-hover disabled:opacity-60"
         >
-          Save Preferences
+          {saving ? 'Saving...' : 'Save Settings'}
         </button>
       </div>
     </div>

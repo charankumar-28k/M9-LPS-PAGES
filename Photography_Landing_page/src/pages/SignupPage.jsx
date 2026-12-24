@@ -7,11 +7,13 @@ import { mapAuthErrorMessage } from '../../shared/auth/supabaseAuth';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function SignupPage({ journey, onBackHome, onNavigateLogin, onSignupSuccess }) {
+  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [countryCode, setCountryCode] = useState('+91');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
 
+  const [nameError, setNameError] = useState('');
   const [emailError, setEmailError] = useState('');
   const [phoneError, setPhoneError] = useState('');
   const [passwordError, setPasswordError] = useState('');
@@ -20,16 +22,19 @@ export default function SignupPage({ journey, onBackHome, onNavigateLogin, onSig
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const trimmedName = fullName.trim();
     const trimmedEmail = email.trim().toLowerCase();
+    const validName = trimmedName.length >= 2;
     const validEmail = EMAIL_RE.test(trimmedEmail);
     const validPhone = phone.replace(/\D/g, '').length >= 7;
     const validPw = password.trim().length >= 8;
 
+    setNameError(validName ? '' : 'Please enter your full name.');
     setEmailError(validEmail ? '' : 'Please enter a valid email address.');
     setPhoneError(validPhone ? '' : 'Please enter a valid phone number.');
     setPasswordError(validPw ? '' : 'Password must be at least 8 characters.');
 
-    if (!validEmail || !validPhone || !validPw) {
+    if (!validName || !validEmail || !validPhone || !validPw) {
       setBannerError('Please review the highlighted fields below and try again.');
       return;
     }
@@ -47,7 +52,7 @@ export default function SignupPage({ journey, onBackHome, onNavigateLogin, onSig
         email: trimmedEmail,
         password,
         options: {
-          data: { phone: fullPhone },
+          data: { full_name: trimmedName, phone: fullPhone },
           emailRedirectTo: `${window.location.origin}/?auth=login`,
         },
       });
@@ -62,6 +67,23 @@ export default function SignupPage({ journey, onBackHome, onNavigateLogin, onSig
       if (!data?.session) {
         setBannerError('Verification email sent. Please verify your email address, then sign in.');
         return;
+      }
+      // Persist full_name and phone to public.profiles via backend (with Supabase fallback)
+      try {
+        const res = await fetch('/api/customer/profile', {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${data.session.access_token}`,
+          },
+          body: JSON.stringify({ fullName: trimmedName, phone: fullPhone }),
+        });
+        if (!res.ok) throw new Error('backend unavailable');
+      } catch {
+        await supabase
+          .from('profiles')
+          .update({ full_name: trimmedName, phone: fullPhone })
+          .eq('id', data.user.id);
       }
       if (onSignupSuccess) onSignupSuccess(data.user?.email || trimmedEmail, data.session);
     } catch (err) {
@@ -86,6 +108,24 @@ export default function SignupPage({ journey, onBackHome, onNavigateLogin, onSig
         <ErrorBanner message={bannerError} />
 
         <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4 sm:gap-5">
+          <div className="flex flex-col gap-1.5 w-full">
+            <label htmlFor="signup-name" className="font-body text-label-md text-dark-roast-charcoal">
+              <span>Full Name</span>
+            </label>
+            <input
+              id="signup-name"
+              type="text"
+              autoComplete="name"
+              placeholder="Enter your full name"
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              className={`auth-fill-input w-full min-h-[48px] px-3.5 py-3 rounded-lg bg-pure-white border shadow-sm text-body-md text-dark-roast-charcoal placeholder:text-warm-chestnut-brown/60 focus:border-antique-ochre-gold focus:ring-2 focus:ring-antique-ochre-gold/30 focus:outline-none ${
+                nameError ? 'border-red-500' : 'border-white/90'
+              }`}
+            />
+            {nameError && <span className="text-[12px] text-red-600">{nameError}</span>}
+          </div>
+
           <EmailField
             id="signup-email"
             value={email}

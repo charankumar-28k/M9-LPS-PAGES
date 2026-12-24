@@ -2,11 +2,57 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { USER_AVATAR } from '../DashboardLayout';
 import CustomerAvatar from '../components/CustomerAvatar';
 import { useSharedCustomerProfile } from '../../shared/customerProfileStore';
-import { useSyncedDashboardData, getRecentActivity } from '../syncedStore';
+import { supabase } from '../../lib/supabaseClient';
+import { createAuthenticatedApiClient } from '../../../shared/auth/apiClient';
+
+const apiFetch = createAuthenticatedApiClient(async () => {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  return data?.session?.access_token || null;
+});
+
+function buildRecentActivity(orders = [], enquiries = [], limit = 4) {
+  const items = [];
+  for (const o of orders) {
+    items.push({
+      id: `order-${o.id}`,
+      title: o.order_number || 'Product Order',
+      subtitle: `${o.fulfilment_status || 'Order placed'} · ₹${Number(o.total_amount || 0).toLocaleString('en-IN')}`,
+      date: o.placed_at || o.created_at || '',
+      target: 'orders',
+    });
+  }
+  for (const e of enquiries) {
+    items.push({
+      id: `enq-${e.id}`,
+      title: e.event_name || e.enquiry_number || 'Event Enquiry',
+      subtitle: e.status || 'New',
+      date: e.created_at || '',
+      target: 'enquiries',
+    });
+  }
+  return items
+    .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0))
+    .slice(0, limit);
+}
 
 export default function ProfilePage({ onNavigate }) {
   const { profile, updateProfile } = useSharedCustomerProfile();
-  const { enquiries, orders } = useSyncedDashboardData();
+  const [enquiries, setEnquiries] = useState([]);
+  const [orders, setOrders] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      apiFetch('/api/customer/event-enquiries').catch(() => ({ enquiries: [] })),
+      apiFetch('/api/customer/product-orders').catch(() => ({ orders: [] })),
+    ]).then(([enqRes, ordRes]) => {
+      if (!active) return;
+      setEnquiries(enqRes?.enquiries || []);
+      setOrders(ordRes?.orders || []);
+    });
+    return () => { active = false; };
+  }, []);
 
   const [fullName, setFullName] = useState(profile.fullName);
   const [phone, setPhone] = useState(profile.phone);
@@ -28,7 +74,7 @@ export default function ProfilePage({ onNavigate }) {
     city !== profile.city;
 
   const recentActivity = useMemo(
-    () => getRecentActivity(orders, enquiries, 4),
+    () => buildRecentActivity(orders, enquiries, 4),
     [orders, enquiries],
   );
 
@@ -56,7 +102,7 @@ export default function ProfilePage({ onNavigate }) {
     return nextErrors;
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     const nextErrors = validate();
     if (Object.keys(nextErrors).length > 0) {
@@ -65,16 +111,27 @@ export default function ProfilePage({ onNavigate }) {
     }
     setErrors({});
     setSaving(true);
-    setTimeout(() => {
+    try {
+      await apiFetch('/api/customer/profile', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          fullName: fullName.trim(),
+          phone: phone.trim(),
+          city: city.trim(),
+        }),
+      });
       updateProfile({
         fullName: fullName.trim(),
         phone: phone.trim(),
         city: city.trim(),
       });
-      setSaving(false);
       setSavedMsg('Profile changes saved successfully.');
       setTimeout(() => setSavedMsg(''), 3000);
-    }, 200);
+    } catch (err) {
+      setErrors({ fullName: err?.message || 'Unable to save profile.' });
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleCancel = () => {

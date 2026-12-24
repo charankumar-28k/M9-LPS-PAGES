@@ -125,15 +125,48 @@ export function AuthProvider({ children }) {
         return { success: false, error: 'Authentication service is unavailable.' };
       }
 
-      const normalized = String(identifier || '').trim().toLowerCase();
-      if (!normalized || !password) {
-        return { success: false, error: 'Email and password are required.' };
+      const rawIdentifier = String(identifier || '').trim();
+      if (!rawIdentifier || !password) {
+        return { success: false, error: 'Email or employee ID and password are required.' };
       }
 
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: normalized,
-        password,
-      });
+      let data = null;
+      let error = null;
+
+      if (rawIdentifier.includes('@')) {
+        const res = await supabase.auth.signInWithPassword({
+          email: rawIdentifier.toLowerCase(),
+          password,
+        });
+        data = res.data;
+        error = res.error;
+      } else {
+        try {
+          const resp = await fetch('/api/rm/auth/login-with-id', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ identifier: rawIdentifier, password }),
+          });
+          const payload = await resp.json().catch(() => ({}));
+          if (!resp.ok || !payload?.session?.access_token) {
+            return {
+              success: false,
+              error: payload?.error || 'Invalid credentials.',
+            };
+          }
+          const sessionRes = await supabase.auth.setSession({
+            access_token: payload.session.access_token,
+            refresh_token: payload.session.refresh_token,
+          });
+          data = sessionRes.data;
+          error = sessionRes.error;
+        } catch {
+          return {
+            success: false,
+            error: 'Authentication server is unavailable. Please try again.',
+          };
+        }
+      }
 
       if (error || !data?.session?.user) {
         return {
@@ -207,6 +240,17 @@ export function AuthProvider({ children }) {
     setUser(null);
     try {
       localStorage.removeItem(SESSION_STORAGE_KEY);
+      [
+        'memories9_enquiries_v1',
+        'memories9_customers_v1',
+        'memories9_followups_v1',
+        'memories9_quotations_v1',
+        'memories9_bookings_v1',
+        'memories9_communications_v1',
+        'memories9_tasks_v1',
+        'memories9_booking_progress_v1',
+        'memories9_notifications_v1',
+      ].forEach((k) => localStorage.removeItem(k));
     } catch {
       /* ignore */
     }

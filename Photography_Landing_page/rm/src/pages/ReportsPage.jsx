@@ -164,8 +164,9 @@ export default function ReportsPage() {
       : enquiries.filter(
           (e) =>
             !e.assignedTo ||
-            e.assignedTo === user?.name ||
-            e.assignedTo === profile.name
+            (e.assignedToId && user?.id && e.assignedToId === user.id) ||
+            String(e.assignedTo).toLowerCase() === String(user?.name || '').toLowerCase() ||
+            String(e.assignedTo).toLowerCase() === String(profile.name || '').toLowerCase()
         );
 
     return base.filter((e) => {

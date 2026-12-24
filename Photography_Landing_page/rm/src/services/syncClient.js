@@ -89,11 +89,15 @@ const apiFetch = createAuthenticatedApiClient(async () => {
   return data?.session?.access_token || null;
 });
 
+let syncBackendOffline = true;
+
 export async function pullRmSync(force = false) {
+  if (syncBackendOffline) return;
   try {
     const query = !force && lastRevision > 0 ? `?sinceRev=${lastRevision}` : '';
     const data = await apiFetch(`/api/rm/sync${query}`, { cache: 'no-store' });
     if (data?.offline) {
+      syncBackendOffline = true;
       if (pollTimer) {
         clearInterval(pollTimer);
         pollTimer = null;
@@ -104,7 +108,8 @@ export async function pullRmSync(force = false) {
       applyRemoteSnapshot(data);
     }
   } catch (err) {
-    if (err?.status === 401 || err?.status === 403 || err?.status === 410) {
+    if (err?.status === 401 || err?.status === 403 || err?.status === 410 || err?.status === 503) {
+      syncBackendOffline = true;
       if (pollTimer) {
         clearInterval(pollTimer);
         pollTimer = null;
@@ -119,6 +124,14 @@ async function flushRmPatch() {
   flushTimer = null;
 
   if (Object.keys(patch).length === 0) return;
+  if (syncBackendOffline) {
+    getChannel()?.postMessage({
+      origin: 'rm_portal',
+      revision: Date.now(),
+      keys: Object.keys(patch),
+    });
+    return;
+  }
 
   try {
     const data = await apiFetch('/api/rm/sync', {
@@ -134,7 +147,10 @@ async function flushRmPatch() {
       });
       return;
     }
-  } catch {
+  } catch (err) {
+    if (err?.status === 410 || err?.status === 503) {
+      syncBackendOffline = true;
+    }
     // Fall back to local BroadcastChannel
   }
 
@@ -154,6 +170,8 @@ export function queueRmSync(key, value) {
 
 export function ensureRmSyncStarted(onSliceChange) {
   if (typeof window === 'undefined') return () => {};
+  // Legacy global JSON polling disabled when Supabase Realtime is active
+  if (supabase) return () => {};
 
   if (!started) {
     started = true;

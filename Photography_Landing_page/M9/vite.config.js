@@ -1,17 +1,17 @@
-import http from 'node:http';
-import { defineConfig } from 'vite';
-import react from '@vitejs/plugin-react';
-import { geminiChatVitePlugin } from '../api/viteChatPlugin.js';
+import http from 'node:http'
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+import { geminiChatVitePlugin } from '../api/viteChatPlugin.js'
 
 function offlineSafeApiProxyPlugin(targets) {
   return {
     name: 'offline-safe-api-proxy',
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
-        const match = targets.find((t) => req.url?.startsWith(t.prefix));
+        const match = targets.find((t) => req.url?.startsWith(t.prefix))
         if (!match) {
-          next();
-          return;
+          next()
+          return
         }
 
         const proxyReq = http.request(
@@ -23,22 +23,22 @@ function offlineSafeApiProxyPlugin(targets) {
             headers: { ...req.headers, host: `127.0.0.1:${match.port}` },
           },
           (proxyRes) => {
-            res.writeHead(proxyRes.statusCode || 200, proxyRes.headers);
-            proxyRes.pipe(res);
+            res.writeHead(proxyRes.statusCode || 200, proxyRes.headers)
+            proxyRes.pipe(res)
           }
-        );
+        )
 
         proxyReq.on('error', () => {
           if (!res.headersSent) {
-            res.writeHead(200, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ ok: false, offline: true, unchanged: true }));
+            res.writeHead(503, { 'Content-Type': 'application/json' })
+            res.end(JSON.stringify({ error: 'Backend service is unavailable.' }))
           }
-        });
+        })
 
-        req.pipe(proxyReq);
-      });
+        req.pipe(proxyReq)
+      })
     },
-  };
+  }
 }
 
 export default defineConfig({
@@ -48,6 +48,8 @@ export default defineConfig({
     geminiChatVitePlugin(),
     offlineSafeApiProxyPlugin([
       { prefix: '/api/admin', port: 4101 },
+      { prefix: '/api/events', port: 4101 },
+      { prefix: '/api/customer', port: 4101 },
       { prefix: '/api/rm', port: 4102 },
     ]),
   ],
@@ -56,4 +58,4 @@ export default defineConfig({
       plugins: [],
     },
   },
-});
+})

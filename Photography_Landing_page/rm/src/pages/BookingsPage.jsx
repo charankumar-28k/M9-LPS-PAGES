@@ -33,7 +33,7 @@ export default function BookingsPage() {
   const { confirmedBookings, completedBookings } = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const matching = bookings.filter((b) => {
-      if (b.status !== 'Confirmed' && b.status !== 'Completed') return false;
+      if (b.status !== 'Confirmed' && b.status !== 'In Progress' && b.status !== 'Completed') return false;
       if (!q) return true;
       return (
         b.id.toLowerCase().includes(q) ||
@@ -90,12 +90,13 @@ export default function BookingsPage() {
       quotations.find((q) => q.enquiryId === b.enquiryId) ||
       null;
     const prog = getBookingProgress(b.id);
-    const additionalVerified = (prog?.additionalPayments || [])
-      .filter((p) => p.verified)
-      .reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+    const latestVerifiedAdditional = (prog?.additionalPayments || []).find((p) => p.verified);
+    const additionalVerified = latestVerifiedAdditional ? Number(latestVerifiedAdditional.amount) || 0 : 0;
     const totalAmt = prog?.totalPackageAmount || 0;
     const advanceAmt = prog?.advanceAmount || 0;
-    const remainingAmt = Math.max(0, totalAmt - (advanceAmt + additionalVerified));
+    const rawPaid = advanceAmt + additionalVerified;
+    const finalPaidAmt = totalAmt > 0 ? Math.min(totalAmt, rawPaid) : rawPaid;
+    const remainingAmt = Math.max(0, totalAmt - finalPaidAmt);
     const assignedRm = b.assignedRm || enquiry?.assignedTo || 'Ananya Verma';
     const approvedPackage =
       b.packageName || quotation?.packageName || `${enquiry?.category || 'Studio'} Package`;
@@ -160,11 +161,23 @@ export default function BookingsPage() {
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-gutter-sm border-t border-[#EAE5DC]">
           <div className="text-[12px] text-[#888888] tabular-nums">
-            Total: <strong className="text-[#292929]">{formatInr(totalAmt)}</strong> · Adv:{' '}
-            <strong className="text-[#176B42]">{formatInr(advanceAmt)}</strong> · Bal:{' '}
-            <strong className={remainingAmt === 0 ? 'text-[#176B42]' : 'text-[#C45151]'}>
-              {formatInr(remainingAmt)}
-            </strong>
+            {isCompleted ? (
+              <>
+                Total Amount: <strong className="text-[#292929]">{formatInr(totalAmt)}</strong> · Final Paid Amount:{' '}
+                <strong className="text-[#176B42]">{formatInr(finalPaidAmt)}</strong> · Balance:{' '}
+                <strong className={remainingAmt === 0 ? 'text-[#176B42]' : 'text-[#C45151]'}>
+                  {formatInr(remainingAmt)}
+                </strong>
+              </>
+            ) : (
+              <>
+                Total: <strong className="text-[#292929]">{formatInr(totalAmt)}</strong> · Adv:{' '}
+                <strong className="text-[#176B42]">{formatInr(advanceAmt)}</strong> · Bal:{' '}
+                <strong className={remainingAmt === 0 ? 'text-[#176B42]' : 'text-[#C45151]'}>
+                  {formatInr(remainingAmt)}
+                </strong>
+              </>
+            )}
           </div>
           <div className="flex items-center gap-1.5">
             <button

@@ -1,4 +1,7 @@
 import { parseInrAmount } from './customerUtils';
+import { supabase } from '../lib/supabaseClient';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function sanitizePdfText(value) {
   return String(value ?? '')
@@ -71,8 +74,40 @@ export function computeQuotationPricingForPdf(q) {
  * Generates a valid single/multi-section PDF document for a quotation
  * and triggers a browser download as `<QTN-ID>-<Customer>.pdf`.
  */
-export function downloadQuotationPdf(quotation, enquiry = null) {
+export async function downloadQuotationPdf(quotation, enquiry = null) {
   if (!quotation) return;
+  const qUuid = UUID_RE.test(String(quotation.dbId || ''))
+    ? quotation.dbId
+    : UUID_RE.test(String(quotation.id || ''))
+      ? quotation.id
+      : null;
+
+  if (qUuid && supabase) {
+    try {
+      const { data } = await supabase.auth.getSession();
+      const token = data?.session?.access_token;
+      if (token) {
+        const res = await fetch(`/api/rm/quotations/${qUuid}/pdf`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (res.ok) {
+          const blob = await res.blob();
+          const blobUrl = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = blobUrl;
+          link.setAttribute('download', `${quotation.quotationNumber || quotation.id || 'Quotation'}.pdf`);
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          URL.revokeObjectURL(blobUrl);
+          return;
+        }
+      }
+    } catch {
+      // Fall back to client-side PDF generation when backend is offline
+    }
+  }
+
   const pricing = computeQuotationPricingForPdf(quotation);
   const services = Array.isArray(quotation.servicesIncluded)
     ? quotation.servicesIncluded

@@ -1,5 +1,14 @@
-import React, { useState } from 'react';
-import { useSyncedDashboardData } from '../syncedStore';
+import React, { useCallback, useEffect, useState } from 'react';
+import { supabase } from '../../lib/supabaseClient';
+import { createAuthenticatedApiClient } from '../../../shared/auth/apiClient';
+import { useRealtimeSubscription } from '../../../shared/realtime/useRealtimeSubscription';
+import { REALTIME_TABLES } from '../../../shared/realtime/realtimeConfig';
+
+const apiFetch = createAuthenticatedApiClient(async () => {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  return data?.session?.access_token || null;
+});
 
 const PRODUCT_STAGES = [
   'Order placed',
@@ -14,59 +23,55 @@ const PRODUCT_STAGES = [
   'Delivered',
 ];
 
-// Clearly identified mock data for product orders
-const MOCK_ORDERS = [
-  {
-    id: 'ORD-2026-0841',
-    title: 'Heirloom Linen Photo Album',
-    date: 'Ordered 28 Nov 2026',
-    specs: '40 Pages · Oatmeal Linen · Gold Foil',
-    status: 'Personalisation',
-    badgeClass: 'bg-warning-tint text-on-warning-tint',
-    amount: '₹14,500',
-    estimatedDelivery: '14 Dec 2026',
-    courier: 'BlueDart Express (Pending Dispatch)',
-    trackingId: 'Pending',
-    currentStageIndex: 3, // Personalisation
-    img: 'https://lh3.googleusercontent.com/aida/ALJJyrBiEy4tHez75ISXtlwXz7EwwSR_kpuaE0KmcCFgOXW3Qf61oJjk1mmO1ZC7fjSeVBIgQamZ3B5Nex1yHlxeHpFDhSfPKFoaT13h6gkp9mXY-bLdX71AqLwe56hOPo5WwW19PWbAMRHxwYUym5nRG0fsiQD9Uuu_t8OLAgLV0m625TxkweGqYH7cz4iCs0oo30EKxEk72kSGVfRIhsPUeypROpuOrjeTdIY1CltKG3f5h1W1_lUFWPZiIThaZX0',
-  },
-  {
-    id: 'ORD-2026-0795',
-    title: 'Framed Fine-Art Print (18×24 in)',
-    date: 'Ordered 19 Nov 2026',
-    specs: 'Warm Oak Frame · Museum Cotton Rag',
-    status: 'Shipped',
-    badgeClass: 'bg-accent-tint text-on-accent-tint',
-    amount: '₹6,800',
-    estimatedDelivery: '09 Dec 2026',
-    courier: 'BlueDart Air Express',
-    trackingId: 'BD-884920144IN',
-    currentStageIndex: 7, // Shipped
-    img: 'https://lh3.googleusercontent.com/aida/ALJJyrBozO6sfbbzIycp-626mJjP5lpxBhpxzS_5NaaZJ4uPX4ovgdawJiv3UHsnvFoNsxQWzuoZI74Y_BF5BsxLc1PLv1RIVYdozyqc8vG-PpTjErX9KKNLM0crlGA45ntX4mrxmgWlkp0tl-yldFXyRxm_wp0W3fuEtU91YM9RlK1e_SnOzS8eImvre_10qL8wOcF1PvltU0vjks9MyungqNPAuxi-Fu6_kZClN_sqzwks864SVO8gfLNz0CSwdGE',
-  },
-  {
-    id: 'ORD-2026-0610',
-    title: 'Custom Desk Photo Calendar 2026',
-    date: 'Ordered 02 Oct 2026',
-    specs: '12 Months · Matte Archival Paper',
-    status: 'Delivered',
-    badgeClass: 'bg-success-tint text-on-success-tint',
-    amount: '₹1,950',
-    estimatedDelivery: 'Delivered on 11 Oct 2026',
-    courier: 'Delhivery Surface',
-    trackingId: 'DLV-44901283',
-    currentStageIndex: 9, // Delivered
-    img: 'https://lh3.googleusercontent.com/aida/ALJJyrCpZiEB7IvXxxOS2FpBMhOnJPrpS8vvcaHldSa6pqyyCcsiXwWKWY7uNRwOFKfQ7jH96GJEVjrFtUjoW7VEvX11K99ekck_1RxdMOMMjiwQ2NLikCK-nHmfPHx-1scSH5JLwS_c3T14MlTH9s2kjhmmIylP01Kd0q01ae0FE5Ww3AxyYNqJljlUpPfZcbmSOw3-XZhUsxG8aAjwtqeIeAtRjvSDvHjbPV2GFW4tDnfKZSZm_vHsIDIZ7dQPLNSxvEM',
-  },
-];
-
 export default function OrdersPage() {
   const [selectedOrder, setSelectedOrder] = useState(null);
-  const { orders: syncedOrders } = useSyncedDashboardData();
-  const allOrders = [...syncedOrders, ...MOCK_ORDERS].map((ord) => ({
-    ...ord,
-    img: ord.img?.startsWith('./images/') ? ord.img.replace('./images/', '/products/images/') : ord.img,
-  }));
+  const [remoteOrders, setRemoteOrders] = useState([]);
+
+  const loadOrders = useCallback(() => {
+    apiFetch('/api/customer/product-orders')
+      .then((res) => {
+        const mapped = (res?.orders || []).map((o) => {
+          const firstItem = (o.product_order_items || [])[0];
+          const delivery = Array.isArray(o.deliveries) ? o.deliveries[0] : o.deliveries;
+          return {
+            id: o.order_number || o.id,
+            title: firstItem?.product_name || 'Custom Product Order',
+            date: o.placed_at ? new Date(o.placed_at).toLocaleDateString('en-IN') : '',
+            specs: firstItem?.specs || o.delivery_method || '',
+            status: o.fulfilment_status || 'Order placed',
+            badgeClass:
+              o.fulfilment_status === 'Delivered'
+                ? 'bg-success-tint text-on-success-tint'
+                : 'bg-warning-tint text-on-warning-tint',
+            amount: `₹${Number(o.total_amount || 0).toLocaleString('en-IN')}`,
+            estimatedDelivery: delivery?.estimated_delivery || o.estimated_delivery || 'Pending',
+            courier: delivery?.courier || 'Pending Dispatch',
+            trackingId: delivery?.tracking_id || 'Pending',
+            currentStageIndex: Number(o.current_stage_index || 0),
+            img: '/products/images/album-cover.jpg',
+          };
+        });
+        setRemoteOrders(mapped);
+      })
+      .catch(() => setRemoteOrders([]));
+  }, []);
+
+  useEffect(() => {
+    loadOrders();
+  }, [loadOrders]);
+
+  useRealtimeSubscription({
+    supabase,
+    channelKey: 'customer-orders',
+    scope: 'customer',
+    subscriptions: [
+      { table: REALTIME_TABLES.PRODUCT_ORDERS },
+      { table: REALTIME_TABLES.PRODUCT_ORDER_PROGRESS },
+    ],
+    onInvalidate: loadOrders,
+  });
+
+  const allOrders = remoteOrders;
 
   if (selectedOrder) {
     return (

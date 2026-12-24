@@ -5,6 +5,15 @@ import { formatPrice } from '../data/products';
 import { createOrderZipBundle } from '../utils/zipBuilder';
 import Icon from '../components/Icon';
 import { useSharedCustomerProfile } from '../../../src/shared/customerProfileStore';
+import { supabase } from '../lib/supabaseClient';
+import { createAuthenticatedApiClient } from '../../../shared/auth/apiClient';
+import { redirectToLogin } from '../utils/dashboardUrl';
+
+const apiFetch = createAuthenticatedApiClient(async () => {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  return data?.session?.access_token || null;
+});
 
 const PAYMENT_METHODS = [
   {
@@ -48,6 +57,7 @@ export default function PaymentPage() {
   } = useStore();
 
   const [submitting, setSubmitting] = useState(false);
+  const [orderError, setOrderError] = useState('');
   const submittingRef = useRef(false);
   const [paymentMethod, setPaymentMethod] = useState('UPI');
   const [upiId, setUpiId] = useState('');
@@ -64,11 +74,11 @@ export default function PaymentPage() {
   );
 
   const resolvedCustomerName =
-    selectedAddress?.name || profile?.fullName || customerInfo?.name || 'Ananya Sharma';
+    selectedAddress?.name || profile?.fullName || customerInfo?.name || 'Customer';
   const resolvedCustomerEmail =
-    profile?.email || customerInfo?.email || 'ananya.sharma@memories9.com';
+    profile?.email || customerInfo?.email || '';
   const resolvedCustomerPhone =
-    selectedAddress?.phone || profile?.phone || customerInfo?.phone || '+91 98450 11223';
+    selectedAddress?.phone || profile?.phone || customerInfo?.phone || '';
 
   const productTitle =
     checkoutItems.length > 1
@@ -111,55 +121,76 @@ export default function PaymentPage() {
 
   async function handleCompletePayment() {
     if (submittingRef.current || submitting || checkoutItems.length === 0) return;
+    setOrderError('');
+
+    const { data: sessionData } = supabase ? await supabase.auth.getSession() : { data: null };
+    if (!sessionData?.session?.access_token) {
+      redirectToLogin('/products/#/payment');
+      return;
+    }
+
     submittingRef.current = true;
     setSubmitting(true);
 
     try {
-      const orderId = `ORD-2026-${Math.floor(1000 + Math.random() * 9000)}`;
       const primaryItem = checkoutItems[0];
       const primaryImg =
         checkoutPhotos[0]?.dataUrl || primaryItem?.img || './images/thumb-album.jpg';
 
+      const orderRes = await apiFetch('/api/products/orders', {
+        method: 'POST',
+        body: JSON.stringify({
+          customerName: resolvedCustomerName,
+          email: resolvedCustomerEmail || sessionData.session.user?.email || '',
+          phone: resolvedCustomerPhone,
+          shippingAddress: selectedAddress || { line1: formattedAddress, city: selectedAddress?.city || profile?.city || '' },
+          billingAddress: checkoutPrefs?.billingSameAsDelivery ? selectedAddress || {} : checkoutPrefs?.billingAddress || {},
+          deliveryMethod: checkoutPrefs?.deliveryMethod || 'standard',
+          deliveryInstructions: checkoutPrefs?.deliveryInstructions || '',
+          pointsToRedeem: Number(activeTotals.appliedPoints || 0),
+          items: checkoutItems.map((it) => ({
+            productId: /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(String(it.id || '')) ? it.id : undefined,
+            productName: it.name,
+            categoryName: it.cat || 'Products',
+            quantity: Number(it.qty || 1),
+            specs: it.specs || '',
+            customization: it.customization || {},
+            engraving: it.engraving || '',
+            allowCustomQuote: true,
+          })),
+        }),
+      });
+
+      const createdOrder = orderRes?.order;
+      if (!createdOrder?.id) {
+        throw new Error('Order could not be persisted.');
+      }
+
+      const persistedOrderId = createdOrder.order_number || createdOrder.id;
+
+      await apiFetch('/api/payments/initiate', {
+        method: 'POST',
+        body: JSON.stringify({
+          orderId: createdOrder.id,
+          method: paymentMethod === 'Credit Card' ? 'Card' : paymentMethod === 'Net Banking' ? 'NetBanking' : 'UPI',
+        }),
+      }).catch(() => {});
+
       const orderMeta = {
-        orderId,
+        orderId: persistedOrderId,
         title: productTitle,
         category: primaryItem?.cat || 'Photo Keepsakes',
         customerName: resolvedCustomerName,
-        email: resolvedCustomerEmail,
+        email: resolvedCustomerEmail || sessionData.session.user?.email || '',
         phone: resolvedCustomerPhone,
-        city: selectedAddress?.city || profile?.city || 'Bengaluru',
+        city: selectedAddress?.city || profile?.city || '',
         address: formattedAddress,
-        amount: formattedTotal,
+        amount: `₹${Number(createdOrder.total_amount ?? activeTotals.total).toLocaleString('en-IN')}`,
         specs: combinedSpecs || 'Custom Keepsake',
         customization: primaryItem?.customization || {},
       };
 
       const orderZip = createOrderZipBundle(orderMeta, checkoutPhotos);
-
-      const newOrder = {
-        id: orderId,
-        title: productTitle,
-        date: 'Ordered Today',
-        specs: orderMeta.specs,
-        status: 'Order placed',
-        badgeClass: 'bg-accent-tint text-on-accent-tint',
-        amount: formattedTotal,
-        estimatedDelivery: estimatedDeliveryText,
-        courier: 'BlueDart Express (Scheduled)',
-        trackingId: 'Pending Dispatch',
-        currentStageIndex: 1,
-        img: primaryImg.startsWith('data:') ? primaryItem?.img || './images/thumb-album.jpg' : primaryImg,
-        photoCount: checkoutPhotos.length,
-        zipFileName: orderZip.fileName,
-        syncedFrom: 'products',
-      };
-
-      try {
-        const existing = JSON.parse(localStorage.getItem('m9_synced_orders') || '[]');
-        localStorage.setItem('m9_synced_orders', JSON.stringify([newOrder, ...existing]));
-      } catch {
-        // Ignore storage errors
-      }
 
       const compactOrderItems = checkoutItems.map((it) => ({
         key: it.key,
@@ -175,22 +206,22 @@ export default function PaymentPage() {
       }));
 
       setLastOrderSummary({
-        orderId,
+        orderId: persistedOrderId,
         mode,
         title: productTitle,
         category: orderMeta.category,
         items: compactOrderItems,
         distinctItemCount: activeTotals.distinctItemCount,
         totalUnitQuantity: activeTotals.totalUnitQuantity,
-        subtotal: activeTotals.subtotal,
-        deliveryCharge: activeTotals.deliveryCharge,
-        taxes: activeTotals.taxes,
-        appliedPoints: activeTotals.appliedPoints,
-        total: activeTotals.total,
-        amount: formattedTotal,
+        subtotal: Number(createdOrder.subtotal_amount ?? activeTotals.subtotal),
+        deliveryCharge: Number(createdOrder.delivery_charge ?? activeTotals.deliveryCharge),
+        taxes: Number(createdOrder.tax_amount ?? activeTotals.taxes),
+        appliedPoints: Number(createdOrder.points_redeemed ?? activeTotals.appliedPoints),
+        total: Number(createdOrder.total_amount ?? activeTotals.total),
+        amount: orderMeta.amount,
         specs: orderMeta.specs,
         customerName: resolvedCustomerName,
-        customerEmail: resolvedCustomerEmail,
+        customerEmail: orderMeta.email,
         customerPhone: resolvedCustomerPhone,
         deliveryAddress: formattedAddress,
         deliveryAddressLabel: selectedAddress?.label || 'DELIVERY',
@@ -203,77 +234,19 @@ export default function PaymentPage() {
         previewImg: primaryImg,
       });
 
-      const adminBooking = {
-        id: `ord-${orderId}`,
-        orderId,
-        customerName: orderMeta.customerName,
-        email: orderMeta.email,
-        phone: orderMeta.phone,
-        city: orderMeta.city,
-        eventType: productTitle,
-        eventDate: newOrder.date,
-        budget: formattedTotal,
-        guests: activeTotals.totalUnitQuantity,
-        venue: orderMeta.address,
-        notes: `${orderMeta.specs}${
-          checkoutPhotos.length
-            ? ` · ${checkoutPhotos.length} uploaded photo(s) bundled in ${orderZip.fileName}`
-            : ''
-        }`,
-        status: 'New',
-        assignedRm: null,
-        items: compactOrderItems,
-        customization: primaryItem?.customization || {},
-        uploadedPhotos: checkoutPhotos,
-        orderZip,
-        payment: {
-          totalAmount: formattedTotal,
-          advancePaid: formattedTotal,
-          balanceDue: '₹0',
-          balanceReceivedAmount: '₹0',
-          balanceReceived: true,
-          method: paymentMethod,
-          transactionId: `TXN-${orderId}`,
-          paymentStatus: 'Paid',
-        },
-        enquiryDetails: {
-          source: 'Media to Products Store',
-          enquiryDate: newOrder.date,
-          packageType: orderMeta.category,
-          selectedServices: compactOrderItems.map((it) => `${it.name} × ${it.qty} (${it.specs})`),
-          specialRequests:
-            checkoutPrefs?.deliveryInstructions ||
-            primaryItem?.customization?.designerNotes ||
-            deliveryMethodLabel,
-        },
-        syncedFrom: 'products',
-      };
-
-      const endpoints = ['/api/admin/bookings'];
-      if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
-        endpoints.push('http://localhost:4101/api/admin/bookings');
-      }
-      for (const ep of endpoints) {
-        try {
-          const res = await fetch(ep, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ booking: adminBooking }),
-          });
-          if (res.ok) break;
-        } catch {
-          // Try next endpoint
-        }
-      }
-
       if (isBuyNow) {
-        // Only clear the isolated Buy Now session — leave unrelated shopping cart items intact
         clearBuyNow();
       } else {
         clearCart();
         updateCheckoutPrefs({ appliedPoints: 0 });
       }
       navigate('/order-confirmation');
+    } catch (err) {
+      if (err?.status === 401) {
+        redirectToLogin('/products/#/payment');
+        return;
+      }
+      setOrderError(err?.message || 'Unable to place your order. Please verify your details and try again.');
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
@@ -576,6 +549,12 @@ export default function PaymentPage() {
               <span className="font-title-md text-title-md text-on-surface">Final Payable Amount</span>
               <span className="font-headline-md text-headline-md text-on-surface tabular-nums">{formattedTotal}</span>
             </div>
+
+            {orderError && (
+              <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+                {orderError}
+              </div>
+            )}
 
             <button
               className="w-full py-3.5 px-6 rounded-lg bg-primary-container text-on-primary font-label-lg text-label-lg hover:bg-primary transition-colors duration-200 flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
