@@ -1,10 +1,11 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { BookingProvider } from './context/BookingContext';
 import Sidebar from './components/Sidebar';
 import PageHeader from './components/PageHeader';
 import FloatingCart from './components/FloatingCart';
 import MemoriesChatbot from '../../src/chatbot/components/MemoriesChatbot';
+import { isCustomerAuthenticated, subscribeAuthChanges } from './utils/dashboardUrl';
 
 import LandingPage from './pages/LandingPage';
 import ServicesPage from './pages/ServicesPage';
@@ -15,6 +16,14 @@ import ThankYouPage from './pages/ThankYouPage';
 
 function Layout({ children }) {
   const location = useLocation();
+  const [isAuthed, setIsAuthed] = useState(() => isCustomerAuthenticated());
+
+  useEffect(() => {
+    const sync = () => setIsAuthed(isCustomerAuthenticated());
+    sync();
+    return subscribeAuthChanges(sync);
+  }, []);
+
   const isThankYou = location.pathname === '/thank-you';
   const isLanding  = location.pathname === '/';
 
@@ -34,7 +43,7 @@ function Layout({ children }) {
       {/* Floating cart — visible on all booking wizard steps */}
       {!isThankYou && !isLanding && <FloatingCart />}
       <MemoriesChatbot
-        isAuthenticated={false}
+        isAuthenticated={isAuthed}
         showAfterHeroScroll={isLanding}
         pageContext="events"
         onNavigatePath={(path) => {

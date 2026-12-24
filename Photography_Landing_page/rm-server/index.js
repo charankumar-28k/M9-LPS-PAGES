@@ -1,6 +1,17 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { detectStorageMode, loadSyncState, saveSyncState, setMemoryState } from './storage.js';
+import { checkSupabaseHealth, loadBackendEnv } from '../shared/supabase.js';
+import {
+  disableLegacyInProduction,
+  requireAuth,
+  requireRole,
+} from '../shared/authMiddleware.js';
 import { applyRmPatch, createEmptySyncState } from './syncEngine.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+loadBackendEnv(__dirname);
 
 const app = express();
 app.use(express.json({ limit: '25mb' }));
@@ -8,7 +19,7 @@ app.use(express.json({ limit: '25mb' }));
 app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-m9-sync-origin');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-m9-sync-origin');
   if (req.method === 'OPTIONS') {
     res.status(204).end();
     return;
@@ -37,7 +48,10 @@ async function forwardToAdminServer(state) {
 }
 
 app.get('/api/rm/health', async (_req, res) => {
-  const { state, mode } = await loadSyncState(createEmptySyncState);
+  const [{ state, mode }, supabase] = await Promise.all([
+    loadSyncState(createEmptySyncState),
+    checkSupabaseHealth(),
+  ]);
   res.json({
     ok: true,
     service: 'rm_server',
@@ -45,10 +59,19 @@ app.get('/api/rm/health', async (_req, res) => {
     peerBindingConfigured: Boolean(process.env.ADMIN_SERVER_URL),
     revision: state.revision,
     updatedAt: state.updatedAt,
+    supabase,
   });
 });
 
-app.get('/api/rm/sync', async (req, res) => {
+app.get('/api/rm/auth/me', requireAuth, (req, res) => {
+  res.json({ ok: true, user: req.user });
+});
+
+app.get('/api/rm/ops/check', requireAuth, requireRole('admin', 'rm', 'pm'), (req, res) => {
+  res.json({ ok: true, service: 'rm_server', user: req.user });
+});
+
+app.get('/api/rm/sync', disableLegacyInProduction, requireAuth, requireRole('admin', 'rm', 'pm'), async (req, res) => {
   const { state, mode } = await loadSyncState(createEmptySyncState);
   const sinceRev = Number(req.query.sinceRev || 0);
   if (sinceRev && state.revision <= sinceRev) {
@@ -62,7 +85,7 @@ app.get('/api/rm/sync', async (req, res) => {
   });
 });
 
-app.post('/api/rm/sync', async (req, res) => {
+app.post('/api/rm/sync', disableLegacyInProduction, requireAuth, requireRole('admin', 'rm', 'pm'), async (req, res) => {
   const { patch, updatedBy = 'rm_portal' } = req.body || {};
   if (!patch || typeof patch !== 'object') {
     res.status(400).json({ error: 'Request body must include a patch object.' });
@@ -83,7 +106,7 @@ app.post('/api/rm/sync', async (req, res) => {
   });
 });
 
-app.post('/api/rm/internal/sync', async (req, res) => {
+app.post('/api/rm/internal/sync', disableLegacyInProduction, requireAuth, requireRole('admin'), async (req, res) => {
   const incoming = req.body?.state;
   if (!incoming || typeof incoming !== 'object') {
     res.status(400).json({ error: 'Invalid sync state payload.' });

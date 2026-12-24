@@ -50,7 +50,7 @@ export default function Login() {
     return val.length >= 3;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setEmailError('');
     setPasswordError('');
@@ -72,18 +72,16 @@ export default function Login() {
     if (hasError) return;
 
     setIsLoading(true);
-    setTimeout(async () => {
-      await pullRmSync(false);
-      const result = login(identifier, password, rememberDevice, portalTab);
-      setIsLoading(false);
-
+    try {
+      const result = await login(identifier, password, rememberDevice, portalTab);
       if (!result.success) {
         setFormError(result.error);
         return;
       }
-
       navigate(getDashboardPathForRole(result.user.role), { replace: true });
-    }, 500);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (

@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import AuthLayout from '../components/AuthLayout';
 import { PasswordField, PrimaryButton } from '../components/FormFields';
+import { supabase } from '../lib/supabaseClient';
+import { mapAuthErrorMessage } from '../../shared/auth/supabaseAuth';
 
 function maskEmail(email) {
   if (!email || !email.includes('@')) return 'joh*****@gmail.com';
@@ -29,19 +31,31 @@ export default function CreateNewPasswordPage({
     (newPassword.length > 0 ? 1 : 0) + (hasLen ? 1 : 0) + (hasCase ? 1 : 0) + (hasNum ? 1 : 0);
   const strengthLabels = ['Not entered', 'Weak', 'Fair', 'Good', 'Strong'];
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const matches = newPassword.length >= 8 && newPassword === confirmPassword;
     if (!matches) {
       setConfirmError('Passwords do not match. Please check and try again.');
       return;
     }
+    if (!supabase) {
+      setConfirmError('Authentication service is unavailable.');
+      return;
+    }
     setConfirmError('');
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) {
+        setConfirmError(mapAuthErrorMessage(error, 'Unable to update password.'));
+        return;
+      }
       onResetSuccess();
-    }, 600);
+    } catch (err) {
+      setConfirmError(mapAuthErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

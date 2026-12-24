@@ -13,13 +13,66 @@ let redisClientPromise = null;
 let neonClientPromise = null;
 let pgTableReady = false;
 
+function getSupabaseConfig() {
+  const rawUrl = (process.env.SUPABASE_URL || '').trim();
+  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || '').trim();
+  if (!rawUrl || !key) return null;
+  const baseUrl = rawUrl.replace(/\/rest\/v1\/?$/, '').replace(/\/+$/, '');
+  return { baseUrl, key };
+}
+
 export function detectStorageMode() {
+  if (process.env.SUPABASE_SYNC_TABLE_READY === 'true' && getSupabaseConfig()) return 'supabase';
   const redisUrl = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
   const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
   if (redisUrl && redisToken) return 'upstash-redis';
   if (process.env.DATABASE_URL || process.env.POSTGRES_URL) return 'neon-postgres';
   if (process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID) return 'vercel-blob';
   return process.env.VERCEL ? 'memory' : 'local-file';
+}
+
+function supabaseHeaders(key, extra = {}) {
+  return {
+    apikey: key,
+    Authorization: `Bearer ${key}`,
+    'Content-Type': 'application/json',
+    ...extra,
+  };
+}
+
+async function supabaseLoadState() {
+  const cfg = getSupabaseConfig();
+  if (!cfg) return null;
+  const url = `${cfg.baseUrl}/rest/v1/m9_portal_sync?id=eq.${encodeURIComponent(STATE_KEY)}&select=payload&limit=1`;
+  const res = await fetch(url, { headers: supabaseHeaders(cfg.key), cache: 'no-store' });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Supabase read failed (${res.status}): ${body}`);
+  }
+  const rows = await res.json();
+  return Array.isArray(rows) && rows[0]?.payload ? rows[0].payload : null;
+}
+
+async function supabaseSaveState(state) {
+  const cfg = getSupabaseConfig();
+  if (!cfg) return false;
+  const url = `${cfg.baseUrl}/rest/v1/m9_portal_sync`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: supabaseHeaders(cfg.key, {
+      Prefer: 'resolution=merge-duplicates,return=minimal',
+    }),
+    body: JSON.stringify({
+      id: STATE_KEY,
+      payload: state,
+      updated_at: new Date().toISOString(),
+    }),
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Supabase write failed (${res.status}): ${body}`);
+  }
+  return true;
 }
 
 async function getRedisClient() {
@@ -74,6 +127,22 @@ function writeLocalFileState(state) {
 
 export async function loadSyncState(createInitialState) {
   const mode = detectStorageMode();
+
+  if (mode === 'supabase') {
+    try {
+      const stored = await supabaseLoadState();
+      if (stored && typeof stored === 'object') {
+        memoryState = stored;
+        return { state: stored, mode };
+      }
+      const initial = readLocalFileState() || createInitialState();
+      await supabaseSaveState(initial);
+      memoryState = initial;
+      return { state: initial, mode };
+    } catch (err) {
+      console.error('[rm-server] Supabase read failed, falling back:', err?.message);
+    }
+  }
 
   if (mode === 'upstash-redis') {
     try {
@@ -171,6 +240,20 @@ export async function loadSyncState(createInitialState) {
 export async function saveSyncState(nextState) {
   const mode = detectStorageMode();
   memoryState = nextState;
+
+  if (mode === 'supabase') {
+    try {
+      await supabaseSaveState(nextState);
+      writeLocalFileState(nextState);
+      return { ok: true, mode };
+    } catch (err) {
+      console.error('[rm-server] Supabase write failed, falling back:', err?.message);
+      if (!process.env.VERCEL) {
+        writeLocalFileState(nextState);
+        return { ok: true, mode: 'local-file' };
+      }
+    }
+  }
 
   if (mode === 'upstash-redis') {
     try {

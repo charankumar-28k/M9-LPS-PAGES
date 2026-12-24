@@ -90,12 +90,19 @@ function applyRemoteSnapshot(snapshot) {
   }
 }
 
+import { supabase } from '../lib/supabaseClient';
+import { createAuthenticatedApiClient } from '../../../shared/auth/apiClient';
+
+const apiFetch = createAuthenticatedApiClient(async () => {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  return data?.session?.access_token || null;
+});
+
 export async function pullAdminSync(force = false) {
   try {
     const query = !force && lastRevision > 0 ? `?sinceRev=${lastRevision}` : '';
-    const res = await fetch(`/api/admin/sync${query}`, { cache: 'no-store' });
-    if (!res.ok) return;
-    const data = await res.json();
+    const data = await apiFetch(`/api/admin/sync${query}`, { cache: 'no-store' });
     if (data?.offline) {
       if (pollTimer) {
         clearInterval(pollTimer);
@@ -106,8 +113,13 @@ export async function pullAdminSync(force = false) {
     if (!data?.unchanged) {
       applyRemoteSnapshot(data);
     }
-  } catch {
-    // Server offline in static preview; local BroadcastChannel remains active
+  } catch (err) {
+    if (err?.status === 401 || err?.status === 403 || err?.status === 410) {
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    }
   }
 }
 
@@ -119,22 +131,18 @@ async function flushAdminPatch() {
   if (Object.keys(patch).length === 0) return;
 
   try {
-    const res = await fetch('/api/admin/sync', {
+    const data = await apiFetch('/api/admin/sync', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ patch, updatedBy: 'admin_portal' }),
     });
-    if (res.ok) {
-      const data = await res.json();
-      if (!data?.offline) {
-        applyRemoteSnapshot(data);
-        getChannel()?.postMessage({
-          origin: 'admin_portal',
-          revision: data.revision || lastRevision,
-          keys: Object.keys(patch),
-        });
-        return;
-      }
+    if (data && !data?.offline) {
+      applyRemoteSnapshot(data);
+      getChannel()?.postMessage({
+        origin: 'admin_portal',
+        revision: data.revision || lastRevision,
+        keys: Object.keys(patch),
+      });
+      return;
     }
   } catch {
     // Fall back to browser BroadcastChannel sync when server is not running

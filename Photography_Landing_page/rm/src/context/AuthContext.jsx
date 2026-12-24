@@ -1,169 +1,214 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { DEFAULT_PRODUCT_MANAGERS } from '../data/pmData';
+import { supabase } from '../lib/supabaseClient';
+import { fetchUserProfileAndRoles, mapAuthErrorMessage } from '../../../shared/auth/supabaseAuth';
 
 const SESSION_STORAGE_KEY = 'memories9_auth_session';
 const REMEMBERED_USER_KEY_RM = 'memories9_remembered_user_rm';
 const REMEMBERED_USER_KEY_PM = 'memories9_remembered_user_pm';
-const PASSWORD_OVERRIDES_KEY = 'memories9_password_overrides';
-
-// Demo RM/Admin credentials for local demonstration; PM credentials come strictly from Admin's Product Managers list.
-const DEMO_USERS = [
-  {
-    email: 'admin@memories9.com',
-    password: 'Admin@123',
-    role: 'Admin',
-    name: 'Adithya',
-    title: 'Studio Admin',
-  },
-  {
-    email: 'rm@memories9.com',
-    password: 'RM@123',
-    role: 'RM',
-    name: 'Ananya Verma',
-    title: 'Senior RM',
-  },
-];
-
-function getCombinedAccounts() {
-  let syncedRms = [];
-  try {
-    const rawRms = localStorage.getItem('m9_relationship_managers');
-    const parsedRms = rawRms ? JSON.parse(rawRms) : [];
-    if (Array.isArray(parsedRms)) syncedRms = parsedRms;
-  } catch {
-    syncedRms = [];
-  }
-
-  let syncedPms = DEFAULT_PRODUCT_MANAGERS;
-  try {
-    const rawPms = localStorage.getItem('m9_product_managers');
-    if (rawPms) {
-      const parsedPms = JSON.parse(rawPms);
-      if (Array.isArray(parsedPms)) {
-        syncedPms = parsedPms;
-      }
-    }
-  } catch {
-    syncedPms = DEFAULT_PRODUCT_MANAGERS;
-  }
-
-  return [
-    ...DEMO_USERS,
-    ...syncedRms.map((rm) => ({
-      email: (rm.email || rm.userId || '').toLowerCase(),
-      userId: (rm.userId || '').toLowerCase(),
-      password: rm.password,
-      role: 'RM',
-      name: rm.name,
-      title: rm.role || 'Relationship Manager',
-    })),
-    ...syncedPms.map((pm) => ({
-      email: (pm.email || pm.userId || '').toLowerCase(),
-      userId: (pm.userId || '').toLowerCase(),
-      password: pm.password,
-      role: 'PM',
-      name: pm.name,
-      title: pm.role || 'Product Manager',
-    })),
-  ];
-}
 
 const AuthContext = createContext(null);
-
-function readStoredSession() {
-  try {
-    const raw = localStorage.getItem(SESSION_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (parsed && parsed.email && parsed.role) {
-      return parsed;
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
 
 export function getDashboardPathForRole(role) {
   if (role === 'PM') return '/pm-dashboard';
   return role === 'Admin' ? '/admin-dashboard' : '/rm-dashboard';
 }
 
+function mapDbRoleToUiRole(dbRoles, expectedPortal = 'RM') {
+  if (expectedPortal === 'PM') {
+    return dbRoles.includes('pm') ? 'PM' : null;
+  }
+  if (dbRoles.includes('rm')) return 'RM';
+  if (dbRoles.includes('admin')) return 'Admin';
+  return null;
+}
+
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => readStoredSession());
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    try {
-      if (user) {
-        localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(user));
-      } else {
+  const hydrateUser = useCallback(async (session, preferredPortal = null) => {
+    if (!session?.user) {
+      try {
         localStorage.removeItem(SESSION_STORAGE_KEY);
+      } catch {
+        /* ignore */
       }
-    } catch {
-      // Ignore storage quota / privacy mode errors
-    }
-  }, [user]);
-
-  const login = useCallback((identifier, password, rememberDevice, expectedPortal = 'RM') => {
-    const normalized = identifier.trim().toLowerCase();
-    let overrides = {};
-    try {
-      overrides = JSON.parse(localStorage.getItem(PASSWORD_OVERRIDES_KEY) || '{}') || {};
-    } catch {
-      overrides = {};
+      setUser(null);
+      setLoading(false);
+      return null;
     }
 
-    const combinedUsers = getCombinedAccounts();
+    const { profile, roles } = await fetchUserProfileAndRoles(supabase, session.user.id);
+    if (profile?.availability_status === 'Inactive') {
+      await supabase.auth.signOut();
+      setUser(null);
+      setLoading(false);
+      return null;
+    }
 
-    const matched = combinedUsers.find((account) => {
-      const effectivePwd = overrides[account.email?.toLowerCase()] || account.password;
-      const matchesIdentity =
-        (account.email && account.email.toLowerCase() === normalized) ||
-        (account.userId && account.userId.toLowerCase() === normalized);
-      return matchesIdentity && effectivePwd === password;
-    });
+    const staffRoles = roles.filter((r) => ['rm', 'pm', 'admin'].includes(r));
+    if (staffRoles.length === 0) {
+      await supabase.auth.signOut();
+      setUser(null);
+      setLoading(false);
+      return null;
+    }
 
-    const portalMatches =
-      matched &&
-      ((expectedPortal === 'RM' && matched.role !== 'PM') ||
-        (expectedPortal === 'PM' && matched.role === 'PM'));
+    let portal = preferredPortal;
+    if (!portal) {
+      try {
+        const prev = JSON.parse(localStorage.getItem(SESSION_STORAGE_KEY) || '{}');
+        if (prev?.role === 'PM') portal = 'PM';
+      } catch {
+        /* ignore */
+      }
+    }
 
-    if (!portalMatches) {
-      return {
-        success: false,
-        error: 'Invalid credentials.',
-      };
+    let uiRole = mapDbRoleToUiRole(staffRoles, portal || 'RM');
+    if (!uiRole) {
+      uiRole = staffRoles.includes('pm') ? 'PM' : staffRoles.includes('rm') ? 'RM' : 'Admin';
     }
 
     const sessionUser = {
-      email: matched.email,
-      userId: matched.userId,
-      role: matched.role,
-      name: matched.name,
-      title: matched.title,
+      id: session.user.id,
+      email: profile?.email || session.user.email || '',
+      userId: profile?.employee_id || session.user.id,
+      role: uiRole,
+      verifiedRoles: staffRoles,
+      name: profile?.full_name || session.user.email?.split('@')[0] || 'Staff User',
+      title:
+        uiRole === 'PM'
+          ? 'Product Manager'
+          : uiRole === 'Admin'
+            ? 'Studio Admin'
+            : 'Relationship Manager',
     };
 
-    const rememberKey = expectedPortal === 'PM' ? REMEMBERED_USER_KEY_PM : REMEMBERED_USER_KEY_RM;
     try {
-      if (rememberDevice) {
-        localStorage.setItem(rememberKey, identifier.trim());
-      } else {
-        localStorage.removeItem(rememberKey);
-      }
+      localStorage.setItem(
+        SESSION_STORAGE_KEY,
+        JSON.stringify({ email: sessionUser.email, role: sessionUser.role })
+      );
     } catch {
-      // Ignore storage errors
+      /* ignore */
     }
-
     setUser(sessionUser);
-    return { success: true, user: sessionUser };
+    setLoading(false);
+    return sessionUser;
   }, []);
 
-  const logout = useCallback(() => {
+  useEffect(() => {
+    if (!supabase) {
+      setLoading(false);
+      return undefined;
+    }
+
+    let active = true;
+
+    supabase.auth.getSession().then(({ data }) => {
+      if (active) hydrateUser(data?.session || null);
+    });
+
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (active) hydrateUser(session || null);
+    });
+
+    return () => {
+      active = false;
+      sub?.subscription?.unsubscribe();
+    };
+  }, [hydrateUser]);
+
+  const login = useCallback(
+    async (identifier, password, rememberDevice, expectedPortal = 'RM') => {
+      if (!supabase) {
+        return { success: false, error: 'Authentication service is unavailable.' };
+      }
+
+      const normalized = String(identifier || '').trim().toLowerCase();
+      if (!normalized || !password) {
+        return { success: false, error: 'Email and password are required.' };
+      }
+
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: normalized,
+        password,
+      });
+
+      if (error || !data?.session?.user) {
+        return {
+          success: false,
+          error: mapAuthErrorMessage(error, 'Invalid credentials.'),
+        };
+      }
+
+      const { profile, roles, error: roleErr } = await fetchUserProfileAndRoles(
+        supabase,
+        data.session.user.id
+      );
+
+      if (roleErr || profile?.availability_status === 'Inactive') {
+        await supabase.auth.signOut();
+        return { success: false, error: 'Account is disabled or unauthorized.' };
+      }
+
+      const uiRole = mapDbRoleToUiRole(roles, expectedPortal);
+      if (!uiRole) {
+        await supabase.auth.signOut();
+        return {
+          success: false,
+          error:
+            expectedPortal === 'PM'
+              ? 'Access denied: Product Manager role required.'
+              : 'Access denied: Relationship Manager or Admin role required.',
+        };
+      }
+
+      const rememberKey =
+        expectedPortal === 'PM' ? REMEMBERED_USER_KEY_PM : REMEMBERED_USER_KEY_RM;
+      try {
+        if (rememberDevice) {
+          localStorage.setItem(rememberKey, identifier.trim());
+        } else {
+          localStorage.removeItem(rememberKey);
+        }
+      } catch {
+        /* ignore */
+      }
+
+      const hydrated = await hydrateUser(data.session, expectedPortal);
+      return { success: true, user: hydrated };
+    },
+    [hydrateUser]
+  );
+
+  const switchRole = useCallback(
+    (targetUiRole) => {
+      if (!user) return { success: false, error: 'Not authenticated.' };
+      const dbRole = targetUiRole.toLowerCase();
+      if (!user.verifiedRoles?.includes(dbRole)) {
+        return { success: false, error: 'Unauthorized role selection.' };
+      }
+      const next = { ...user, role: targetUiRole };
+      setUser(next);
+      return { success: true, user: next };
+    },
+    [user]
+  );
+
+  const logout = useCallback(async () => {
+    if (supabase) {
+      try {
+        await supabase.auth.signOut();
+      } catch {
+        /* ignore */
+      }
+    }
     setUser(null);
     try {
       localStorage.removeItem(SESSION_STORAGE_KEY);
     } catch {
-      // Ignore storage errors
+      /* ignore */
     }
   }, []);
 
@@ -177,23 +222,9 @@ export function AuthProvider({ children }) {
   }, []);
 
   const changePassword = useCallback(
-    (currentPassword, newPassword) => {
-      if (!user?.email) {
+    async (currentPassword, newPassword) => {
+      if (!user?.email || !supabase) {
         return { success: false, error: 'No authenticated user session found.' };
-      }
-      let overrides = {};
-      try {
-        overrides = JSON.parse(localStorage.getItem(PASSWORD_OVERRIDES_KEY) || '{}') || {};
-      } catch {
-        overrides = {};
-      }
-      const account = getCombinedAccounts().find(
-        (u) => u.email.toLowerCase() === user.email.toLowerCase()
-      );
-      const effectiveCurrent =
-        overrides[user.email.toLowerCase()] || account?.password || '';
-      if (currentPassword !== effectiveCurrent) {
-        return { success: false, error: 'Current password is incorrect.' };
       }
       if (!newPassword || newPassword.length < 8) {
         return {
@@ -201,11 +232,16 @@ export function AuthProvider({ children }) {
           error: 'New password must be at least 8 characters long.',
         };
       }
-      try {
-        overrides[user.email.toLowerCase()] = newPassword;
-        localStorage.setItem(PASSWORD_OVERRIDES_KEY, JSON.stringify(overrides));
-      } catch {
-        return { success: false, error: 'Unable to save password update.' };
+      const { error: verifyErr } = await supabase.auth.signInWithPassword({
+        email: user.email,
+        password: currentPassword,
+      });
+      if (verifyErr) {
+        return { success: false, error: 'Current password is incorrect.' };
+      }
+      const { error: updErr } = await supabase.auth.updateUser({ password: newPassword });
+      if (updErr) {
+        return { success: false, error: mapAuthErrorMessage(updErr, 'Unable to update password.') };
       }
       return { success: true };
     },
@@ -214,8 +250,10 @@ export function AuthProvider({ children }) {
 
   const value = {
     user,
+    loading,
     isAuthenticated: Boolean(user),
     login,
+    switchRole,
     logout,
     getRememberedUser,
     changePassword,

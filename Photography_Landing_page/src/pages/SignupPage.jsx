@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import AuthLayout from '../components/AuthLayout';
 import { EmailField, ErrorBanner, PasswordField, PrimaryButton } from '../components/FormFields';
+import { supabase } from '../lib/supabaseClient';
+import { mapAuthErrorMessage } from '../../shared/auth/supabaseAuth';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -16,9 +18,10 @@ export default function SignupPage({ journey, onBackHome, onNavigateLogin, onSig
   const [bannerError, setBannerError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    const validEmail = EMAIL_RE.test(email.trim());
+    const trimmedEmail = email.trim().toLowerCase();
+    const validEmail = EMAIL_RE.test(trimmedEmail);
     const validPhone = phone.replace(/\D/g, '').length >= 7;
     const validPw = password.trim().length >= 8;
 
@@ -31,12 +34,41 @@ export default function SignupPage({ journey, onBackHome, onNavigateLogin, onSig
       return;
     }
 
+    if (!supabase) {
+      setBannerError('Authentication service is unavailable.');
+      return;
+    }
+
     setBannerError('');
     setLoading(true);
-    setTimeout(() => {
+    try {
+      const fullPhone = `${countryCode} ${phone.trim()}`.trim();
+      const { data, error } = await supabase.auth.signUp({
+        email: trimmedEmail,
+        password,
+        options: {
+          data: { phone: fullPhone },
+          emailRedirectTo: `${window.location.origin}/?auth=login`,
+        },
+      });
+      if (error) {
+        setBannerError(mapAuthErrorMessage(error, 'Unable to create your account.'));
+        return;
+      }
+      if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        setBannerError('An account with this email already exists. Please sign in.');
+        return;
+      }
+      if (!data?.session) {
+        setBannerError('Verification email sent. Please verify your email address, then sign in.');
+        return;
+      }
+      if (onSignupSuccess) onSignupSuccess(data.user?.email || trimmedEmail, data.session);
+    } catch (err) {
+      setBannerError(mapAuthErrorMessage(err));
+    } finally {
       setLoading(false);
-      if (onSignupSuccess) onSignupSuccess(email.trim());
-    }, 800);
+    }
   };
 
   return (

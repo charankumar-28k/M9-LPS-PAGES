@@ -80,12 +80,19 @@ function applyRemoteSnapshot(snapshot) {
   return changed;
 }
 
+import { supabase } from '../lib/supabaseClient';
+import { createAuthenticatedApiClient } from '../../../shared/auth/apiClient';
+
+const apiFetch = createAuthenticatedApiClient(async () => {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  return data?.session?.access_token || null;
+});
+
 export async function pullRmSync(force = false) {
   try {
     const query = !force && lastRevision > 0 ? `?sinceRev=${lastRevision}` : '';
-    const res = await fetch(`/api/rm/sync${query}`, { cache: 'no-store' });
-    if (!res.ok) return;
-    const data = await res.json();
+    const data = await apiFetch(`/api/rm/sync${query}`, { cache: 'no-store' });
     if (data?.offline) {
       if (pollTimer) {
         clearInterval(pollTimer);
@@ -96,8 +103,13 @@ export async function pullRmSync(force = false) {
     if (!data?.unchanged) {
       applyRemoteSnapshot(data);
     }
-  } catch {
-    // Server offline; local BroadcastChannel sync still active
+  } catch (err) {
+    if (err?.status === 401 || err?.status === 403 || err?.status === 410) {
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    }
   }
 }
 
@@ -109,22 +121,18 @@ async function flushRmPatch() {
   if (Object.keys(patch).length === 0) return;
 
   try {
-    const res = await fetch('/api/rm/sync', {
+    const data = await apiFetch('/api/rm/sync', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ patch, updatedBy: 'rm_portal' }),
     });
-    if (res.ok) {
-      const data = await res.json();
-      if (!data?.offline) {
-        applyRemoteSnapshot(data);
-        getChannel()?.postMessage({
-          origin: 'rm_portal',
-          revision: data.revision || lastRevision,
-          keys: Object.keys(patch),
-        });
-        return;
-      }
+    if (data && !data?.offline) {
+      applyRemoteSnapshot(data);
+      getChannel()?.postMessage({
+        origin: 'rm_portal',
+        revision: data.revision || lastRevision,
+        keys: Object.keys(patch),
+      });
+      return;
     }
   } catch {
     // Fall back to local BroadcastChannel

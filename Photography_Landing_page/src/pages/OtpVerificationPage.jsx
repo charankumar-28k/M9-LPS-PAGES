@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import AuthLayout from '../components/AuthLayout';
 import { ErrorBanner, PrimaryButton } from '../components/FormFields';
+import { supabase } from '../lib/supabaseClient';
+import { mapAuthErrorMessage } from '../../shared/auth/supabaseAuth';
 
 function maskEmail(email) {
   if (!email || !email.includes('@')) return 'joh*****@gmail.com';
@@ -65,25 +67,28 @@ export default function OtpVerificationPage({
     }
   };
 
-  const handleResend = () => {
-    if (secondsLeft > 0) return;
+  const handleResend = async () => {
+    if (secondsLeft > 0 || !supabase || !email) return;
     setErrorMsg('');
     setHasBoxError(false);
     setDigits(['', '', '', '', '', '']);
     setSecondsLeft(30);
+    await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+      redirectTo: `${window.location.origin}/?auth=reset-password`,
+    });
     inputRefs.current[0]?.focus();
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const code = digits.join('');
-    if (code.length < 6 || code === '000000') {
-      setErrorMsg('The verification code you entered is invalid. Please check and try again.');
+    if (code.length < 6) {
+      setErrorMsg('Please enter the 6-digit verification code sent to your email.');
       setHasBoxError(true);
       return;
     }
-    if (code === '999999') {
-      setErrorMsg('This verification code has expired. Please request a new code.');
+    if (!supabase) {
+      setErrorMsg('Authentication service is unavailable.');
       setHasBoxError(true);
       return;
     }
@@ -91,10 +96,24 @@ export default function OtpVerificationPage({
     setErrorMsg('');
     setHasBoxError(false);
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
+    try {
+      const { error } = await supabase.auth.verifyOtp({
+        email: (email || '').trim().toLowerCase(),
+        token: code,
+        type: 'recovery',
+      });
+      if (error) {
+        setErrorMsg(mapAuthErrorMessage(error, 'Invalid or expired verification code.'));
+        setHasBoxError(true);
+        return;
+      }
       onVerified();
-    }, 600);
+    } catch (err) {
+      setErrorMsg(mapAuthErrorMessage(err));
+      setHasBoxError(true);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const formattedSeconds = secondsLeft < 10 ? `0${secondsLeft}` : String(secondsLeft);

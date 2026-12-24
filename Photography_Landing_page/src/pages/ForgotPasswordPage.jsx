@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import AuthLayout from '../components/AuthLayout';
 import { EmailField, ErrorBanner, PrimaryButton } from '../components/FormFields';
+import { supabase } from '../lib/supabaseClient';
+import { mapAuthErrorMessage } from '../../shared/auth/supabaseAuth';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -10,9 +12,9 @@ export default function ForgotPasswordPage({ journey, initialEmail = '', onBackH
   const [bannerError, setBannerError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    const trimmed = email.trim();
+    const trimmed = email.trim().toLowerCase();
     const validEmail = EMAIL_RE.test(trimmed);
 
     if (!validEmail) {
@@ -21,13 +23,28 @@ export default function ForgotPasswordPage({ journey, initialEmail = '', onBackH
       return;
     }
 
+    if (!supabase) {
+      setBannerError('Authentication service is unavailable.');
+      return;
+    }
+
     setEmailError('');
     setBannerError('');
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(trimmed, {
+        redirectTo: `${window.location.origin}/?auth=reset-password`,
+      });
+      if (error) {
+        setBannerError(mapAuthErrorMessage(error, 'Unable to send verification code.'));
+        return;
+      }
       onSendOtp(trimmed);
-    }, 600);
+    } catch (err) {
+      setBannerError(mapAuthErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

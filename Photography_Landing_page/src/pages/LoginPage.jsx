@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { AuthBackgroundMedia, JourneyContextPill } from '../components/AuthLayout';
 import { EmailField, ErrorBanner, PasswordField, PrimaryButton } from '../components/FormFields';
+import { supabase } from '../lib/supabaseClient';
+import { mapAuthErrorMessage } from '../../shared/auth/supabaseAuth';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -12,7 +14,7 @@ export default function LoginPage({ journey, onBackHome, onNavigateSignup, onNav
   const [bannerError, setBannerError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const validEmail = EMAIL_RE.test(email.trim());
     const validPw = password.trim().length > 0;
@@ -25,12 +27,28 @@ export default function LoginPage({ journey, onBackHome, onNavigateSignup, onNav
       return;
     }
 
+    if (!supabase) {
+      setBannerError('Authentication service is unavailable.');
+      return;
+    }
+
     setBannerError('');
     setLoading(true);
-    setTimeout(() => {
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: email.trim().toLowerCase(),
+        password,
+      });
+      if (error || !data?.session) {
+        setBannerError(mapAuthErrorMessage(error, 'Invalid email or password.'));
+        return;
+      }
+      if (onLoginSuccess) onLoginSuccess(data.user?.email || email.trim(), data.session);
+    } catch (err) {
+      setBannerError(mapAuthErrorMessage(err));
+    } finally {
       setLoading(false);
-      if (onLoginSuccess) onLoginSuccess(email.trim());
-    }, 800);
+    }
   };
 
   return (

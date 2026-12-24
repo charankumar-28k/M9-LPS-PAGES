@@ -9,6 +9,8 @@ import PasswordResetSuccessPage from './pages/PasswordResetSuccessPage';
 import SelectExperiencePage from './pages/SelectExperiencePage';
 import DashboardApp from './dashboard/DashboardApp';
 import { customerProfileRepository } from './shared/customerProfileStore';
+import { supabase } from './lib/supabaseClient';
+import { fetchUserProfileAndRoles } from '../shared/auth/supabaseAuth';
 import MemoriesChatbot from './chatbot/components/MemoriesChatbot';
 
 const AUTH_STORAGE_KEY = 'm9_customer_session';
@@ -72,15 +74,15 @@ function readAuthParams() {
 
 function readStoredSession() {
   try {
+    // Only consider authenticated if a real Supabase session exists under m9-customer-auth
+    const sbRaw = localStorage.getItem('m9-customer-auth');
+    if (!sbRaw) return null;
+    const sbParsed = JSON.parse(sbRaw);
+    const sbUser = sbParsed?.user || sbParsed?.currentSession?.user;
+    if (!sbUser?.email || !sbParsed?.access_token) return null;
     const raw = localStorage.getItem(AUTH_STORAGE_KEY) || sessionStorage.getItem(AUTH_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!parsed?.email || parsed?.authenticated !== true) {
-      localStorage.removeItem(AUTH_STORAGE_KEY);
-      sessionStorage.removeItem(AUTH_STORAGE_KEY);
-      return null;
-    }
-    return parsed;
+    const meta = raw ? JSON.parse(raw) : {};
+    return { email: sbUser.email, journey: meta?.journey ?? null, authenticated: true };
   } catch {
     return null;
   }
@@ -104,6 +106,9 @@ export default function App() {
   const [screen, setScreen] = useState(() => {
     if (initialDashboardParam) {
       return isInitiallyAuthenticated ? 'dashboard' : 'login';
+    }
+    if (initialAuthParams.auth === 'reset-password') {
+      return 'reset-password';
     }
     if (initialAuthParams.auth === 'signup') {
       return isInitiallyAuthenticated ? 'landing' : 'signup';
@@ -201,7 +206,64 @@ export default function App() {
     };
   }, []);
 
-  const goHome = () => {
+  useEffect(() => {
+    if (!supabase) return undefined;
+    let active = true;
+
+    const applySession = async (session) => {
+      if (!active) return;
+      if (!session?.user) {
+        try {
+          localStorage.removeItem(AUTH_STORAGE_KEY);
+          sessionStorage.removeItem(AUTH_STORAGE_KEY);
+        } catch {
+          // Ignore storage errors
+        }
+        setSignedInEmail('');
+        setScreen((curr) => (curr === 'dashboard' || curr === 'select-experience' ? 'landing' : curr));
+        return;
+      }
+
+      const activeEmail = session.user.email || '';
+      setSignedInEmail(activeEmail);
+      customerProfileRepository.syncSessionEmail(activeEmail);
+
+      const { profile } = await fetchUserProfileAndRoles(supabase, session.user.id);
+      if (active && profile) {
+        customerProfileRepository.save({
+          customerId: profile.customer_code || session.user.id,
+          fullName: profile.full_name || undefined,
+          email: profile.email || activeEmail,
+          phone: profile.phone || undefined,
+          city: profile.city || undefined,
+        });
+      }
+    };
+
+    supabase.auth.getSession().then(({ data }) => applySession(data?.session || null));
+
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setResetEmail(session?.user?.email || '');
+        setScreen('reset-password');
+      }
+      applySession(session || null);
+    });
+
+    return () => {
+      active = false;
+      sub?.subscription?.unsubscribe();
+    };
+  }, []);
+
+  const goHome = async () => {
+    if (supabase) {
+      try {
+        await supabase.auth.signOut();
+      } catch {
+        // Ignore signOut errors
+      }
+    }
     try {
       localStorage.removeItem(AUTH_STORAGE_KEY);
       sessionStorage.removeItem(AUTH_STORAGE_KEY);
@@ -320,8 +382,8 @@ export default function App() {
               setScreen('dashboard');
             }
           }}
-          onNavigatePath={(path) => {
-            window.location.assign(path);
+          onNavigatePath={(targetPath) => {
+            window.location.assign(targetPath);
           }}
         />
       </>
