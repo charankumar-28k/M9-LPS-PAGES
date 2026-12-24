@@ -1,9 +1,65 @@
 /**
- * Allowlisted safe website actions for the Memories 9 chatbot.
- * Only validated allowlisted actions may be rendered or executed.
+ * Verified website navigation registry for the Memories 9 business chatbot.
+ * Every route and dashboard target maps strictly to existing application routes.
  */
 
 export const ALLOWED_ACTIONS = {
+  explore_services: {
+    id: 'explore_services',
+    label: 'Explore Photography Services',
+    requiresAuth: false,
+    type: 'external_path',
+    target: '/m9/#/#events',
+  },
+  view_packages: {
+    id: 'view_packages',
+    label: 'View Event Packages',
+    requiresAuth: false,
+    type: 'external_path',
+    target: '/m9/#/deliverables-and-packages',
+  },
+  browse_products: {
+    id: 'browse_products',
+    label: 'Browse Products',
+    requiresAuth: false,
+    type: 'external_path',
+    target: '/products/#/shop',
+  },
+  booking_assistance: {
+    id: 'booking_assistance',
+    label: 'Booking Assistance',
+    requiresAuth: false,
+    type: 'external_path',
+    target: '/m9/',
+  },
+  contact_memories9: {
+    id: 'contact_memories9',
+    label: 'Contact Memories 9',
+    requiresAuth: false,
+    type: 'external_path',
+    target: '/products/#/contact',
+  },
+  browse_collections: {
+    id: 'browse_collections',
+    label: 'View Product Collections',
+    requiresAuth: false,
+    type: 'external_path',
+    target: '/products/#/collections',
+  },
+  view_policies: {
+    id: 'view_policies',
+    label: 'Shipping & Policies',
+    requiresAuth: false,
+    type: 'external_path',
+    target: '/products/#/policies',
+  },
+  about_memories9: {
+    id: 'about_memories9',
+    label: 'About Memories 9',
+    requiresAuth: false,
+    type: 'external_path',
+    target: '/products/#/about',
+  },
   navigate_event_booking: {
     id: 'navigate_event_booking',
     label: 'Open Event Booking',
@@ -57,7 +113,19 @@ export const ALLOWED_ACTIONS = {
 
 export const ALLOWED_ACTION_IDS = Object.keys(ALLOWED_ACTIONS);
 
-export function filterAllowedActions(actionIds = []) {
+export const UNRELATED_SUGGESTION_ACTION_IDS = [
+  'explore_services',
+  'view_packages',
+  'browse_products',
+  'booking_assistance',
+  'contact_memories9',
+];
+
+export const UNRELATED_SUGGESTION_ACTIONS = UNRELATED_SUGGESTION_ACTION_IDS.map(
+  (id) => ALLOWED_ACTIONS[id]
+);
+
+export function filterAllowedActions(actionIds = [], { maxActions = 5 } = {}) {
   if (!Array.isArray(actionIds)) return [];
   const seen = new Set();
   const result = [];
@@ -65,16 +133,19 @@ export function filterAllowedActions(actionIds = []) {
     if (typeof id === 'string' && ALLOWED_ACTIONS[id] && !seen.has(id)) {
       seen.add(id);
       result.push(ALLOWED_ACTIONS[id]);
-      if (result.length >= 2) break;
+      if (result.length >= maxActions) break;
     }
   }
   return result;
 }
 
-export function executeAllowedAction(actionId, { isAuthenticated, onNavigateDashboardTab, onNavigatePath }) {
+export function executeAllowedAction(
+  actionId,
+  { isAuthenticated, onNavigateDashboardTab, onNavigatePath }
+) {
   const action = ALLOWED_ACTIONS[actionId];
   if (!action) {
-    return { ok: false, message: 'Requested action is not in the allowlist.' };
+    return { ok: false, message: 'Requested route is not in the verified website registry.' };
   }
 
   if (action.requiresAuth && !isAuthenticated) {
@@ -96,6 +167,17 @@ export function executeAllowedAction(actionId, { isAuthenticated, onNavigateDash
   }
 
   if (action.type === 'external_path') {
+    if (typeof window !== 'undefined') {
+      const currentPath = window.location.pathname || '/';
+      if (currentPath.startsWith('/m9') && action.target.startsWith('/m9/#')) {
+        window.location.hash = action.target.slice('/m9/'.length);
+        return { ok: true, message: `Navigated to ${action.label}.` };
+      }
+      if (currentPath.startsWith('/products') && action.target.startsWith('/products/#')) {
+        window.location.hash = action.target.slice('/products/'.length);
+        return { ok: true, message: `Navigated to ${action.label}.` };
+      }
+    }
     if (typeof onNavigatePath === 'function') {
       onNavigatePath(action.target);
       return { ok: true, message: `Opened ${action.label}.` };

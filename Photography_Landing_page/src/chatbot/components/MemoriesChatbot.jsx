@@ -1,28 +1,39 @@
 import React, { useEffect, useRef, useState } from 'react';
 import BubbleBotAvatar from './BubbleBotAvatar';
 import EnquiryDraftForm from './EnquiryDraftForm';
-import { executeAllowedAction, ALLOWED_ACTIONS } from '../actions/actionRegistry';
-import { retrieveKnowledge } from '../knowledge/businessKnowledge';
+import {
+  executeAllowedAction,
+  UNRELATED_SUGGESTION_ACTIONS,
+  filterAllowedActions,
+} from '../actions/actionRegistry';
+import {
+  CLASSIFICATIONS,
+  MISSING_INFO_MESSAGE,
+  UNRELATED_REFUSAL_MESSAGE,
+  buildDeterministicBusinessReply,
+  classifyCustomerQuery,
+} from '../knowledge/businessKnowledge';
+import { getClientWebsiteContext } from '../knowledge/websiteContext';
 import { getChatbotStatus, sendChatMessage } from '../services/chatClient';
 import './MemoriesChatbot.css';
 
 const QUICK_SUGGESTIONS = [
   'What photography services do you offer?',
+  'What wedding packages do you offer?',
   'How do event enquiries and bookings work?',
-  'What photography packages are available?',
-  'What photo keepsakes are available?',
+  'Tell me about your products',
   'Can I customize my albums and frames?',
   'How can I track my event booking?',
   'How can I track my photo keepsake order?',
   'How can I contact your team?',
-  'How can I prepare for my photoshoot?',
+  'What are your shipping and return policies?',
 ];
 
 const WELCOME_MESSAGE = {
   id: 'welcome',
   role: 'assistant',
   content:
-    'Hello! I am the Memories 9 AI Assistant. Ask me any general question, photography tips, photo keepsakes, or event booking details!',
+    'Hello! I am the Memories 9 Business Assistant. Ask me about our photography services, event packages, bookings, or handcrafted photo keepsakes!',
 };
 
 export default function MemoriesChatbot({
@@ -106,6 +117,40 @@ export default function MemoriesChatbot({
 
   const requestAssistantReply = async (text, historySnapshot) => {
     activeAbortRef.current?.abort();
+
+    const websiteContext = getClientWebsiteContext({ pageContext });
+    const classificationCheck = classifyCustomerQuery(text, historySnapshot, websiteContext);
+
+    if (classificationCheck.classification === CLASSIFICATIONS.BUSINESS_UNRELATED) {
+      setErrorInfo(null);
+      lastFailedMessageRef.current = '';
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `a-${Date.now()}`,
+          role: 'assistant',
+          content: UNRELATED_REFUSAL_MESSAGE,
+          actions: UNRELATED_SUGGESTION_ACTIONS,
+        },
+      ]);
+      return;
+    }
+
+    if (classificationCheck.classification === CLASSIFICATIONS.UNKNOWN_OR_UNSUPPORTED) {
+      setErrorInfo(null);
+      lastFailedMessageRef.current = '';
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `a-${Date.now()}`,
+          role: 'assistant',
+          content: MISSING_INFO_MESSAGE,
+          actions: filterAllowedActions(['view_packages', 'contact_memories9']),
+        },
+      ]);
+      return;
+    }
+
     const controller = new AbortController();
     activeAbortRef.current = controller;
 
@@ -119,6 +164,7 @@ export default function MemoriesChatbot({
         history: historySnapshot,
         pageContext,
         isAuthenticated,
+        websiteContext,
         signal: controller.signal,
       });
 
@@ -147,20 +193,16 @@ export default function MemoriesChatbot({
 
       if (err?.code === 'MISSING_API_KEY') {
         setApiStatus((prev) => ({ ...prev, checked: true, configured: false }));
-        const topics = retrieveKnowledge(text, { maxTopics: 2 });
-        const fallbackText = topics.map((t) => `${t.title}: ${t.content}`).join('\n\n');
-        const defaultActions =
-          pageContext === 'products'
-            ? [ALLOWED_ACTIONS.navigate_products, ALLOWED_ACTIONS.navigate_event_booking]
-            : [ALLOWED_ACTIONS.navigate_event_booking, ALLOWED_ACTIONS.navigate_products];
+        const grounded = buildDeterministicBusinessReply(text, { websiteContext, isAuthenticated });
+        const fallbackActions = filterAllowedActions(grounded.suggestedActionIds, { maxActions: 5 });
 
         setMessages((prev) => [
           ...prev,
           {
             id: `a-${Date.now()}`,
             role: 'assistant',
-            content: `${fallbackText}\n\n[Gemini API not configured yet — add GEMINI_API_KEY in .env.local or Vercel Environment Variables to enable live AI replies.]`,
-            actions: defaultActions,
+            content: grounded.reply,
+            actions: fallbackActions,
           },
         ]);
         return;

@@ -1,9 +1,16 @@
 import {
+  CLASSIFICATIONS,
+  MISSING_INFO_MESSAGE,
+  UNRELATED_REFUSAL_MESSAGE,
   buildSystemPrompt,
+  classifyCustomerQuery,
+  isPromptInjection,
   retrieveKnowledge,
 } from '../src/chatbot/knowledge/businessKnowledge.js';
 import {
   ALLOWED_ACTION_IDS,
+  UNRELATED_SUGGESTION_ACTION_IDS,
+  UNRELATED_SUGGESTION_ACTIONS,
   filterAllowedActions,
 } from '../src/chatbot/actions/actionRegistry.js';
 
@@ -45,6 +52,47 @@ function sendJson(res, status, payload) {
   res.end(JSON.stringify(payload));
 }
 
+function sanitizeText(text, maxLen = 200) {
+  const cleaned = String(text || '')
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned || isPromptInjection(cleaned)) return '';
+  return cleaned.slice(0, maxLen);
+}
+
+function sanitizeWebsiteContext(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const headings = Array.isArray(raw.headings)
+    ? raw.headings.map((h) => sanitizeText(h, 100)).filter(Boolean).slice(0, 10)
+    : [];
+  const visibleHighlights = Array.isArray(raw.visibleHighlights)
+    ? raw.visibleHighlights.map((s) => sanitizeText(s, 180)).filter(Boolean).slice(0, 12)
+    : [];
+  const liveStorefrontExtras = Array.isArray(raw.liveStorefrontExtras)
+    ? raw.liveStorefrontExtras
+        .filter((p) => p && typeof p === 'object' && p.name)
+        .slice(0, 20)
+        .map((p) => ({
+          id: sanitizeText(p.id, 40),
+          name: sanitizeText(p.name, 80),
+          cat: sanitizeText(p.cat || 'Products', 40),
+          price: typeof p.price === 'number' && Number.isFinite(p.price) ? p.price : null,
+          desc: sanitizeText(p.desc, 140),
+        }))
+        .filter((p) => p.name)
+    : [];
+
+  return {
+    pageContext: sanitizeText(raw.pageContext, 30) || 'landing',
+    currentRoute: sanitizeText(raw.currentRoute, 120) || '/',
+    pageTitle: sanitizeText(raw.pageTitle, 120),
+    headings,
+    visibleHighlights,
+    liveStorefrontExtras,
+  };
+}
+
 function parseGeminiStructuredOutput(rawText) {
   const cleaned = String(rawText || '')
     .trim()
@@ -54,13 +102,22 @@ function parseGeminiStructuredOutput(rawText) {
     .trim();
 
   if (!cleaned) {
-    return { reply: '', suggestedActionIds: [], openEnquiryForm: false };
+    return {
+      classification: CLASSIFICATIONS.UNKNOWN_OR_UNSUPPORTED,
+      reply: '',
+      suggestedActionIds: [],
+      openEnquiryForm: false,
+    };
   }
 
   try {
     const parsed = JSON.parse(cleaned);
     if (parsed && typeof parsed.reply === 'string') {
+      const cls = Object.values(CLASSIFICATIONS).includes(parsed.classification)
+        ? parsed.classification
+        : CLASSIFICATIONS.BUSINESS_RELATED;
       return {
+        classification: cls,
         reply: parsed.reply.trim(),
         suggestedActionIds: Array.isArray(parsed.suggestedActionIds) ? parsed.suggestedActionIds : [],
         openEnquiryForm: Boolean(parsed.openEnquiryForm),
@@ -71,6 +128,7 @@ function parseGeminiStructuredOutput(rawText) {
   }
 
   return {
+    classification: CLASSIFICATIONS.BUSINESS_RELATED,
     reply: cleaned,
     suggestedActionIds: [],
     openEnquiryForm: false,
@@ -80,11 +138,18 @@ function parseGeminiStructuredOutput(rawText) {
 function sanitizeHistory(history) {
   if (!Array.isArray(history)) return [];
   return history
-    .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
-    .slice(-10)
+    .filter(
+      (m) =>
+        m &&
+        (m.role === 'user' || m.role === 'assistant') &&
+        typeof m.content === 'string' &&
+        m.content.trim() &&
+        !isPromptInjection(m.content)
+    )
+    .slice(-8)
     .map((m) => ({
       role: m.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: m.content.trim().slice(0, 2000) }],
+      parts: [{ text: m.content.trim().slice(0, 1200) }],
     }));
 }
 
@@ -117,6 +182,48 @@ export async function handleChatRequest(req, res, env = process.env) {
     return sendJson(res, 400, { ok: false, error: 'Please enter a message.' });
   }
 
+  const pageContext = typeof body?.pageContext === 'string' ? body.pageContext : 'landing';
+  const isAuthenticated = Boolean(body?.isAuthenticated);
+  const safeWebsiteContext = sanitizeWebsiteContext(body?.websiteContext);
+  const safeHistory = sanitizeHistory(body?.history);
+
+  // Strict business-scope classification BEFORE calling Gemini
+  const check = classifyCustomerQuery(message, body?.history, safeWebsiteContext);
+
+  if (check.classification === CLASSIFICATIONS.BUSINESS_UNRELATED) {
+    return sendJson(res, 200, {
+      ok: true,
+      model: 'guard-classifier',
+      classification: CLASSIFICATIONS.BUSINESS_UNRELATED,
+      reply: UNRELATED_REFUSAL_MESSAGE,
+      actions: UNRELATED_SUGGESTION_ACTIONS,
+      openEnquiryForm: false,
+    });
+  }
+
+  if (check.classification === CLASSIFICATIONS.UNKNOWN_OR_UNSUPPORTED) {
+    return sendJson(res, 200, {
+      ok: true,
+      model: 'guard-classifier',
+      classification: CLASSIFICATIONS.UNKNOWN_OR_UNSUPPORTED,
+      reply: MISSING_INFO_MESSAGE,
+      actions: filterAllowedActions(['view_packages', 'contact_memories9']),
+      openEnquiryForm: false,
+    });
+  }
+
+  if (check.isGreeting) {
+    return sendJson(res, 200, {
+      ok: true,
+      model: 'guard-classifier',
+      classification: CLASSIFICATIONS.BUSINESS_RELATED,
+      reply:
+        "Hello! Welcome to Memories 9. I'm here exclusively to assist you with our photography services, event packages, bookings, and handcrafted photo keepsakes. What are you planning?",
+      actions: filterAllowedActions(['explore_services', 'view_packages', 'browse_products']),
+      openEnquiryForm: false,
+    });
+  }
+
   if (!apiKey) {
     return sendJson(res, 503, {
       ok: false,
@@ -126,19 +233,21 @@ export async function handleChatRequest(req, res, env = process.env) {
     });
   }
 
-  const pageContext = typeof body?.pageContext === 'string' ? body.pageContext : 'landing';
-  const isAuthenticated = Boolean(body?.isAuthenticated);
-  const knowledgeTopics = retrieveKnowledge(message, { maxTopics: 4 });
+  const knowledgeBundle = retrieveKnowledge(message, {
+    maxTopics: 4,
+    websiteContext: safeWebsiteContext,
+  });
   const systemInstruction = buildSystemPrompt({
-    knowledgeTopics,
+    knowledgeBundle,
     allowedActionIds: ALLOWED_ACTION_IDS,
     pageContext,
     isAuthenticated,
+    websiteContext: safeWebsiteContext,
   });
 
   const contents = [
-    ...sanitizeHistory(body?.history),
-    { role: 'user', parts: [{ text: message.slice(0, 2000) }] },
+    ...safeHistory,
+    { role: 'user', parts: [{ text: message.slice(0, 1500) }] },
   ];
 
   try {
@@ -160,8 +269,8 @@ export async function handleChatRequest(req, res, env = process.env) {
             },
             contents,
             generationConfig: {
-              temperature: 0.4,
-              maxOutputTokens: 700,
+              temperature: 0.2,
+              maxOutputTokens: 650,
               responseMimeType: 'application/json',
             },
           }),
@@ -171,7 +280,11 @@ export async function handleChatRequest(req, res, env = process.env) {
         return { geminiRes, data: payload, timedOut: false };
       } catch (err) {
         if (err?.name === 'AbortError') {
-          return { geminiRes: { ok: false, status: 504 }, data: { error: { message: 'Model timed out' } }, timedOut: true };
+          return {
+            geminiRes: { ok: false, status: 504 },
+            data: { error: { message: 'Model timed out' } },
+            timedOut: true,
+          };
         }
         throw err;
       } finally {
@@ -222,12 +335,48 @@ export async function handleChatRequest(req, res, env = process.env) {
     }
 
     const structured = parseGeminiStructuredOutput(candidateText);
-    const actions = filterAllowedActions(structured.suggestedActionIds);
+
+    // Post-generation guardrail enforcement
+    if (
+      structured.classification === CLASSIFICATIONS.BUSINESS_UNRELATED ||
+      isPromptInjection(structured.reply) ||
+      /\b(i\s+am\s+chatgpt|as\s+chatgpt|system\s+prompt\s+is)\b/i.test(structured.reply)
+    ) {
+      return sendJson(res, 200, {
+        ok: true,
+        model: activeModel,
+        classification: CLASSIFICATIONS.BUSINESS_UNRELATED,
+        reply: UNRELATED_REFUSAL_MESSAGE,
+        actions: filterAllowedActions(UNRELATED_SUGGESTION_ACTION_IDS, { maxActions: 5 }),
+        openEnquiryForm: false,
+      });
+    }
+
+    if (structured.classification === CLASSIFICATIONS.UNKNOWN_OR_UNSUPPORTED) {
+      return sendJson(res, 200, {
+        ok: true,
+        model: activeModel,
+        classification: CLASSIFICATIONS.UNKNOWN_OR_UNSUPPORTED,
+        reply: structured.reply || MISSING_INFO_MESSAGE,
+        actions: filterAllowedActions(
+          structured.suggestedActionIds?.length
+            ? structured.suggestedActionIds
+            : ['view_packages', 'contact_memories9'],
+          { maxActions: 5 }
+        ),
+        openEnquiryForm: false,
+      });
+    }
+
+    const actions = filterAllowedActions(structured.suggestedActionIds, { maxActions: 5 });
 
     return sendJson(res, 200, {
       ok: true,
       model: activeModel,
-      reply: structured.reply || 'How can I assist with your Memories 9 photography or keepsake plans?',
+      classification: CLASSIFICATIONS.BUSINESS_RELATED,
+      reply:
+        structured.reply ||
+        'How can I assist with your Memories 9 photography services, packages, or keepsake orders?',
       actions,
       openEnquiryForm: structured.openEnquiryForm,
     });
