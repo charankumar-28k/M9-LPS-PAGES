@@ -4,6 +4,9 @@ import StatusBadge from '../common/StatusBadge.jsx';
 export default function RecentTransactions({ rows }) {
   const navigate = useNavigate();
   const heads = ['Transaction ID', 'Customer', 'Business', 'Amount', 'Method', 'Date', 'Status', ''];
+  if (!rows?.length) {
+    return <p className="py-6 text-center text-sm text-muted">No recent transactions recorded yet.</p>;
+  }
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[760px] text-left">

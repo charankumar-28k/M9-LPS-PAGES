@@ -1,48 +1,159 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Calendar, CheckCircle2, CheckSquare, CreditCard, Download,
-  Eye, IndianRupee, MapPin, UserCheck,
+  Eye, FileText, IndianRupee, MapPin, MessageSquare, Star, UserCheck,
 } from 'lucide-react';
-import { DEFAULT_CHECKLIST, INITIAL_ORDERS } from '../../data/orders.js';
-import { RELATIONSHIP_MANAGERS } from '../../data/team.js';
-import useLocalStorage from '../../hooks/useLocalStorage.js';
+import { DEFAULT_CHECKLIST } from '../../data/orders.js';
 import { downloadCsv, toCsv } from '../../utils/csv.js';
 import SearchBar from '../../components/common/SearchBar.jsx';
 import FilterDropdown from '../../components/common/FilterDropdown.jsx';
 import StatusBadge from '../../components/common/StatusBadge.jsx';
 import Modal from '../../components/common/Modal.jsx';
+import { supabase } from '../../lib/supabaseClient.js';
+import { createAuthenticatedApiClient } from '../../../../../shared/auth/apiClient.js';
+import { REALTIME_TABLES } from '../../../../../shared/realtime/realtimeConfig.js';
+import { useRealtimeSubscription } from '../../../../../shared/realtime/useRealtimeSubscription.js';
+
+const apiFetch = createAuthenticatedApiClient(async () => {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  return data?.session?.access_token || null;
+});
 
 const STAGES = ['Assigned', 'In Progress', 'Completed'];
 
-function normalizeBooking(order) {
-  const checklist = order.checklist || DEFAULT_CHECKLIST;
-  const stage = STAGES.includes(order.status) ? order.status : 'Assigned';
-  const payment = order.payment || {
-    totalAmount: order.budget,
-    advancePaid: '₹0',
-    balanceDue: order.budget,
-    balanceReceivedAmount: '₹0',
-    balanceReceived: false,
-    method: 'UPI',
-    transactionId: 'Pending',
-    paymentStatus: 'Pending',
-  };
-  return { ...order, checklist, stage, payment };
-}
-
 export default function BookingsPage() {
-  const [orders] = useLocalStorage('m9_user_orders', INITIAL_ORDERS);
-  const [rmList] = useLocalStorage('m9_relationship_managers', RELATIONSHIP_MANAGERS);
+  const [confirmedBookings, setConfirmedBookings] = useState([]);
+  const [rmList, setRmList] = useState([]);
   const [q, setQ] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [rmFilter, setRmFilter] = useState('All');
   const [selectedBooking, setSelectedBooking] = useState(null);
+  const [ebillBusy, setEbillBusy] = useState('');
 
-  const confirmedBookings = useMemo(
-    () => orders.filter((o) => Boolean(o.assignedRm)).map(normalizeBooking),
-    [orders]
-  );
+  const handleAdminEBill = useCallback(async (booking, inline = false) => {
+    if (!booking?.id) return;
+    setEbillBusy(inline ? 'view' : 'download');
+    try {
+      const token = supabase ? (await supabase.auth.getSession())?.data?.session?.access_token : null;
+      const res = await fetch(`/api/admin/event-bookings/${booking.id}/ebill${inline ? '?inline=1' : ''}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) throw new Error('Unable to load Invoice PDF.');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      if (inline) {
+        window.open(url, '_blank', 'noopener,noreferrer');
+      } else {
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `INVOICE-${booking.orderId || booking.id}.pdf`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      }
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    } catch {
+      // ignore
+    } finally {
+      setEbillBusy('');
+    }
+  }, []);
+
+  const loadBookings = useCallback(() => {
+    Promise.all([
+      apiFetch('/api/admin/event-bookings').catch(async () => {
+        if (!supabase) return { bookings: [] };
+        const { data } = await supabase
+          .from('event_bookings')
+          .select('*, booking_progress(*), payment_transactions(*)')
+          .order('created_at', { ascending: false });
+        return { bookings: data || [] };
+      }),
+      apiFetch('/api/admin/rms').catch(async () => {
+        if (!supabase) return { rms: [] };
+        const { data } = await supabase.from('profiles').select('id, full_name, email, employee_id, region');
+        return { rms: data || [] };
+      }),
+    ]).then(([bkgRes, rmRes]) => {
+      const rmMap = new Map((rmRes?.rms || []).map((r) => [r.id, r]));
+      setRmList(rmRes?.rms || []);
+      const mapped = (bkgRes?.bookings || []).map((b) => {
+        const rm = rmMap.get(b.assigned_rm_id);
+        const progress = Array.isArray(b.booking_progress) ? b.booking_progress : [];
+        const completedStages = progress.filter((p) => p.completed).length;
+        const stage =
+          b.status === 'Completed'
+            ? 'Completed'
+            : completedStages > 1 || b.status === 'In Progress'
+              ? 'In Progress'
+              : 'Assigned';
+        const total = Number(b.total_package_amount || 0);
+        const txns = Array.isArray(b.payment_transactions)
+          ? [...b.payment_transactions].sort((a, c) => String(c.created_at || '').localeCompare(String(a.created_at || '')))
+          : [];
+        const verifiedTxns = txns.filter((t) => t.verification_status === 'Verified' || t.status === 'Captured');
+        const latestAdv = verifiedTxns.find((t) => t.payment_type !== 'final' && t.payment_type !== 'partial');
+        const latestBal = verifiedTxns.find((t) => t.payment_type === 'final' || t.payment_type === 'partial');
+        const rawAdv = latestAdv ? Number(latestAdv.amount || 0) : Number(b.advance_amount || 0);
+        const adv = total > 0 ? Math.min(total, rawAdv) : rawAdv;
+        const balPaid = latestBal ? Number(latestBal.amount || 0) : 0;
+        const totalPaid = total > 0 ? Math.min(total, adv + balPaid) : adv + balPaid;
+        const bal = b.status === 'Completed' ? 0 : Math.max(total - totalPaid, 0);
+        const effectivePaid = b.status === 'Completed' && total > 0 ? total : totalPaid;
+        const advPaid = b.verification_status === 'Payment Verified' || b.verification_status === 'Confirmed Booking' || adv > 0;
+        const latestVerified = verifiedTxns[0] || txns[0] || null;
+        return {
+          id: b.id,
+          orderId: b.booking_number || b.id,
+          customerName: b.title || b.event_type || 'Event Booking',
+          email: '',
+          phone: '',
+          eventType: b.event_type || 'Event Booking',
+          eventDate: b.event_date || '',
+          city: b.venue_name || '',
+          budget: `₹${total.toLocaleString('en-IN')}`,
+          assignedRm: { name: rm?.full_name || rm?.email || 'Assigned RM' },
+          checklist: progress.length > 0
+            ? progress.sort((x, y) => x.stage_order - y.stage_order).map((p) => ({ id: p.stage_key, label: p.stage_label, done: Boolean(p.completed) }))
+            : DEFAULT_CHECKLIST,
+          stage,
+          customerRating: Number(b.customer_rating || 0),
+          customerReview: b.customer_review || '',
+          reviewedAt: b.reviewed_at || null,
+          payment: {
+            totalAmount: `₹${total.toLocaleString('en-IN')}`,
+            advancePaid: advPaid ? `₹${adv.toLocaleString('en-IN')}` : '₹0',
+            balanceDue: `₹${bal.toLocaleString('en-IN')}`,
+            balanceReceivedAmount: advPaid || effectivePaid > 0 ? `₹${effectivePaid.toLocaleString('en-IN')}` : '₹0',
+            balanceReceived: bal === 0 && total > 0,
+            method: latestVerified?.method || 'Manual / Studio',
+            transactionId: latestVerified?.transaction_ref || 'Pending',
+            paymentStatus: latestVerified?.verification_status || b.verification_status || 'Pending',
+          },
+        };
+      });
+      setConfirmedBookings(mapped);
+      setSelectedBooking((prev) => (prev ? mapped.find((m) => m.id === prev.id) || prev : null));
+    });
+  }, []);
+
+  useEffect(() => {
+    loadBookings();
+  }, [loadBookings]);
+
+  useRealtimeSubscription({
+    supabase,
+    channelKey: 'admin-bookings-page',
+    scope: 'admin',
+    subscriptions: [
+      { table: REALTIME_TABLES.EVENT_BOOKINGS },
+      { table: REALTIME_TABLES.BOOKING_PROGRESS },
+      { table: REALTIME_TABLES.PAYMENT_TRANSACTIONS },
+    ],
+    onInvalidate: loadBookings,
+  });
 
   const filtered = useMemo(() => {
     const query = q.trim().toLowerCase();
@@ -149,7 +260,12 @@ export default function BookingsPage() {
             const isCompleted = booking.stage === 'Completed';
 
             return (
-              <div key={booking.id} className="card flex flex-col justify-between p-5">
+              <div
+                key={booking.id}
+                className={`card flex flex-col justify-between p-5 ${
+                  isCompleted ? '!bg-[#EEF8F2] !border-[#B7E4C7] hover:!border-[#218653]' : ''
+                }`}
+              >
                 <div>
                   <div className="mb-3 flex items-start justify-between gap-2">
                     <div>
@@ -179,18 +295,21 @@ export default function BookingsPage() {
                     </p>
                     <p className="flex items-center gap-2">
                       <MapPin size={13} className="flex-none" />
-                      <span>{booking.venue}, {booking.city}</span>
+                      <span>{[booking.venue, booking.city].filter(Boolean).join(', ') || '—'}</span>
                     </p>
                   </div>
 
                   {/* Checklist Progress from RM Dashboard */}
-                  <div className="mt-3 rounded-xl bg-beige p-3">
+                  <div className={`mt-3 rounded-xl p-3 ${isCompleted ? 'bg-white/80' : 'bg-beige'}`}>
                     <div className="mb-1 flex items-center justify-between text-xs">
                       <span className="font-medium text-ink">RM Checklist</span>
                       <span className="text-muted">{doneCount}/{booking.checklist.length} ({pct}%)</span>
                     </div>
                     <div className="h-2 w-full overflow-hidden rounded-full bg-cardBorder">
-                      <div className="h-full rounded-full bg-gold transition-all" style={{ width: `${pct}%` }} />
+                      <div
+                        className={`h-full rounded-full transition-all ${isCompleted ? 'bg-[#218653]' : 'bg-gold'}`}
+                        style={{ width: `${pct}%` }}
+                      />
                     </div>
                   </div>
 
@@ -244,60 +363,9 @@ export default function BookingsPage() {
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-beige p-3.5">
               <div>
                 <p className="text-xs text-muted">Managed by Relationship Manager</p>
-                <p className="font-semibold text-ink">{selectedBooking.assignedRm.name} ({selectedBooking.assignedRm.region})</p>
+                <p className="font-semibold text-ink">{selectedBooking.assignedRm.name}</p>
               </div>
               <StatusBadge status={selectedBooking.stage} />
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="rounded-xl border border-cardBorder p-4">
-                <h4 className="mb-3 flex items-center gap-2 font-semibold text-ink">
-                  <IndianRupee size={16} className="text-gold" />
-                  Payment &amp; Balance Details
-                </h4>
-                <div className="space-y-2 text-xs">
-                  {[
-                    ['Total Budget', selectedBooking.payment.totalAmount],
-                    ['Advance Paid', selectedBooking.payment.advancePaid],
-                    ['Balance Received', selectedBooking.payment.balanceReceived ? (selectedBooking.payment.balanceReceivedAmount || 'Received') : 'Pending'],
-                    ['Balance Due', selectedBooking.payment.balanceDue],
-                    ['Method', selectedBooking.payment.method],
-                    ['Transaction ID', selectedBooking.payment.transactionId],
-                  ].map(([label, val]) => (
-                    <div key={label} className="flex justify-between border-b border-cardBorder/60 py-1.5 last:border-0">
-                      <span className="text-muted">{label}</span>
-                      <span className="font-medium text-ink">{val}</span>
-                    </div>
-                  ))}
-                  <div className="flex justify-between pt-1">
-                    <span className="text-muted">Payment Status</span>
-                    <StatusBadge status={selectedBooking.payment.paymentStatus} />
-                  </div>
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-cardBorder p-4">
-                <h4 className="mb-3 flex items-center gap-2 font-semibold text-ink">
-                  <CreditCard size={16} className="text-gold" />
-                  Service &amp; Event Info
-                </h4>
-                <div className="space-y-2 text-xs">
-                  {[
-                    ['Service / Event', selectedBooking.eventType],
-                    ['Event Date', selectedBooking.eventDate],
-                    ['Venue', selectedBooking.venue],
-                    ['City', selectedBooking.city],
-                    ['Guests', `${selectedBooking.guests} guests`],
-                    ['Phone', selectedBooking.phone],
-                    ['Email', selectedBooking.email],
-                  ].map(([label, val]) => (
-                    <div key={label} className="flex justify-between border-b border-cardBorder/60 py-1.5 last:border-0">
-                      <span className="text-muted">{label}</span>
-                      <span className="font-medium text-ink">{val}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
             </div>
 
             <div className="rounded-xl border border-cardBorder p-4">
@@ -319,6 +387,71 @@ export default function BookingsPage() {
                     </span>
                   </div>
                 ))}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-cardBorder p-4">
+              <h4 className="mb-3 flex items-center gap-2 font-semibold text-ink">
+                <MessageSquare size={16} className="text-gold" />
+                Customer Rating &amp; Comments
+              </h4>
+              {selectedBooking.customerRating > 0 ? (
+                <div className="space-y-2 text-xs">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1">
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <Star
+                          key={n}
+                          size={15}
+                          className={n <= selectedBooking.customerRating ? 'fill-amber-400 text-amber-500' : 'text-gray-300'}
+                        />
+                      ))}
+                      <span className="ml-1.5 font-semibold text-ink">{selectedBooking.customerRating}/5</span>
+                    </div>
+                    {selectedBooking.reviewedAt && (
+                      <span className="text-muted">
+                        {new Date(selectedBooking.reviewedAt).toLocaleDateString('en-IN')}
+                      </span>
+                    )}
+                  </div>
+                  <p className="rounded-lg bg-beige/60 px-3 py-2 text-ink">
+                    {selectedBooking.customerReview || 'No comment provided.'}
+                  </p>
+                </div>
+              ) : (
+                <p className="text-xs text-muted">No rating or comment submitted by the customer yet.</p>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-cardBorder p-4">
+              <div>
+                <h4 className="flex items-center gap-2 font-semibold text-ink">
+                  <FileText size={16} className="text-gold" />
+                  Event Invoice
+                </h4>
+                <p className="mt-0.5 text-xs text-muted">
+                  Official Memories 9 Studio Invoice PDF for this booking.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={Boolean(ebillBusy)}
+                  onClick={() => handleAdminEBill(selectedBooking, true)}
+                  className="btn btn-secondary inline-flex items-center gap-1.5 text-xs"
+                >
+                  <Eye size={14} />
+                  {ebillBusy === 'view' ? 'Opening...' : 'View Invoice'}
+                </button>
+                <button
+                  type="button"
+                  disabled={Boolean(ebillBusy)}
+                  onClick={() => handleAdminEBill(selectedBooking, false)}
+                  className="btn btn-primary inline-flex items-center gap-1.5 text-xs"
+                >
+                  <Download size={14} />
+                  {ebillBusy === 'download' ? 'Downloading...' : 'Download Invoice'}
+                </button>
               </div>
             </div>
           </div>

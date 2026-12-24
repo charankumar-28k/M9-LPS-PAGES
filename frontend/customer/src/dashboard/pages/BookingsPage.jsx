@@ -1,82 +1,212 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { supabase } from '../../lib/supabaseClient';
+import { createAuthenticatedApiClient } from '../../../../../shared/auth/apiClient';
+import { useRealtimeSubscription } from '../../../../../shared/realtime/useRealtimeSubscription';
+import { REALTIME_TABLES } from '../../../../../shared/realtime/realtimeConfig';
 
-const EVENT_STAGES = [
-  'Initial 50% payment received',
-  'Shoot team assigned',
-  'Inspection',
-  'Shoot day / Event day',
-  'Editing',
-  'Designing',
-  'Preparing deliverables',
-  'Out for delivery',
-  'Delivered',
+const apiFetch = createAuthenticatedApiClient(async () => {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  return data?.session?.access_token || null;
+});
+
+const DEFAULT_EVENT_STAGES = [
+  { stage_key: 'bookingConfirmed', stage_label: 'Booking Confirmed', stage_order: 1 },
+  { stage_key: 'advancePaid', stage_label: 'Advance Payment Verified', stage_order: 2 },
+  { stage_key: 'locationChecked', stage_label: 'Pre-Event Location Check Completed', stage_order: 3 },
+  { stage_key: 'teamArrived', stage_label: 'Photography Team Arrived', stage_order: 4 },
+  { stage_key: 'photoEditing', stage_label: 'Photo Editing in Progress', stage_order: 5 },
+  { stage_key: 'albumWork', stage_label: 'Album Work in Progress', stage_order: 6 },
+  { stage_key: 'readyToDeliver', stage_label: 'Ready for Delivery', stage_order: 7 },
+  { stage_key: 'delivered', stage_label: 'Delivered', stage_order: 8 },
 ];
 
-// Clearly identified mock data for confirmed bookings
-const MOCK_BOOKINGS = [
-  {
-    id: 'BK-2026-0189',
-    title: 'Wedding & Sangeet Coverage',
-    date: '14 Nov 2026',
-    venue: 'Taj Lake Palace, Udaipur',
-    status: 'Editing in Progress',
-    badgeClass: 'bg-accent-tint text-on-accent-tint border border-accent/35',
-    package: 'Signature Royal 3-Day Coverage',
-    leadPhotographer: 'Vikramaditya Sen',
-    advancePaid: true,
-    currentStageIndex: 4, // Editing
-    stageDetails: [
-      { time: '05 Oct 2026, 11:20 AM', note: '50% initial advance (₹72,500) verified by studio.' },
-      { time: '12 Oct 2026, 04:15 PM', note: 'Lead Photographer Vikramaditya Sen & 3-member crew assigned.' },
-      { time: '10 Nov 2026, 02:00 PM', note: 'Venue lighting & equipment inspection completed at Taj Lake Palace.' },
-      { time: '14 Nov 2026 – 16 Nov 2026', note: '3-day wedding & sangeet coverage completed.' },
-      { time: '22 Nov 2026 (In Progress)', note: 'RAW culling & colour grading underway by post-production team.' },
-      { time: 'Upcoming', note: 'Album layout & highlight reel designing.' },
-      { time: 'Upcoming', note: 'Archival box & USB keepsake preparation.' },
-      { time: 'Upcoming', note: 'Courier dispatch to your primary address.' },
-      { time: 'Upcoming', note: 'Final delivery & sign-off.' },
-    ],
-  },
-  {
-    id: 'BK-2025-0914',
-    title: 'First Birthday Celebration',
-    date: '18 Oct 2025',
-    venue: 'Olive Bar & Kitchen, Mehrauli',
-    status: 'Delivered',
-    badgeClass: 'bg-success-tint text-on-success-tint border border-success/35',
-    package: 'Candid Celebration Half-Day',
-    leadPhotographer: 'Meera Nair',
-    advancePaid: true,
-    currentStageIndex: 8, // Delivered
-    stageDetails: [
-      { time: '01 Oct 2025, 10:05 AM', note: '50% initial advance verified.' },
-      { time: '05 Oct 2025, 03:30 PM', note: 'Lead Photographer Meera Nair assigned.' },
-      { time: '16 Oct 2025, 01:00 PM', note: 'Venue & gear inspection completed.' },
-      { time: '18 Oct 2025, 05:00 PM', note: 'Event coverage completed.' },
-      { time: '24 Oct 2025, 06:00 PM', note: 'Photo editing & retouching completed.' },
-      { time: '28 Oct 2025, 02:15 PM', note: 'Digital gallery & album layout designed.' },
-      { time: '01 Nov 2025, 11:00 AM', note: 'Deliverables packed and ready.' },
-      { time: '03 Nov 2025, 09:30 AM', note: 'Out for delivery via studio courier.' },
-      { time: '03 Nov 2025, 04:45 PM', note: 'Delivered to B-42, Defence Colony, New Delhi.' },
-    ],
-  },
-  {
-    id: 'BK-2026-0240',
-    title: 'Silver Jubilee Family Portrait',
-    date: '20 Dec 2026',
-    venue: 'Memories 9 Atelier, Khan Market',
-    status: 'Awaiting 50% Advance',
-    badgeClass: 'bg-warning-tint text-on-warning-tint border border-warning/35',
-    package: 'Atelier Studio Portrait Session',
-    leadPhotographer: 'Pending Assignment',
-    advancePaid: false,
-    currentStageIndex: -1,
-    stageDetails: [],
-  },
-];
-
-export default function BookingsPage({ onNavigate }) {
+export default function BookingsPage({ onNavigate, initialBookingTarget = null, onClearInitialTarget }) {
   const [selectedBooking, setSelectedBooking] = useState(null);
+  const [bookings, setBookings] = useState([]);
+  const [downloadingId, setDownloadingId] = useState('');
+  const [downloadError, setDownloadError] = useState('');
+  const [ratingInput, setRatingInput] = useState(0);
+  const [reviewInput, setReviewInput] = useState('');
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [reviewMessage, setReviewMessage] = useState('');
+  const [reviewError, setReviewError] = useState('');
+
+  useEffect(() => {
+    if (!selectedBooking) return;
+    setRatingInput(Number(selectedBooking.customerRating || 0));
+    setReviewInput(selectedBooking.customerReview || '');
+    setReviewMessage('');
+    setReviewError('');
+  }, [selectedBooking?.id]);
+
+  const submitReview = useCallback(async (e) => {
+    e.preventDefault();
+    if (!selectedBooking?.dbId) return;
+    if (!ratingInput || ratingInput < 1 || ratingInput > 5) {
+      setReviewError('Please select a star rating from 1 to 5.');
+      return;
+    }
+    setReviewSubmitting(true);
+    setReviewError('');
+    setReviewMessage('');
+    try {
+      const res = await apiFetch(`/api/customer/event-bookings/${selectedBooking.dbId}/review`, {
+        method: 'POST',
+        body: { rating: ratingInput, review: reviewInput.trim() },
+      });
+      const saved = res?.review || {};
+      const nextRating = Number(saved.customer_rating ?? ratingInput);
+      const nextReview = saved.customer_review ?? reviewInput.trim();
+      const nextReviewedAt = saved.reviewed_at || new Date().toISOString();
+      setBookings((prev) =>
+        prev.map((b) =>
+          b.id === selectedBooking.id
+            ? { ...b, customerRating: nextRating, customerReview: nextReview, reviewedAt: nextReviewedAt }
+            : b
+        )
+      );
+      setSelectedBooking((prev) =>
+        prev ? { ...prev, customerRating: nextRating, customerReview: nextReview, reviewedAt: nextReviewedAt } : prev
+      );
+      setReviewMessage('Thank you! Your rating and comment have been saved.');
+    } catch (err) {
+      setReviewError(err?.message || 'Unable to submit review.');
+    } finally {
+      setReviewSubmitting(false);
+    }
+  }, [selectedBooking, ratingInput, reviewInput]);
+
+  const downloadEBill = useCallback(async (bk) => {
+    const targetEnqId = bk?.enquiryId;
+    if (!targetEnqId) return;
+    setDownloadingId(bk.id);
+    setDownloadError('');
+    try {
+      const token = supabase ? (await supabase.auth.getSession())?.data?.session?.access_token : null;
+      const res = await fetch(`/api/customer/event-enquiries/${targetEnqId}/ebill`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        throw new Error(errBody?.error || `Failed to download Invoice (${res.status})`);
+      }
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = `INVOICE-${bk.id}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+    } catch (err) {
+      setDownloadError(err?.message || 'Unable to download Invoice.');
+    } finally {
+      setDownloadingId('');
+    }
+  }, []);
+
+  const loadBookings = useCallback(async () => {
+    try {
+      let rawBookings = [];
+      try {
+        const res = await apiFetch('/api/customer/event-bookings');
+        rawBookings = res?.bookings || [];
+      } catch (err) {
+        if (supabase && (err?.status === 503 || /backend service is unavailable|failed to fetch/i.test(err?.message || ''))) {
+          const { data } = await supabase
+            .from('event_bookings')
+            .select('*, booking_progress(*), payment_transactions(*)')
+            .order('created_at', { ascending: false });
+          rawBookings = data || [];
+        } else {
+          throw err;
+        }
+      }
+
+      const mapped = rawBookings.map((b) => {
+        const rawStages =
+          Array.isArray(b.booking_progress) && b.booking_progress.length > 0
+            ? [...b.booking_progress].sort((x, y) => x.stage_order - y.stage_order)
+            : DEFAULT_EVENT_STAGES.map((s) => ({ ...s, completed: b.status === 'Completed' }));
+        const isBookingCompleted = b.status === 'Completed';
+        const stages = rawStages.map((s) => ({
+          ...s,
+          completed: isBookingCompleted ? true : Boolean(s.completed),
+        }));
+        const completedCount = stages.filter((s) => s.completed).length;
+        const allDone = stages.length > 0 && completedCount === stages.length;
+        const txns = Array.isArray(b.payment_transactions) ? b.payment_transactions : [];
+        const verifiedPaid = txns
+          .filter((t) => t.verification_status === 'Verified' || t.status === 'Captured')
+          .reduce((sum, t) => sum + Number(t.amount || 0), 0);
+        return {
+          id: b.booking_number || b.id,
+          dbId: b.id,
+          enquiryId: b.enquiry_id,
+          title: b.title || b.event_type,
+          date: b.event_date || 'Date TBD',
+          venue: b.venue_name || 'Venue TBD',
+          status: allDone ? 'Completed' : b.status || 'Confirmed',
+          badgeClass:
+            allDone || b.status === 'Completed'
+              ? 'bg-success-tint text-on-success-tint border border-success/35'
+              : 'bg-accent-tint text-on-accent-tint border border-accent/35',
+          package: b.event_type,
+          leadPhotographer: 'Studio Crew',
+          advancePaid: verifiedPaid > 0 || Number(b.advance_amount || 0) > 0 || completedCount > 0,
+          completedCount,
+          allDone,
+          customerRating: Number(b.customer_rating || 0),
+          customerReview: b.customer_review || '',
+          reviewedAt: b.reviewed_at || null,
+          currentStageIndex: allDone ? stages.length - 1 : Math.min(completedCount, Math.max(stages.length - 1, 0)),
+          stages: stages.map((s) => ({
+            key: s.stage_key || s.stage_label,
+            label: s.stage_label,
+            completed: Boolean(s.completed),
+            time: s.completed_at ? new Date(s.completed_at).toLocaleDateString('en-IN') : s.completed ? 'Completed' : 'Upcoming',
+            note: s.remarks || (s.completed ? 'Completed' : 'Scheduled'),
+          })),
+        };
+      });
+      setBookings(mapped);
+      setSelectedBooking((prev) => (prev ? mapped.find((m) => m.id === prev.id) || prev : null));
+    } catch {
+      setBookings([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadBookings();
+  }, [loadBookings]);
+
+  useEffect(() => {
+    if (!initialBookingTarget || bookings.length === 0) return;
+    const match = bookings.find(
+      (b) =>
+        (initialBookingTarget.bookingId && b.dbId === initialBookingTarget.bookingId) ||
+        (initialBookingTarget.bookingNumber && b.id === initialBookingTarget.bookingNumber) ||
+        (initialBookingTarget.enquiryId && b.enquiryId === initialBookingTarget.enquiryId)
+    );
+    if (match) {
+      setSelectedBooking(match);
+      onClearInitialTarget?.();
+    }
+  }, [initialBookingTarget, bookings, onClearInitialTarget]);
+
+  useRealtimeSubscription({
+    supabase,
+    channelKey: 'customer-bookings',
+    scope: 'customer',
+    subscriptions: [
+      { table: REALTIME_TABLES.EVENT_BOOKINGS },
+      { table: REALTIME_TABLES.BOOKING_PROGRESS },
+      { table: REALTIME_TABLES.PAYMENT_TRANSACTIONS },
+    ],
+    onInvalidate: loadBookings,
+  });
 
   if (selectedBooking) {
     return (
@@ -90,7 +220,7 @@ export default function BookingsPage({ onNavigate }) {
             <span className="material-symbols-outlined text-title-md" aria-hidden="true">arrow_back</span>
             <span>Back to Confirmed Bookings</span>
           </button>
-          <span className="text-label-sm text-secondary-text">Demo Event Tracker (Mock Data)</span>
+          <span className="text-label-sm text-secondary-text">Live Event Tracker</span>
         </div>
 
         {/* Booking Header Card */}
@@ -108,13 +238,26 @@ export default function BookingsPage({ onNavigate }) {
               {selectedBooking.date} · {selectedBooking.venue} · {selectedBooking.package}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('support')}
-            className="px-4 py-2 rounded border border-border-beige text-label-md text-primary hover:bg-sidebar-bg self-start sm:self-center cursor-pointer"
-          >
-            Contact Studio Team
-          </button>
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
+            {selectedBooking.enquiryId && (
+              <button
+                type="button"
+                disabled={downloadingId === selectedBooking.id}
+                onClick={() => downloadEBill(selectedBooking)}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded bg-accent text-on-accent border border-accent text-label-md font-semibold hover:bg-gold-hover hover:text-pure-white transition-colors cursor-pointer disabled:opacity-60"
+              >
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">receipt_long</span>
+                {downloadingId === selectedBooking.id ? 'Generating Invoice...' : 'Download Invoice'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onNavigate('support')}
+              className="px-4 py-2 rounded border border-border-beige text-label-md text-primary hover:bg-sidebar-bg cursor-pointer"
+            >
+              Contact Studio Team
+            </button>
+          </div>
         </section>
 
         {/* Event Tracker Body */}
@@ -135,19 +278,21 @@ export default function BookingsPage({ onNavigate }) {
             <div className="flex items-center justify-between border-b border-border-beige pb-3">
               <h3 className="font-headline text-headline-sm text-heading">Event Production &amp; Delivery Tracker</h3>
               <span className="text-label-sm text-secondary-text tabular-nums">
-                Stage {selectedBooking.currentStageIndex + 1} of {EVENT_STAGES.length}
+                {selectedBooking.allDone
+                  ? `${(selectedBooking.stages || []).length} of ${(selectedBooking.stages || []).length} Completed`
+                  : `Stage ${selectedBooking.currentStageIndex + 1} of ${(selectedBooking.stages || []).length}`}
               </span>
             </div>
 
             <ol className="flex flex-col">
-              {EVENT_STAGES.map((stage, idx) => {
-                const isCompleted = idx < selectedBooking.currentStageIndex || selectedBooking.currentStageIndex === EVENT_STAGES.length - 1;
-                const isCurrent = idx === selectedBooking.currentStageIndex && selectedBooking.currentStageIndex !== EVENT_STAGES.length - 1;
-                const detail = selectedBooking.stageDetails[idx] || { time: 'Upcoming', note: 'Scheduled' };
-                const isLast = idx === EVENT_STAGES.length - 1;
+              {(selectedBooking.stages || []).map((stage, idx) => {
+                const isCompleted = stage.completed;
+                const isCurrent = !selectedBooking.allDone && idx === selectedBooking.currentStageIndex;
+                const detail = stage;
+                const isLast = idx === (selectedBooking.stages || []).length - 1;
 
                 return (
-                  <li key={stage} className="relative flex gap-4 pb-6 last:pb-0">
+                  <li key={stage.key} className="relative flex gap-4 pb-6 last:pb-0">
                     {!isLast && (
                       <span
                         aria-hidden="true"
@@ -183,7 +328,7 @@ export default function BookingsPage({ onNavigate }) {
                               : 'text-secondary-text'
                           }`}
                         >
-                          {stage}
+                          {stage.label}
                           {isCurrent && (
                             <span className="ml-2 px-2 py-0.5 rounded-full bg-accent-tint text-on-accent-tint text-label-sm">
                               Current Stage
@@ -202,18 +347,115 @@ export default function BookingsPage({ onNavigate }) {
             </ol>
           </section>
         )}
+
+        {/* Customer Rating & Comments */}
+        <section className="bg-surface border border-border-beige rounded-md p-5 sm:p-gutter-lg flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-beige pb-3">
+            <div>
+              <h3 className="font-headline text-headline-sm text-heading">Rate &amp; Review Your Event</h3>
+              <p className="text-body-sm text-secondary-text">
+                Share your experience with Memories 9 Studio.
+              </p>
+            </div>
+            {selectedBooking.customerRating > 0 && (
+              <span className="px-3 py-1 rounded-full bg-success-tint text-on-success-tint text-label-sm font-semibold">
+                Rated {selectedBooking.customerRating}/5 ★
+              </span>
+            )}
+          </div>
+
+          <form onSubmit={submitReview} className="flex flex-col gap-4">
+            <div className="flex flex-col gap-1.5">
+              <span className="text-label-sm text-secondary-text font-medium">Your Rating</span>
+              <div className="flex items-center gap-1.5">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    key={star}
+                    type="button"
+                    onClick={() => setRatingInput(star)}
+                    className={`w-9 h-9 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${
+                      star <= ratingInput
+                        ? 'bg-accent/15 border-accent text-accent'
+                        : 'bg-canvas-bg border-border-beige text-secondary-text hover:border-accent/50'
+                    }`}
+                    aria-label={`Rate ${star} star${star > 1 ? 's' : ''}`}
+                  >
+                    <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+                      {star <= ratingInput ? 'star' : 'star_outline'}
+                    </span>
+                  </button>
+                ))}
+                {ratingInput > 0 && (
+                  <span className="ml-2 text-label-md font-semibold text-heading tabular-nums">
+                    {ratingInput} / 5
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="booking-review-comment" className="text-label-sm text-secondary-text font-medium">
+                Comments
+              </label>
+              <textarea
+                id="booking-review-comment"
+                rows={3}
+                value={reviewInput}
+                onChange={(e) => setReviewInput(e.target.value)}
+                placeholder="Tell us what you loved about the photography, team, and delivery..."
+                className="w-full rounded-xl border border-border-beige bg-canvas-bg px-3.5 py-2.5 text-body-sm text-heading placeholder:text-secondary-text/70 focus:outline-none focus:border-accent"
+              />
+            </div>
+
+            {reviewError && (
+              <p className="text-label-sm text-on-error-tint bg-error-tint border border-error/30 rounded-xl px-3 py-2">
+                {reviewError}
+              </p>
+            )}
+            {reviewMessage && (
+              <p className="text-label-sm text-on-success-tint bg-success-tint border border-success/30 rounded-xl px-3 py-2">
+                {reviewMessage}
+              </p>
+            )}
+
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={reviewSubmitting}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-5 py-2 rounded-xl bg-accent text-on-accent border border-accent text-[13px] font-semibold hover:bg-gold-hover hover:text-pure-white transition-colors cursor-pointer disabled:opacity-60"
+              >
+                {reviewSubmitting ? 'Saving...' : selectedBooking.customerRating > 0 ? 'Update Review' : 'Submit Review'}
+              </button>
+            </div>
+          </form>
+        </section>
       </div>
     );
   }
 
   return (
     <div className="flex flex-col gap-gutter-lg">
+      {downloadError && (
+        <div className="bg-error-tint text-on-error-tint border border-error/30 rounded-2xl p-4 text-[13px]">
+          {downloadError}
+        </div>
+      )}
       <div className="flex flex-col gap-gutter-md">
-        {MOCK_BOOKINGS.map((bk) => (
+        {bookings.length === 0 ? (
+          <div className="bg-[#FCFBF9] border border-[rgba(28,25,23,0.09)] rounded-3xl p-8 text-center text-[14px] text-secondary-text">
+            No confirmed event bookings yet. Your confirmed bookings and 8-stage progress tracker will appear here.
+          </div>
+        ) : bookings.map((bk) => {
+          const isCompleted = bk.allDone || bk.status === 'Completed';
+          return (
           <article
             key={bk.id}
             onClick={() => setSelectedBooking(bk)}
-            className="bg-[#FCFBF9] border border-[rgba(28,25,23,0.09)] rounded-3xl p-5 sm:p-gutter-lg flex flex-col gap-4 shadow-[0_4px_20px_rgba(0,0,0,0.03)] hover:border-accent/40 transition-colors cursor-pointer"
+            className={`rounded-3xl p-5 sm:p-gutter-lg flex flex-col gap-4 shadow-[0_4px_20px_rgba(0,0,0,0.03)] transition-colors cursor-pointer border ${
+              isCompleted
+                ? 'bg-[#EEF8F2] border-[#B7E4C7] hover:border-[#218653]'
+                : 'bg-[#FCFBF9] border-[rgba(28,25,23,0.09)] hover:border-accent/40'
+            }`}
           >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex flex-col gap-1">
@@ -262,13 +504,16 @@ export default function BookingsPage({ onNavigate }) {
                 <span className="text-label-sm text-secondary-text block">Tracker Status</span>
                 <span className="text-heading font-medium">
                   {bk.advancePaid
-                    ? `Stage ${bk.currentStageIndex + 1} of ${EVENT_STAGES.length} (${EVENT_STAGES[bk.currentStageIndex]})`
+                    ? bk.allDone
+                      ? `${bk.stages.length} of ${bk.stages.length} (Delivered)`
+                      : `Stage ${bk.currentStageIndex + 1} of ${bk.stages.length} (${bk.stages[bk.currentStageIndex]?.label || ''})`
                     : 'Activates after 50% advance'}
                 </span>
               </div>
             </div>
           </article>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

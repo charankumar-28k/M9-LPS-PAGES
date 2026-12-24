@@ -18,8 +18,15 @@ import ActivityLogsPage from '../pages/ActivityLogs/ActivityLogsPage.jsx';
 import SettingsPage from '../pages/Settings/SettingsPage.jsx';
 
 function RequireAuth({ children }) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, loading } = useAuth();
   const location = useLocation();
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-canvas text-ink text-sm">
+        Restoring session...
+      </div>
+    );
+  }
   if (!isAuthenticated) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }

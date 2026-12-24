@@ -1,5 +1,12 @@
-import { useState } from 'react';
-import useLocalStorage from '../../hooks/useLocalStorage.js';
+import { useEffect, useState } from 'react';
+import { supabase } from '../../lib/supabaseClient.js';
+import { createAuthenticatedApiClient } from '../../../../../shared/auth/apiClient.js';
+
+const apiFetch = createAuthenticatedApiClient(async () => {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  return data?.session?.access_token || null;
+});
 
 function Toggle({ on, onChange, label }) {
   return (
@@ -13,17 +20,44 @@ function Toggle({ on, onChange, label }) {
 }
 
 export default function SettingsPage() {
-  const [s, setS] = useLocalStorage('m9_settings', {
+  const [s, setS] = useState({
     name: 'Memories 9', email: 'support@memories9.in', currency: 'INR', adminName: 'Admin User',
     emailAlerts: true, push: true, digest: false, twoFactor: true, loginAlerts: false, maintenance: false,
   });
-  const [saved, setSaved] = useState(false);
-  const set = (k) => (v) => setS({ ...s, [k]: v });
+  const [saving, setSaving] = useState(false);
+  const [statusMsg, setStatusMsg] = useState('');
+
+  useEffect(() => {
+    apiFetch('/api/admin/settings')
+      .then((res) => {
+        if (res?.settings) setS(res.settings);
+      })
+      .catch(() => {});
+  }, []);
+
+  const set = (k) => (v) => setS((prev) => ({ ...prev, [k]: v }));
   const text = (k, label) => (
     <label className="mb-3 block text-xs text-muted">{label}
-      <input className="input mt-1" value={s[k]} onChange={(e) => set(k)(e.target.value)} />
+      <input className="input mt-1" value={s[k] || ''} onChange={(e) => set(k)(e.target.value)} />
     </label>
   );
+
+  const handleSave = async () => {
+    if (saving) return;
+    setSaving(true);
+    setStatusMsg('');
+    try {
+      const res = await apiFetch('/api/admin/settings', {
+        method: 'PATCH',
+        body: JSON.stringify(s),
+      });
+      setStatusMsg(res?.note || 'Settings saved to database.');
+    } catch (err) {
+      setStatusMsg(err?.message || 'Unable to save settings.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <div>
@@ -31,11 +65,18 @@ export default function SettingsPage() {
         <h1 className="text-2xl font-semibold">System Settings</h1>
         <p className="mt-1 text-muted">General, profile, notification, security and platform configuration.</p>
       </div>
+      {statusMsg && (
+        <div className="mb-4 rounded-xl border border-cardBorder bg-beige px-4 py-2.5 text-xs font-medium text-ink">
+          {statusMsg}
+        </div>
+      )}
       <div className="grid gap-5 lg:grid-cols-2">
         <section className="card p-5">
           <h3 className="mb-4 text-base font-semibold">General and profile</h3>
           {text('name', 'Platform name')}{text('email', 'Support email')}{text('currency', 'Currency')}{text('adminName', 'Admin display name')}
-          <button className="btn btn-primary" onClick={() => { setSaved(true); setTimeout(() => setSaved(false), 1500); }}>{saved ? 'Saved' : 'Save changes'}</button>
+          <button className="btn btn-primary" onClick={handleSave} disabled={saving}>
+            {saving ? 'Saving...' : 'Save changes'}
+          </button>
         </section>
         <div className="space-y-5">
           <section className="card p-5"><h3 className="mb-2 text-base font-semibold">Notification settings</h3>

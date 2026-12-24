@@ -44,7 +44,7 @@ export default function ThankYouPage() {
         <div className="m9-ty-grid">
           <div>
             <div style={{ fontFamily: "'Inter', sans-serif", fontSize: 11, fontWeight: 500, color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 4 }}>Enquiry Reference Number</div>
-            <div style={{ fontFamily: "'Inter', sans-serif", fontSize: 18, fontWeight: 700, color: '#111827' }}>M9-2026-7492A</div>
+            <div style={{ fontFamily: "'Inter', sans-serif", fontSize: 18, fontWeight: 700, color: '#111827' }}>{formData.submittedEnquiryNumber || 'Submitted'}</div>
           </div>
           <div>
             <div style={{ fontFamily: "'Inter', sans-serif", fontSize: 11, fontWeight: 500, color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 4 }}>Submission Status</div>
@@ -69,7 +69,7 @@ export default function ThankYouPage() {
       </div>
 
       <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 12, color: '#6B7280', textAlign: 'center', lineHeight: 1.6 }}>
-        Frontend demonstration preview: This enquiry summary is not a confirmed booking and has not been transmitted to a live backend database yet. Only an authorised Relationship Manager can confirm your booking.
+        Your enquiry has been saved to your Memories 9 account. Only an authorised Relationship Manager can confirm your booking.
       </p>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'center' }}>

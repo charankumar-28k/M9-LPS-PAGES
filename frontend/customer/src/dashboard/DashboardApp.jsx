@@ -1,7 +1,16 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import DashboardLayout from './DashboardLayout';
-import { useSyncedDashboardData } from './syncedStore';
 import OverviewPage from './pages/OverviewPage';
+import { supabase } from '../lib/supabaseClient';
+import { createAuthenticatedApiClient } from '../../../../shared/auth/apiClient';
+import { useRealtimeSubscription } from '../../../../shared/realtime/useRealtimeSubscription';
+import { REALTIME_TABLES } from '../../../../shared/realtime/realtimeConfig';
+
+const apiFetch = createAuthenticatedApiClient(async () => {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  return data?.session?.access_token || null;
+});
 import ProfilePage from './pages/ProfilePage';
 import EnquiriesPage from './pages/EnquiriesPage';
 import BookingsPage from './pages/BookingsPage';
@@ -83,56 +92,87 @@ const INITIAL_NOTIFICATIONS = [
 ];
 
 export default function DashboardApp({ journey, initialTab, onChangeExperience, onSignOut }) {
-  const defaultTab = initialTab || (journey === 'products' ? 'orders' : 'bookings');
-  const [activeTab, setActiveTab] = useState(defaultTab);
+  const defaultTab = initialTab || (journey === 'products' ? 'orders' : 'overview');
+  const [activeTab, setActiveTabState] = useState(defaultTab);
+  const [selectedBookingTarget, setSelectedBookingTarget] = useState(null);
+
+  const setActiveTab = useCallback((nextTab) => {
+    setActiveTabState(nextTab);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('dashboard', nextTab);
+      window.history.replaceState(null, '', url.toString());
+    } catch {
+      /* ignore URL update errors */
+    }
+  }, []);
 
   useEffect(() => {
     if (initialTab) {
-      setActiveTab(initialTab);
+      setActiveTabState(initialTab);
     }
   }, [initialTab]);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS);
-  const { quotations: syncedQuotations = [] } = useSyncedDashboardData();
 
   useEffect(() => {
-    const sentQuotes = syncedQuotations.filter((q) => q && q.sentToDashboard);
-    if (sentQuotes.length === 0) return;
-
-    setNotifications((prev) => {
-      const existingIds = new Set(prev.map((n) => n.id));
-      const newNotifs = [];
-      for (const q of sentQuotes) {
-        const notifId = `qtn-${q.id}`;
-        if (existingIds.has(notifId)) continue;
-        const amt =
-          typeof q.finalPayable === 'number' && q.finalPayable > 0
-            ? `₹${q.finalPayable.toLocaleString('en-IN')}`
-            : q.amount || '';
-        newNotifs.push({
-          id: notifId,
-          icon: 'description',
-          title: `New Quotation Received (${q.id})`,
-          detail: `${q.packageName || 'Photography Package'}${amt ? ` · ${amt}` : ''} sent by ${q.sentBy || 'your Relationship Manager'}.`,
-          time: q.sentDate || 'Just now',
-          unread: true,
-        });
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.get('dashboard') !== activeTab) {
+        url.searchParams.set('dashboard', activeTab);
+        window.history.replaceState(null, '', url.toString());
       }
-      return newNotifs.length > 0 ? [...newNotifs, ...prev] : prev;
-    });
-  }, [syncedQuotations]);
+    } catch {
+      /* ignore */
+    }
+  }, [activeTab]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [notifications, setNotifications] = useState([]);
+
+  const loadNotifications = useCallback(async () => {
+    try {
+      const res = await apiFetch('/api/customer/notifications');
+      setNotifications(
+        (res?.notifications || []).map((n) => ({
+          id: n.id,
+          icon: n.entity_type === 'product_order' ? 'local_shipping' : 'auto_awesome',
+          title: n.title,
+          detail: n.message,
+          time: n.created_at ? new Date(n.created_at).toLocaleDateString('en-IN') : '',
+          unread: !n.is_read,
+        }))
+      );
+    } catch {
+      setNotifications([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadNotifications();
+  }, [loadNotifications]);
+
+  useRealtimeSubscription({
+    supabase,
+    channelKey: 'customer-notifications',
+    scope: 'customer',
+    subscriptions: [{ table: REALTIME_TABLES.NOTIFICATIONS }],
+    onInvalidate: loadNotifications,
+  });
 
   const unreadCount = notifications.filter((n) => n.unread).length;
   const meta = PAGE_META[activeTab] || PAGE_META.overview;
 
-  const handleMarkAllRead = () => {
+  const handleMarkAllRead = async () => {
+    const unread = notifications.filter((n) => n.unread);
     setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
+    await Promise.all(
+      unread.map((n) => apiFetch(`/api/customer/notifications/${n.id}/read`, { method: 'PATCH' }).catch(() => {}))
+    );
   };
 
-  const handleMarkRead = (id) => {
+  const handleMarkRead = async (id) => {
     setNotifications((prev) =>
       prev.map((n) => (n.id === id ? { ...n, unread: false } : n))
     );
+    await apiFetch(`/api/customer/notifications/${id}/read`, { method: 'PATCH' }).catch(() => {});
   };
 
   return (
@@ -153,8 +193,22 @@ export default function DashboardApp({ journey, initialTab, onChangeExperience, 
     >
       {activeTab === 'overview' && <OverviewPage onNavigate={setActiveTab} />}
       {activeTab === 'profile' && <ProfilePage onNavigate={setActiveTab} />}
-      {activeTab === 'enquiries' && <EnquiriesPage onNavigate={setActiveTab} />}
-      {activeTab === 'bookings' && <BookingsPage onNavigate={setActiveTab} />}
+      {activeTab === 'enquiries' && (
+        <EnquiriesPage
+          onNavigate={setActiveTab}
+          onTrackBooking={(target) => {
+            setSelectedBookingTarget(target);
+            setActiveTab('bookings');
+          }}
+        />
+      )}
+      {activeTab === 'bookings' && (
+        <BookingsPage
+          onNavigate={setActiveTab}
+          initialBookingTarget={selectedBookingTarget}
+          onClearInitialTarget={() => setSelectedBookingTarget(null)}
+        />
+      )}
       {activeTab === 'orders' && <OrdersPage />}
       {activeTab === 'memories' && <MemoriesPage />}
       {activeTab === 'loyalty' && <LoyaltyPage />}

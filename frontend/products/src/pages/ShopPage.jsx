@@ -95,7 +95,14 @@ export default function ShopPage() {
     const q = query.trim().toLowerCase();
     const occasionIds = occasionConfig ? new Set(occasionConfig.ids) : null;
     let list = products.filter((p) => {
-      if (occasionIds && !occasionIds.has(p.id)) return false;
+      if (
+        occasionIds &&
+        !occasionIds.has(p.id) &&
+        !(p.sku && occasionIds.has(p.sku)) &&
+        !(Array.isArray(p.occasionTags) && p.occasionTags.includes(activeOccasion))
+      ) {
+        return false;
+      }
       if (selectedCats.length > 0 && !selectedCats.includes(p.cat)) return false;
       if (p.price != null && p.price > effectiveMaxPrice) return false;
       if (q && !p.name.toLowerCase().includes(q) && !p.desc.toLowerCase().includes(q) && !p.cat.toLowerCase().includes(q)) {

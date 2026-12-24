@@ -36,8 +36,10 @@ import {
 
 const SEGMENT_TABS = [
   'All Customers',
+  'In Progress',
   'Confirmed',
   'Completed',
+  'Lost',
 ];
 
 const SEGMENT_BADGE = {
@@ -46,8 +48,10 @@ const SEGMENT_BADGE = {
   'Proposal Sent': 'bg-[#F0EBFC] text-[#6B3FA0]',
   'Booked Customers': 'bg-[#E5F5ED] text-[#176B42]',
   'Returning Customers': 'bg-[#E5F5ED] text-[#176B42]',
+  'In Progress': 'bg-[#FFF4D9] text-[#956716]',
   Confirmed: 'bg-[#E8F1FC] text-[#1D5FBF]',
   Completed: 'bg-[#E5F5ED] text-[#176B42]',
+  Lost: 'bg-[#FCE4E4] text-[#C45151]',
   'Inactive Customers': 'bg-[#F1F1F1] text-[#616161]',
 };
 
@@ -87,9 +91,11 @@ export default function CustomersPage() {
       ? customers
       : customers.filter(
           (c) =>
+            c._fromDb ||
             !c.assignedTo ||
-            c.assignedTo === profile.name ||
-            c.assignedTo === user?.name
+            (c.assignedToId && user?.id && c.assignedToId === user.id) ||
+            String(c.assignedTo).toLowerCase() === String(profile.name || '').toLowerCase() ||
+            String(c.assignedTo).toLowerCase() === String(user?.name || '').toLowerCase()
         );
 
     return scoped.map((c) => {
@@ -100,12 +106,29 @@ export default function CustomersPage() {
       const segment = deriveCustomerSegment(c, enquiries, bookings, quotations);
       const lastInteraction = getCustomerLastInteraction(c, communications, custEnqs);
       const isEventCompleted = custConfirmedBookings.some(
-        (b) => getBookingProgress(b.id)?.stages?.delivered?.completed
+        (b) => b.status === 'Completed' || getBookingProgress(b.id)?.stages?.delivered?.completed
       );
+      const isEventInProgress = custConfirmedBookings.some(
+        (b) => b.status === 'In Progress' || getBookingProgress(b.id)?.completedCount > 1
+      );
+      const isLostCustomer =
+        custConfirmedBookings.length === 0 &&
+        custEnqs.length > 0 &&
+        custEnqs.every((e) => e.status === 'Lost' || e.status === 'Cancelled');
+      const hasActiveEnq = custEnqs.some(
+        (e) => e.status !== 'Lost' && e.status !== 'Cancelled'
+      );
+
       const statusLabel = isEventCompleted
         ? 'Completed'
+        : isEventInProgress
+        ? 'In Progress'
         : custConfirmedBookings.length > 0
         ? 'Confirmed'
+        : isLostCustomer
+        ? 'Lost'
+        : hasActiveEnq
+        ? 'In Progress'
         : segment;
 
       return {
@@ -157,8 +180,10 @@ export default function CustomersPage() {
   const segmentCounts = useMemo(() => {
     return {
       'All Customers': enrichedCustomers.length,
+      'In Progress': enrichedCustomers.filter((c) => c._statusLabel === 'In Progress').length,
       Confirmed: enrichedCustomers.filter((c) => c._statusLabel === 'Confirmed').length,
       Completed: enrichedCustomers.filter((c) => c._statusLabel === 'Completed').length,
+      Lost: enrichedCustomers.filter((c) => c._statusLabel === 'Lost').length,
     };
   }, [enrichedCustomers]);
 
@@ -223,6 +248,11 @@ export default function CustomersPage() {
     });
 
     return [...list].sort((a, b) => {
+      // Always place Lost customers last in All Customers
+      const aLost = a._statusLabel === 'Lost' ? 1 : 0;
+      const bLost = b._statusLabel === 'Lost' ? 1 : 0;
+      if (aLost !== bLost) return aLost - bLost;
+
       switch (sortBy) {
         case 'oldest':
           return (a.registrationDate || '').localeCompare(b.registrationDate || '');

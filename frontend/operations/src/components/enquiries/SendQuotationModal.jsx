@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Download, FileText, LayoutDashboard, MessageCircle, Send, X } from 'lucide-react';
+import { FileText, LayoutDashboard, MessageCircle, Send, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { formatInr, parseInrAmount } from '../../utils/customerUtils';
-import { downloadQuotationPdf } from '../../utils/pdfQuotation';
 
 const PACKAGE_PRESETS = [
   'Royal Heritage 2-Day Wedding',
@@ -77,31 +76,6 @@ export default function SendQuotationModal({ enquiry, isOpen, onClose }) {
     }
   };
 
-  const handleDownloadReference = () => {
-    downloadQuotationPdf(
-      {
-        id: 'QTN-DRAFT-REF',
-        enquiryId: enquiry.id,
-        customer: enquiry.customer,
-        phone: whatsappNumber.trim() || enquiry.phone || '',
-        email: enquiry.email || '',
-        packageName: packageName.trim() || `${enquiry.category} Signature Package`,
-        packageDescription: packageDescription.trim(),
-        servicesIncluded: servicesText
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean),
-        amount: pricing.base,
-        additionalCharges: pricing.extra,
-        discount: pricing.disc,
-        advancePercent: 30,
-        termsAndConditions,
-        status: 'RM Reference',
-      },
-      enquiry
-    );
-  };
-
   const handleSubmit = (e) => {
     e.preventDefault();
     createQuotationFromEnquiry(enquiry, {
@@ -158,14 +132,6 @@ export default function SendQuotationModal({ enquiry, isOpen, onClose }) {
                 {enquiry.id} · {enquiry.category} · {enquiry.eventDate}
               </span>
             </div>
-            <button
-              type="button"
-              onClick={handleDownloadReference}
-              className="inline-flex items-center gap-1.5 px-gutter-sm py-1 rounded-full border border-light-outline-variant bg-white text-light-on-surface font-label text-label-sm hover:bg-champagne-gold-tint"
-            >
-              <Download className="w-3.5 h-3.5" />
-              Download Quotation (PDF)
-            </button>
           </div>
 
           <>

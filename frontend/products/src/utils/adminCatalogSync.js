@@ -116,12 +116,12 @@ export function writeCachedAdminProducts(items) {
 }
 
 export async function fetchSyncedAdminProducts() {
-  const endpoints = ['/api/admin/sync'];
+  const endpoints = ['/api/products'];
   if (
     typeof window !== 'undefined' &&
     (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
   ) {
-    endpoints.push('http://localhost:4101/api/admin/sync');
+    endpoints.push('http://localhost:4101/api/products');
   }
 
   for (const endpoint of endpoints) {
@@ -129,9 +129,26 @@ export async function fetchSyncedAdminProducts() {
       const res = await fetch(endpoint, { cache: 'no-store', headers: { accept: 'application/json' } });
       if (!res.ok) continue;
       const data = await res.json();
-      const rows = data?.admin?.m9_products_tab;
-      if (Array.isArray(rows)) {
-        const mapped = mapAdminRowsToProducts(rows);
+      const rows = data?.products;
+      if (Array.isArray(rows) && rows.length > 0) {
+        const mapped = rows.map((p) => {
+          const catName = normalizeAdminCategory(p.category?.name || p.category_name || 'Frames');
+          const img = String(p.image_url || '').trim() || FALLBACK_IMAGE_BY_CATEGORY[catName] || './images/product-03-12-x-18-wooden-photo-frame.jpg';
+          return {
+            id: String(p.id),
+            sku: p.sku || null,
+            name: p.name,
+            cat: catName,
+            price: p.base_price !== null && p.base_price !== undefined ? Number(p.base_price) : null,
+            img,
+            images: [img],
+            desc: p.description || `${p.name} — Handcrafted Memories 9 keepsake`,
+            occasionTags: Array.isArray(p.occasion_tags) ? p.occasion_tags : [],
+            isCustomizable: p.is_customizable !== false,
+            isAdminProduct: false,
+            fromSupabase: true,
+          };
+        });
         writeCachedAdminProducts(mapped);
         return mapped;
       }
@@ -144,6 +161,9 @@ export async function fetchSyncedAdminProducts() {
 }
 
 export function mergeStorefrontProducts(adminProducts) {
+  if (Array.isArray(adminProducts) && adminProducts.some((p) => p?.fromSupabase)) {
+    return adminProducts;
+  }
   const seenIds = new Set();
   const merged = [];
   for (const item of adminProducts || []) {

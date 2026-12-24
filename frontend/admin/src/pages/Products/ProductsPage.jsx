@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Briefcase, Download, Eye, ImagePlus, Package, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { MODULES, STATUS_FLIP } from '../../data/modules.js';
 import useLocalStorage from '../../hooks/useLocalStorage.js';
@@ -7,6 +7,14 @@ import SearchBar from '../../components/common/SearchBar.jsx';
 import FilterDropdown from '../../components/common/FilterDropdown.jsx';
 import StatusBadge from '../../components/common/StatusBadge.jsx';
 import Modal from '../../components/common/Modal.jsx';
+import { supabase } from '../../lib/supabaseClient.js';
+import { createAuthenticatedApiClient } from '../../../../../shared/auth/apiClient.js';
+
+const apiFetch = createAuthenticatedApiClient(async () => {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  return data?.session?.access_token || null;
+});
 
 const TABS = [
   { key: 'services', label: 'Services', icon: Briefcase, itemField: 'Service', addLabel: 'Add Service' },
@@ -131,8 +139,51 @@ function readOptimizedImageFile(file) {
 
 export default function ProductsPage() {
   const [activeTab, setActiveTab] = useState('services');
-  const [services, setServices] = useLocalStorage(MODULES.services.storageKey, MODULES.services.rows);
-  const [products, setProducts] = useLocalStorage(MODULES.products.storageKey, MODULES.products.rows);
+  const [services, setServices] = useState([]);
+  const [products, setProducts] = useState([]);
+
+  const loadCatalog = useCallback(() => {
+    apiFetch('/api/admin/products')
+      .then((res) => {
+        const mapped = (res?.products || []).map((p) => ({
+          id: p.id,
+          sku: p.sku,
+          Product: p.name,
+          Category: p.category?.name || 'General',
+          Price: p.base_price !== null && p.base_price !== undefined ? `₹${Number(p.base_price).toLocaleString('en-IN')}` : 'Contact for Price',
+          rawPrice: p.base_price,
+          Status: p.status || 'Available',
+          image: p.image_url || '',
+          images: p.image_url ? [p.image_url] : [],
+          description: p.description || '',
+        }));
+        setProducts(mapped);
+      })
+      .catch(() => {});
+
+    apiFetch('/api/admin/event-categories')
+      .then((res) => {
+        if (Array.isArray(res?.categories)) {
+          setServices(
+            res.categories.map((c) => ({
+              id: c.id,
+              Service: c.name,
+              Category: 'Photography',
+              Price: 'Custom Quote',
+              Status: c.is_active ? 'Available' : 'Unavailable',
+              image: c.image_url || '',
+              images: c.image_url ? [c.image_url] : [],
+              description: c.description || '',
+            }))
+          );
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    loadCatalog();
+  }, [loadCatalog]);
 
   const [q, setQ] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
@@ -267,7 +318,7 @@ export default function ProductsPage() {
     });
   };
 
-  const saveForm = (e) => {
+  const saveForm = async (e) => {
     e.preventDefault();
     if (!form.name.trim()) return;
 
@@ -278,33 +329,74 @@ export default function ProductsPage() {
     }
     const cleanImages = rawList.map((s) => String(s || '').trim()).filter(Boolean);
     const primaryImage = cleanImages[0] || form.image.trim();
+    const numericPrice = Number(String(form.price || '').replace(/[^0-9.]/g, ''));
 
-    const payload = {
-      [itemField]: form.name.trim(),
-      Category: form.category.trim() || 'General',
-      Price: form.price.trim() || '₹0',
-      Status: form.status,
-      image: primaryImage,
-      images: cleanImages.length > 0 ? cleanImages : primaryImage ? [primaryImage] : [],
-      description: form.description.trim(),
-    };
-
-    if (modal?.type === 'edit' && modal.row) {
-      setRows((prev) => prev.map((r) => (r.id === modal.row.id ? { ...r, ...payload } : r)));
-    } else {
-      setRows((prev) => [{ id: `${activeTab}-${Date.now()}`, ...payload }, ...prev]);
+    if (activeTab === 'products') {
+      try {
+        const body = {
+          name: form.name.trim(),
+          categoryName: form.category.trim() || 'Frames',
+          basePrice: Number.isFinite(numericPrice) && numericPrice > 0 ? numericPrice : null,
+          status: form.status || 'Available',
+          imageUrl: primaryImage || null,
+          description: form.description.trim() || null,
+        };
+        if (modal?.type === 'edit' && modal.row) {
+          await apiFetch(`/api/admin/products/${modal.row.id}`, { method: 'PATCH', body });
+        } else {
+          await apiFetch('/api/admin/products', { method: 'POST', body });
+        }
+        await loadCatalog();
+        close();
+        return;
+      } catch {
+        // Keep modal open if validation fails
+        return;
+      }
     }
-    close();
+
+    try {
+      const body = {
+        name: form.name.trim(),
+        description: form.description.trim() || null,
+        imageUrl: primaryImage || null,
+        isActive: form.status !== 'Unavailable',
+      };
+      if (modal?.type === 'edit' && modal.row) {
+        await apiFetch(`/api/admin/event-categories/${modal.row.id}`, { method: 'PATCH', body });
+      } else {
+        await apiFetch('/api/admin/event-categories', { method: 'POST', body });
+      }
+      await loadCatalog();
+      close();
+    } catch {
+      // Keep modal open on validation error
+    }
   };
 
-  const toggleStatus = (id) => {
-    setRows((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, Status: STATUS_FLIP[r.Status] || r.Status } : r))
-    );
+  const toggleStatus = async (id) => {
+    if (activeTab === 'products') {
+      const target = products.find((p) => p.id === id);
+      const nextStatus = STATUS_FLIP[target?.Status] || 'Available';
+      await apiFetch(`/api/admin/products/${id}`, { method: 'PATCH', body: { status: nextStatus } }).catch(() => {});
+      await loadCatalog();
+      return;
+    }
+    const target = services.find((s) => s.id === id);
+    const nextActive = target?.Status === 'Unavailable';
+    await apiFetch(`/api/admin/event-categories/${id}`, { method: 'PATCH', body: { isActive: nextActive } }).catch(() => {});
+    await loadCatalog();
   };
 
-  const removeRow = (id) => {
-    setRows((prev) => prev.filter((r) => r.id !== id));
+  const removeRow = async (id) => {
+    if (activeTab === 'products') {
+      await apiFetch(`/api/admin/products/${id}`, { method: 'PATCH', body: { status: 'Archived' } }).catch(() => {});
+      await loadCatalog();
+      close();
+      return;
+    }
+    await apiFetch(`/api/admin/event-categories/${id}`, { method: 'PATCH', body: { isActive: false } }).catch(() => {});
+    await loadCatalog();
     close();
   };
 

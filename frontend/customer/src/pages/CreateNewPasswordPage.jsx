@@ -45,10 +45,38 @@ export default function CreateNewPasswordPage({
     setConfirmError('');
     setLoading(true);
     try {
-      const { error } = await supabase.auth.updateUser({ password: newPassword });
-      if (error) {
-        setConfirmError(mapAuthErrorMessage(error, 'Unable to update password.'));
-        return;
+      const { data: sessData } = await supabase.auth.getSession();
+      const token = sessData?.session?.access_token;
+      let handledByBackend = false;
+      if (token) {
+        try {
+          const res = await fetch('/api/customer/auth/reset-password', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ newPassword }),
+          });
+          const body = await res.json().catch(() => ({}));
+          if (res.status !== 503) {
+            handledByBackend = true;
+            if (!res.ok) {
+              setConfirmError(body?.error || 'Unable to update password.');
+              return;
+            }
+          }
+        } catch {
+          // Fall back to direct Supabase call if backend is offline
+        }
+      }
+
+      if (!handledByBackend) {
+        const { error } = await supabase.auth.updateUser({ password: newPassword });
+        if (error) {
+          setConfirmError(mapAuthErrorMessage(error, 'Unable to update password.'));
+          return;
+        }
       }
       onResetSuccess();
     } catch (err) {

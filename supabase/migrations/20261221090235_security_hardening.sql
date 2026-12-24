@@ -117,3 +117,17 @@ REVOKE ALL ON FUNCTION public.enforce_and_log_status_transition() FROM PUBLIC, a
 REVOKE ALL ON FUNCTION public.prevent_append_only_mutation() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.bump_version() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.set_updated_at() FROM PUBLIC, anon, authenticated;
+
+-- 5. Revoke PUBLIC/anon/authenticated execute on Supabase-managed rls_auto_enable if present
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public' AND p.proname = 'rls_auto_enable'
+  ) THEN
+    EXECUTE 'REVOKE ALL ON FUNCTION public.rls_auto_enable() FROM PUBLIC, anon, authenticated';
+  END IF;
+END
+$$;

@@ -32,12 +32,34 @@ export default function ForgotPasswordPage({ journey, initialEmail = '', onBackH
     setBannerError('');
     setLoading(true);
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(trimmed, {
-        redirectTo: `${window.location.origin}/?auth=reset-password`,
-      });
-      if (error) {
-        setBannerError(mapAuthErrorMessage(error, 'Unable to send verification code.'));
-        return;
+      const redirectTo = `${window.location.origin}/?auth=reset-password`;
+      let handledByBackend = false;
+      try {
+        const res = await fetch('/api/customer/auth/forgot-password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: trimmed, redirectTo }),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (res.status !== 503) {
+          handledByBackend = true;
+          if (!res.ok) {
+            setBannerError(body?.error || 'Unable to send verification code.');
+            return;
+          }
+        }
+      } catch {
+        // Fall back to direct Supabase call if backend is offline
+      }
+
+      if (!handledByBackend) {
+        const { error } = await supabase.auth.resetPasswordForEmail(trimmed, {
+          redirectTo,
+        });
+        if (error) {
+          setBannerError(mapAuthErrorMessage(error, 'Unable to send verification code.'));
+          return;
+        }
       }
       onSendOtp(trimmed);
     } catch (err) {

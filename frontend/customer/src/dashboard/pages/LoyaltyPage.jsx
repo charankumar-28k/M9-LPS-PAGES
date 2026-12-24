@@ -1,34 +1,42 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { supabase } from '../../lib/supabaseClient';
+import { createAuthenticatedApiClient } from '../../../../../shared/auth/apiClient';
 
-const HISTORY = [
-  {
-    id: 'ORD-2026-0841',
-    title: 'Heirloom Linen Photo Album (12×12)',
-    date: '28 Nov 2026',
-    pts: '+60 pts',
-    status: 'Credited',
-    targetTab: 'orders',
-  },
-  {
-    id: 'ORD-2026-0795',
-    title: 'Framed Fine-Art Print (18×24 in)',
-    date: '19 Nov 2026',
-    pts: '+35 pts',
-    status: 'Credited',
-    targetTab: 'orders',
-  },
-  {
-    id: 'BK-2026-0189',
-    title: 'Wedding & Sangeet Coverage',
-    date: '10 Nov 2026',
-    pts: '+150 pts',
-    status: 'Credited',
-    targetTab: 'bookings',
-  },
-];
+const apiFetch = createAuthenticatedApiClient(async () => {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  return data?.session?.access_token || null;
+});
 
 export default function LoyaltyPage({ onNavigate }) {
   const [copied, setCopied] = useState(false);
+  const [balance, setBalance] = useState(0);
+  const [history, setHistory] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    apiFetch('/api/customer/loyalty')
+      .then((res) => {
+        if (!active) return;
+        setBalance(Number(res?.balance || 0));
+        setHistory(
+          (res?.ledger || []).map((row) => ({
+            id: row.reference_id || row.id,
+            title: row.description || row.entry_type || 'Loyalty Transaction',
+            date: row.created_at ? new Date(row.created_at).toLocaleDateString('en-IN') : '',
+            pts: `${Number(row.points_delta || 0) >= 0 ? '+' : ''}${Number(row.points_delta || 0)} pts`,
+            status: Number(row.points_delta || 0) >= 0 ? 'Credited' : 'Redeemed',
+            targetTab: 'orders',
+          }))
+        );
+      })
+      .catch(() => {
+        if (!active) return;
+        setBalance(0);
+        setHistory([]);
+      });
+    return () => { active = false; };
+  }, []);
 
   const handleCopy = () => {
     navigator.clipboard?.writeText('ANANYA-M9-2001').catch(() => {});
@@ -53,10 +61,10 @@ export default function LoyaltyPage({ onNavigate }) {
           <div>
             <div className="flex items-baseline gap-2.5 flex-wrap">
               <p className="font-headline text-[34px] leading-tight font-semibold text-heading tabular-nums">
-                245
+                {balance}
               </p>
               <span className="text-[14px] font-semibold text-gold-deep tabular-nums">
-                = ₹2,450
+                = ₹{balance.toLocaleString('en-IN')}
               </span>
             </div>
             <p className="text-[13px] text-secondary-text mt-1">
@@ -95,10 +103,10 @@ export default function LoyaltyPage({ onNavigate }) {
           <div className="pt-2 border-t border-[rgba(28,25,23,0.06)] flex flex-col gap-1.5">
             <div className="flex items-center justify-between text-[11px] font-medium text-secondary-text">
               <span>Platinum Atelier</span>
-              <span className="tabular-nums">245 / 500 pts</span>
+              <span className="tabular-nums">{balance} / 500 pts</span>
             </div>
             <div className="w-full h-1.5 rounded-full bg-[#EFECE6] overflow-hidden">
-              <div className="h-full w-[49%] rounded-full bg-accent" />
+              <div className="h-full rounded-full bg-accent" style={{ width: `${Math.min(100, Math.round((balance / 500) * 100))}%` }} />
             </div>
           </div>
         </article>
@@ -140,11 +148,13 @@ export default function LoyaltyPage({ onNavigate }) {
             Points History
           </h2>
           <span className="text-[12px] font-medium text-secondary-text">
-            {HISTORY.length} transactions
+            {history.length} transactions
           </span>
         </div>
         <div className="divide-y divide-[rgba(28,25,23,0.06)]">
-          {HISTORY.map((item) => (
+          {history.length === 0 ? (
+            <p className="py-4 text-[13px] text-secondary-text">No loyalty transactions yet.</p>
+          ) : history.map((item) => (
             <button
               key={item.id}
               type="button"

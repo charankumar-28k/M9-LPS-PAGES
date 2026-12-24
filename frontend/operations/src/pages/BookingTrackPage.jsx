@@ -126,11 +126,12 @@ export default function BookingTrackPage() {
     );
   }
 
-  const additionalVerified = (progressRecord.additionalPayments || [])
-    .filter((p) => p.verified)
-    .reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
-  const totalPaid = (progressRecord.advanceAmount || 0) + additionalVerified;
-  const remainingBalance = Math.max(0, (progressRecord.totalPackageAmount || 0) - totalPaid);
+  const latestVerifiedAdditional = (progressRecord.additionalPayments || []).find((p) => p.verified);
+  const additionalVerified = latestVerifiedAdditional ? Number(latestVerifiedAdditional.amount) || 0 : 0;
+  const totalPkg = progressRecord.totalPackageAmount || 0;
+  const rawTotalPaid = (progressRecord.advanceAmount || 0) + additionalVerified;
+  const totalPaid = totalPkg > 0 ? Math.min(totalPkg, rawTotalPaid) : rawTotalPaid;
+  const remainingBalance = Math.max(0, totalPkg - totalPaid);
   const paymentStatus =
     remainingBalance === 0
       ? 'Paid in Full'
@@ -173,15 +174,11 @@ export default function BookingTrackPage() {
   const handleBalanceProofFileChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      setBalanceForm((prev) => ({
-        ...prev,
-        proofName: file.name,
-        proofDataUrl: typeof reader.result === 'string' ? reader.result : '',
-      }));
-    };
-    reader.readAsDataURL(file);
+    setBalanceForm((prev) => ({
+      ...prev,
+      proofName: file.name,
+      proofFile: file,
+    }));
   };
 
   const handleOpenBalanceVerify = () => {
@@ -193,15 +190,15 @@ export default function BookingTrackPage() {
       reference: '',
       remarks: 'Final balance payment received & verified',
       proofName: '',
-      proofDataUrl: '',
+      proofFile: null,
     });
     setShowBalanceVerifyForm((prev) => !prev);
   };
 
-  const handleConfirmBalanceVerify = (e) => {
+  const handleConfirmBalanceVerify = async (e) => {
     e.preventDefault();
     setBalanceError('');
-    const res = verifyBalancePayment(booking.id, balanceForm, user?.name, user?.role);
+    const res = await verifyBalancePayment(booking.id, balanceForm, user?.name, user?.role);
     if (!res?.success) {
       setBalanceError(res?.error || 'Could not verify balance payment.');
       return;
@@ -670,12 +667,6 @@ export default function BookingTrackPage() {
                 <span className="text-[#888888]">Advance Payment</span>
                 <span className="text-[#218653] font-medium tabular-nums">
                   {formatInr(progressRecord.advanceAmount)}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#888888]">Additional Payments</span>
-                <span className="text-[#218653] font-medium tabular-nums">
-                  {formatInr(additionalVerified)}
                 </span>
               </div>
               <div className="flex justify-between pt-1.5 border-t border-[#EAE5DC]">

@@ -21,20 +21,24 @@ export function normalizePhone(phone) {
 }
 
 export function getCustomerConfirmedBookings(customer, bookings) {
-  return bookings.filter(
-    (b) =>
-      b.status === 'Confirmed' &&
-      (b.customerId === customer.id ||
-        (b.customer || '').toLowerCase() === (customer.name || '').toLowerCase())
-  );
+  return bookings.filter((b) => {
+    if (!['Confirmed', 'In Progress', 'Completed'].includes(b.status)) return false;
+    if (customer.enquiryId) return b.enquiryId === customer.enquiryId;
+    return (
+      b.customerId === customer.id ||
+      (b.customer || '').toLowerCase() === (customer.name || '').toLowerCase()
+    );
+  });
 }
 
 export function getCustomerEnquiries(customer, enquiries) {
-  return enquiries.filter(
-    (e) =>
+  return enquiries.filter((e) => {
+    if (customer.enquiryId) return e.id === customer.enquiryId;
+    return (
       e.customerId === customer.id ||
       (e.customer || '').toLowerCase() === (customer.name || '').toLowerCase()
-  );
+    );
+  });
 }
 
 export function getCustomerQuotations(customer, quotations, customerEnquiries) {

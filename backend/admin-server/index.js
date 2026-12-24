@@ -18,6 +18,11 @@ import {
   bridgeAdminToRm,
   createEmptySyncState,
 } from './syncEngine.js';
+import { createAdminEventRouter } from './eventRoutes.js';
+import { createAdminProductRouter } from './productRoutes.js';
+import { createCustomerPortalRouter } from './customerRoutes.js';
+import { createMediaRouter } from './mediaRoutes.js';
+import { createAdminOpsRouter } from './adminOpsRoutes.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 loadBackendEnv(__dirname);
@@ -27,7 +32,7 @@ app.use(express.json({ limit: '25mb' }));
 
 app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-m9-sync-origin');
   if (req.method === 'OPTIONS') {
     res.status(204).end();
@@ -35,6 +40,12 @@ app.use((req, res, next) => {
   }
   next();
 });
+
+app.use(createAdminEventRouter());
+app.use(createAdminProductRouter());
+app.use(createCustomerPortalRouter());
+app.use(createMediaRouter());
+app.use(createAdminOpsRouter());
 
 async function forwardToRmServer(state) {
   const peerBase = process.env.RM_SERVER_URL || (process.env.VERCEL ? '' : 'http://localhost:4102');
@@ -106,14 +117,14 @@ app.post('/api/admin/staff', requireAuth, requireRole('admin'), async (req, res)
     res.status(503).json({ error: 'Privileged Supabase client not configured.' });
     return;
   }
-  const { email, fullName = '', role, region = null, branch = null, phone = null, password = null } = req.body || {};
+  const { email, fullName = '', role, region = null, branch = null, phone = null, employeeId = null, password = null } = req.body || {};
   const normalizedEmail = String(email || '').trim().toLowerCase();
   if (!normalizedEmail || !['admin', 'rm', 'pm'].includes(role)) {
     res.status(400).json({ error: 'Valid email and staff role (admin, rm, or pm) are required.' });
     return;
   }
-  if (password && String(password).length < 8) {
-    res.status(400).json({ error: 'Password must be at least 8 characters when provided.' });
+  if (password && String(password).length < 6) {
+    res.status(400).json({ error: 'Password must be at least 6 characters.' });
     return;
   }
 
@@ -135,20 +146,32 @@ app.post('/api/admin/staff', requireAuth, requireRole('admin'), async (req, res)
     }
 
     const staffId = authRes.data.user.id;
-    await svc.from('profiles').upsert({
+    const { error: pErr } = await svc.from('profiles').upsert({
       id: staffId,
       email: normalizedEmail,
       full_name: fullName || normalizedEmail.split('@')[0],
       phone,
+      employee_id: employeeId ? String(employeeId).trim() : null,
       region,
       branch,
       availability_status: 'Available',
     });
+    if (pErr) {
+      await svc.auth.admin.deleteUser(staffId).catch(() => {});
+      res.status(400).json({ error: pErr.message || 'Failed to create staff profile.' });
+      return;
+    }
 
-    await svc.from('user_roles').upsert(
+    const { error: rErr } = await svc.from('user_roles').upsert(
       { user_id: staffId, role, is_active: true, assigned_by: req.user.id },
       { onConflict: 'user_id,role' }
     );
+    if (rErr) {
+      await svc.from('profiles').delete().eq('id', staffId).catch(() => {});
+      await svc.auth.admin.deleteUser(staffId).catch(() => {});
+      res.status(400).json({ error: rErr.message || 'Failed to assign staff role.' });
+      return;
+    }
 
     await svc.from('audit_logs').insert({
       actor_id: req.user.id,
@@ -156,12 +179,12 @@ app.post('/api/admin/staff', requireAuth, requireRole('admin'), async (req, res)
       action: 'STAFF_PROVISIONED',
       table_name: 'user_roles',
       record_id: staffId,
-      new_data: { email: normalizedEmail, role, region, branch },
+      new_data: { email: normalizedEmail, role, employeeId, region, branch },
     });
 
     res.status(201).json({
       ok: true,
-      staff: { id: staffId, email: normalizedEmail, fullName, role, region, branch },
+      staff: { id: staffId, email: normalizedEmail, fullName, employeeId, role, region, branch },
     });
   } catch {
     res.status(500).json({ error: 'Internal error provisioning staff account.' });
@@ -204,6 +227,118 @@ app.patch('/api/admin/staff/:userId/roles', requireAuth, requireRole('admin'), a
   });
 
   res.json({ ok: true, userId });
+});
+
+app.patch('/api/admin/staff/:userId', requireAuth, requireRole('admin'), async (req, res) => {
+  const svc = createSupabaseServiceClient();
+  if (!svc) {
+    res.status(503).json({ error: 'Privileged Supabase client not configured.' });
+    return;
+  }
+  const { userId } = req.params;
+  const { fullName, email, password, region } = req.body || {};
+
+  const authPatch = {};
+  if (email && String(email).trim()) {
+    authPatch.email = String(email).trim().toLowerCase();
+    authPatch.email_confirm = true;
+  }
+  if (password && String(password).trim() && String(password).trim() !== '••••••••') {
+    if (String(password).trim().length < 6) {
+      res.status(400).json({ error: 'Password must be at least 6 characters.' });
+      return;
+    }
+    authPatch.password = String(password).trim();
+  }
+  if (fullName && String(fullName).trim()) {
+    authPatch.user_metadata = { full_name: String(fullName).trim() };
+  }
+
+  if (Object.keys(authPatch).length > 0) {
+    const { error: authErr } = await svc.auth.admin.updateUserById(userId, authPatch);
+    if (authErr) {
+      res.status(400).json({ error: authErr.message || 'Failed to update auth account.' });
+      return;
+    }
+  }
+
+  const profilePatch = {};
+  if (fullName && String(fullName).trim()) profilePatch.full_name = String(fullName).trim();
+  if (email && String(email).trim()) profilePatch.email = String(email).trim().toLowerCase();
+  if (region !== undefined) profilePatch.region = region ? String(region).trim() : null;
+
+  if (Object.keys(profilePatch).length > 0) {
+    const { error: profErr } = await svc.from('profiles').update(profilePatch).eq('id', userId);
+    if (profErr) {
+      res.status(400).json({ error: profErr.message || 'Failed to update profile.' });
+      return;
+    }
+  }
+
+  await svc.from('audit_logs').insert({
+    actor_id: req.user.id,
+    actor_role: 'admin',
+    action: 'STAFF_UPDATED',
+    table_name: 'profiles',
+    record_id: userId,
+    new_data: { fullName, email, region, passwordChanged: Boolean(authPatch.password) },
+  }).catch(() => {});
+
+  res.json({ ok: true, userId });
+});
+
+app.delete('/api/admin/staff/:userId', requireAuth, requireRole('admin'), async (req, res) => {
+  const svc = createSupabaseServiceClient();
+  if (!svc) {
+    res.status(503).json({ error: 'Privileged Supabase client not configured.' });
+    return;
+  }
+  const { userId } = req.params;
+  if (userId === req.user.id) {
+    res.status(400).json({ error: 'You cannot delete your own admin account.' });
+    return;
+  }
+
+  try {
+    // Release active assignments and staff roles first
+    await svc
+      .from('rm_assignments')
+      .update({ is_active: false, unassigned_at: new Date().toISOString() })
+      .eq('rm_user_id', userId)
+      .eq('is_active', true);
+
+    await svc
+      .from('event_bookings')
+      .update({ assigned_rm_id: null })
+      .eq('assigned_rm_id', userId);
+
+    await svc
+      .from('user_roles')
+      .delete()
+      .eq('user_id', userId)
+      .in('role', ['rm', 'pm']);
+
+    const { error: delErr } = await svc.auth.admin.deleteUser(userId);
+    if (delErr) {
+      // Historical records (quotations/payments with ON DELETE RESTRICT) prevent hard-deleting auth user;
+      // ban auth login and deactivate profile so the staff member is completely removed from Team & Roles.
+      await svc.from('profiles').update({ availability_status: 'Inactive' }).eq('id', userId);
+      await svc.auth.admin.updateUserById(userId, { ban_duration: '876000h' }).catch(() => {});
+      await svc.auth.admin.signOut(userId).catch(() => {});
+    }
+
+    await svc.from('audit_logs').insert({
+      actor_id: req.user.id,
+      actor_role: 'admin',
+      action: 'STAFF_DELETED',
+      table_name: 'profiles',
+      record_id: userId,
+    }).catch(() => {});
+
+    res.json({ ok: true, userId, deleted: !delErr });
+  } catch (err) {
+    res.status(500).json({ error: err?.message || 'Failed to delete staff account.' });
+  }
 });
 
 app.get('/api/admin/sync', disableLegacyInProduction, requireAuth, requireRole('admin'), async (req, res) => {

@@ -19,8 +19,8 @@ export default function DashboardOverview() {
   const kpiCards = useMemo(() => {
     const newEnquiriesCount = enquiries.filter((e) => e.status === 'New').length;
     const totalEnquiriesCount = enquiries.length;
-    const confirmedBookingsCount = bookings.filter(
-      (b) => b.status === 'Confirmed'
+    const confirmedBookingsCount = bookings.filter((b) =>
+      ['Confirmed', 'In Progress', 'Completed'].includes(b.status)
     ).length;
     const pendingFollowUps = followUps.filter((f) => f.status === 'Pending');
     const todayStr = getLocalDateStr();

@@ -7,7 +7,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const children = [];
 let shuttingDown = false;
 
-function startProcess(name, command, args, cwd, { required = false } = {}) {
+function startProcess(name, command, args, cwd, { required = false, restartOnExit = false } = {}) {
   const child = spawn(command, args, {
     cwd,
     stdio: 'inherit',
@@ -20,8 +20,16 @@ function startProcess(name, command, args, cwd, { required = false } = {}) {
     if (shuttingDown) return;
     if (required) {
       shutdown(code ?? 0);
-    } else if (code && code !== 0) {
-      console.warn(`[dev] ${name} exited with code ${code}${signal ? ` (${signal})` : ''}`);
+    } else {
+      if (code && code !== 0) {
+        console.warn(`[dev] ${name} exited with code ${code}${signal ? ` (${signal})` : ''}`);
+      }
+      if (restartOnExit) {
+        console.log(`[dev] Restarting ${name} in 1s...`);
+        setTimeout(() => {
+          if (!shuttingDown) startProcess(name, command, args, cwd, { required, restartOnExit });
+        }, 1000);
+      }
     }
   });
 
@@ -46,13 +54,15 @@ startProcess(
   'admin-server',
   process.execPath,
   ['--watch', 'index.js'],
-  path.join(__dirname, 'backend', 'admin-server')
+  path.join(__dirname, 'backend', 'admin-server'),
+  { restartOnExit: true }
 );
 startProcess(
   'rm-server',
   process.execPath,
   ['--watch', 'index.js'],
-  path.join(__dirname, 'backend', 'rm-server')
+  path.join(__dirname, 'backend', 'rm-server'),
+  { restartOnExit: true }
 );
 
 const viteBin = path.join(__dirname, 'node_modules', 'vite', 'bin', 'vite.js');

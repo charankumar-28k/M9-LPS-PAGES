@@ -73,11 +73,11 @@
   --spacing-page-margin: 24px;
 
   --font-brand: "Great Vibes", sans-serif;
-  --font-display: "Plus Jakarta Sans", "Inter", sans-serif;
-  --font-headline: "Plus Jakarta Sans", "Inter", sans-serif;
-  --font-title: "Inter", sans-serif;
-  --font-body: "Inter", sans-serif;
-  --font-label: "Inter", sans-serif;
+  --font-display: "Inter", system-ui, sans-serif;
+  --font-headline: "Inter", system-ui, sans-serif;
+  --font-title: "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, sans-serif;
+  --font-label: "Inter", system-ui, sans-serif;
 
   --text-brand-script: 36px;
   --text-brand-script--line-height: 44px;
@@ -94,33 +94,33 @@
   --text-display-lg: 52px;
   --text-display-lg--line-height: 60px;
   --text-display-lg--letter-spacing: -0.5px;
-  --text-display-lg--font-weight: 700;
+  --text-display-lg--font-weight: 600;
 
   --text-display-lg-mobile: 32px;
   --text-display-lg-mobile--line-height: 38px;
   --text-display-lg-mobile--letter-spacing: -0.25px;
-  --text-display-lg-mobile--font-weight: 700;
+  --text-display-lg-mobile--font-weight: 600;
 
   --text-headline-lg: 36px;
   --text-headline-lg--line-height: 44px;
   --text-headline-lg--letter-spacing: -0.25px;
-  --text-headline-lg--font-weight: 700;
+  --text-headline-lg--font-weight: 600;
 
   --text-headline-lg-mobile: 26px;
   --text-headline-lg-mobile--line-height: 32px;
-  --text-headline-lg-mobile--font-weight: 700;
+  --text-headline-lg-mobile--font-weight: 600;
 
   --text-headline-md: 28px;
   --text-headline-md--line-height: 34px;
-  --text-headline-md--font-weight: 700;
+  --text-headline-md--font-weight: 600;
 
   --text-headline-sm: 22px;
   --text-headline-sm--line-height: 28px;
-  --text-headline-sm--font-weight: 700;
+  --text-headline-sm--font-weight: 600;
 
   --text-title-lg: 18px;
   --text-title-lg--line-height: 26px;
-  --text-title-lg--font-weight: 600;
+  --text-title-lg--font-weight: 500;
 
   --text-title-md: 16px;
   --text-title-md--line-height: 24px;
@@ -141,17 +141,17 @@
   --text-label-lg: 14px;
   --text-label-lg--line-height: 20px;
   --text-label-lg--letter-spacing: 0.2px;
-  --text-label-lg--font-weight: 600;
+  --text-label-lg--font-weight: 500;
 
   --text-label-md: 12px;
   --text-label-md--line-height: 16px;
   --text-label-md--letter-spacing: 0.3px;
-  --text-label-md--font-weight: 600;
+  --text-label-md--font-weight: 500;
 
   --text-label-sm: 11px;
   --text-label-sm--line-height: 16px;
   --text-label-sm--letter-spacing: 0.4px;
-  --text-label-sm--font-weight: 600;
+  --text-label-sm--font-weight: 500;
 
   --transition-duration-state-change: 150ms;
   --transition-duration-carousel-fade: 500ms;
@@ -165,7 +165,8 @@ body {
 
 body {
   font-weight: 400;
-  -webkit-font-smoothing: subpixel-antialiased;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
 }
 
@@ -178,15 +179,15 @@ body {
     --text-body-sm: 14px;
     --text-body-sm--font-weight: 400;
     --text-label-md: 13px;
-    --text-label-md--font-weight: 600;
+    --text-label-md--font-weight: 500;
     --text-label-sm: 12px;
-    --text-label-sm--font-weight: 600;
+    --text-label-sm--font-weight: 500;
   }
 
   body {
     font-weight: 400;
     text-rendering: auto;
-    -webkit-font-smoothing: subpixel-antialiased;
+    -webkit-font-smoothing: antialiased;
   }
 }
 

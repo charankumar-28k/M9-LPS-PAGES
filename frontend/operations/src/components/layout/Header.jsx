@@ -22,11 +22,11 @@ const PAGE_META = {
   },
   '/rm-dashboard': {
     breadcrumb: 'Dashboard Overview',
-    title: 'Welcome back, Relationship Manager!',
+    title: 'Welcome back!',
   },
   '/pm-dashboard': {
     breadcrumb: 'PM Dashboard',
-    title: 'Welcome back, Product Manager!',
+    title: 'Welcome back!',
   },
   '/pm-orders': {
     breadcrumb: 'Product Orders',
@@ -55,7 +55,7 @@ const PAGE_META = {
   },
   '/': {
     breadcrumb: 'Dashboard Overview',
-    title: 'Welcome back, Relationship Manager!',
+    title: 'Welcome back!',
 
   },
   '/enquiries': {
@@ -141,8 +141,8 @@ export default function Header({ onOpenSidebar }) {
   const activeUnreadCount = isPm ? pmUnreadCount : unreadCount;
   const handleMarkOneRead = isPm ? markPmNotificationRead : markNotificationRead;
   const handleMarkAllRead = isPm ? markAllPmNotificationsRead : markAllNotificationsRead;
-  const displayName = isPm ? user?.name || 'Product Manager' : profile.name || user?.name;
-  const displayTitle = isPm ? user?.title || 'Product Manager' : profile.role || user?.title;
+  const displayName = user?.name || (isPm ? 'Product Manager' : 'Relationship Manager');
+  const displayTitle = user?.title || (isPm ? 'Product Manager' : 'Relationship Manager');
   const dashboardPath = getDashboardPathForRole(user?.role);
 
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -172,6 +172,11 @@ export default function Header({ onOpenSidebar }) {
         subtitle: 'Complete brief, status controls, and client communication actions.',
       }
       : PAGE_META['/']);
+
+  // Personalise welcome title with the logged-in user's name
+  const resolvedTitle = (meta.title === 'Welcome back!' && displayName)
+    ? `Welcome back, ${displayName}!`
+    : meta.title;
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -218,7 +223,7 @@ export default function Header({ onOpenSidebar }) {
             </span>
           </nav>
           <h1 className="font-headline text-[18px] leading-snug sm:text-headline-md text-light-on-surface text-balance">
-            {meta.title}
+            {resolvedTitle}
           </h1>
         </div>
       </div>

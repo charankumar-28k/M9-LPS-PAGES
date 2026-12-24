@@ -140,8 +140,8 @@ function offlineSafeApiProxyPlugin(targets) {
 
         proxyReq.on('error', () => {
           if (!res.headersSent) {
-            res.writeHead(200, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ ok: false, offline: true, unchanged: true }));
+            res.writeHead(503, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: 'Backend service is unavailable. Please ensure npm run dev is running.' }));
           }
         });
 
@@ -162,7 +162,13 @@ export default defineConfig({
     mountSubAppsPlugin(),
     offlineSafeApiProxyPlugin([
       { prefix: '/api/admin', port: 4101 },
+      { prefix: '/api/events', port: 4101 },
+      { prefix: '/api/products', port: 4101 },
+      { prefix: '/api/payments', port: 4101 },
+      { prefix: '/api/media', port: 4101 },
+      { prefix: '/api/customer', port: 4101 },
       { prefix: '/api/rm', port: 4102 },
+      { prefix: '/api/pm', port: 4102 },
     ]),
   ],
 });

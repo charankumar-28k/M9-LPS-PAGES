@@ -29,8 +29,13 @@ function offlineSafeApiProxyPlugin(targets) {
 
         proxyReq.on('error', () => {
           if (!res.headersSent) {
-            res.writeHead(200, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ ok: false, offline: true, unchanged: true }));
+            if (req.url?.startsWith('/api/rm/health')) {
+              res.writeHead(200, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify({ ok: false, offline: true }));
+              return;
+            }
+            res.writeHead(503, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: 'Backend service is unavailable.' }));
           }
         });
 
@@ -46,6 +51,8 @@ export default defineConfig({
     react(),
     offlineSafeApiProxyPlugin([
       { prefix: '/api/rm', port: 4102 },
+      { prefix: '/api/pm', port: 4102 },
+      { prefix: '/api/media', port: 4101 },
       { prefix: '/api/admin', port: 4101 },
     ]),
   ],

@@ -24,7 +24,7 @@
     "vercel-build": "npm --prefix frontend/events install --no-audit --no-fund && npm --prefix frontend/events run build && npm --prefix frontend/products install --no-audit --no-fund && npm --prefix frontend/products run build && vite build",
     "preview": "vite preview",
     "lint": "echo \"No lint script configured yet\"",
-    "test": "echo \"No automated test suite configured yet\""
+    "test": "node --test tests/integration/*.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.1",

@@ -1,32 +1,48 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { supabase } from '../../lib/supabaseClient';
+import { createAuthenticatedApiClient } from '../../../../../shared/auth/apiClient';
+import { fetchAuthorizedSignedUrl } from '../../../../../shared/storage/mediaService';
 
-const GALLERIES = [
-  {
-    id: 'gal-1',
-    title: 'Udaipur Pre-Wedding',
-    date: 'Nov 2026',
-    count: 148,
-    img: 'https://lh3.googleusercontent.com/aida/ALJJyrBNt2z6gLCkE_Ve3rUVsvCRG61HV1-U975nwMJjfeINur_wdRKa0nD8S99-MBvJA-G5U9ObiEuppJpK-DME4xsE93W4mWbXURTeCPgA_8iftTtkp1-wMvB3QUrOwbGFH1t9vSbkQdpje0sr7e3osVcABx_ZCmE2jQJIO0l7NogOAAQavjha9vFfWlTHm1fUYcp0hEFZetIvXW3888ShghR8nolUQUU7X0TIO9Y1RyNGPy2ymncaBZUFL9FxLqa3gQ',
-  },
-  {
-    id: 'gal-2',
-    title: "Vihaan's First Year",
-    date: 'Oct 2025',
-    count: 86,
-    img: 'https://lh3.googleusercontent.com/aida/ALJJyrDUW-Smka6ujrx6OTL2H6m7GXzOkVswPTgFOoYasN8xjLm07gdEPnVezj7eFe83iKGjMneiTIQ6odv6oXm4mW5u_zree2UgQ1XFs07Z9vhahkNez4e0YjT0EkCw6WD-Uvhb3Hdocq0Hl6rhCRd9dLukk_cLd90Kwg7giDHuxX5XTc-nCs4nWf1_YYMKwrWL2T6rrWc_6YSmoo_a2ePKmJewETAgEIixXfbUcAREhYb5l4PPSffJz6jTLqSCVQ',
-  },
-  {
-    id: 'gal-3',
-    title: 'Jaipur Golden Hour',
-    date: 'Feb 2025',
-    count: 42,
-    img: 'https://lh3.googleusercontent.com/aida/ALJJyrDq2F2Yo7ki1iWR47UTkAWH7oNoJQAX20JUr7L9EPzMqHWMNl1eyL8e33PIwbepx6-k0vh99fXg1uREdZxSNIiK5bbX7DHz3DutOA02EAAQuXG_3b0VvD725gP1Mm3T4iaXsn_RCmBndd3XI2qYohodpb1R2n-nw-c-DhoC4ZgIpZG_58ddLE1DD0_Gm8UBLSX2drMrdviTzbpQwXT21gCt9GF5qvIp31Do66Q2Oye27KXEE3VdAWSqTkeGXEymV70iaQ',
-  },
-];
+const apiFetch = createAuthenticatedApiClient(async () => {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  return data?.session?.access_token || null;
+});
 
 export default function MemoriesPage() {
+  const [galleries, setGalleries] = useState([]);
   const [activeGallery, setActiveGallery] = useState(null);
   const [copiedId, setCopiedId] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    apiFetch('/api/customer/galleries')
+      .then(async (res) => {
+        if (!active) return;
+        const list = res?.galleries || [];
+        const withCovers = await Promise.all(
+          list.map(async (g) => {
+            const coverUrl = g.cover_media_id
+              ? await fetchAuthorizedSignedUrl(apiFetch, g.cover_media_id).catch(() => null)
+              : null;
+            return {
+              id: g.id,
+              title: g.title,
+              date: g.published_at ? new Date(g.published_at).toLocaleDateString('en-IN') : '',
+              count: Number(g.photo_count || 0),
+              img: coverUrl || '',
+            };
+          })
+        );
+        if (active) setGalleries(withCovers);
+      })
+      .catch(() => {
+        if (active) setGalleries([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleShare = (id) => {
     setCopiedId(id);
@@ -36,7 +52,7 @@ export default function MemoriesPage() {
   return (
     <div className="flex flex-col gap-gutter-lg">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg">
-        {GALLERIES.map((gal) => (
+        {galleries.map((gal) => (
           <article
             key={gal.id}
             className="bg-[#FCFBF9] border border-[rgba(28,25,23,0.09)] rounded-3xl overflow-hidden flex flex-col justify-between shadow-[0_4px_20px_rgba(0,0,0,0.03)] hover:border-accent/40 hover:shadow-[0_6px_24px_rgba(0,0,0,0.05)] transition-all duration-200"

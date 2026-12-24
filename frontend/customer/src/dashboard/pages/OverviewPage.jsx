@@ -1,17 +1,95 @@
-import React from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { USER_AVATAR } from '../DashboardLayout';
 import CustomerAvatar from '../components/CustomerAvatar';
 import { useSharedCustomerProfile } from '../../shared/customerProfileStore';
-import { useSyncedDashboardData, getRecentActivity } from '../syncedStore';
+import { supabase } from '../../lib/supabaseClient';
+import { createAuthenticatedApiClient } from '../../../../../shared/auth/apiClient';
+import { REALTIME_TABLES } from '../../../../../shared/realtime/realtimeConfig';
+import { useRealtimeSubscription } from '../../../../../shared/realtime/useRealtimeSubscription';
+
+const apiFetch = createAuthenticatedApiClient(async () => {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  return data?.session?.access_token || null;
+});
+
+function buildRecentActivity(orders = [], enquiries = [], limit = 4) {
+  const items = [];
+  for (const o of orders) {
+    items.push({
+      id: `order-${o.id}`,
+      actionTab: 'orders',
+      icon: 'inventory_2',
+      title: o.order_number || 'Product Order',
+      meta: `${o.fulfilment_status || 'Order placed'} · ₹${Number(o.total_amount || 0).toLocaleString('en-IN')}`,
+      time: o.placed_at ? new Date(o.placed_at).toLocaleDateString('en-IN') : '',
+      sortAt: o.placed_at || o.created_at || '',
+    });
+  }
+  for (const e of enquiries) {
+    items.push({
+      id: `enq-${e.id}`,
+      actionTab: 'enquiries',
+      icon: 'event_note',
+      title: e.event_name || e.enquiry_number || 'Event Enquiry',
+      meta: e.status || 'New',
+      time: e.created_at ? new Date(e.created_at).toLocaleDateString('en-IN') : '',
+      sortAt: e.created_at || '',
+    });
+  }
+  return items.sort((a, b) => new Date(b.sortAt || 0) - new Date(a.sortAt || 0)).slice(0, limit);
+}
 
 export default function OverviewPage({ onNavigate }) {
   const { profile } = useSharedCustomerProfile();
-  const firstName = (profile?.fullName || 'Ananya').trim().split(/\s+/)[0];
-  const { enquiries: syncedEnquiries, orders: syncedOrders, wishlist, cartCount } =
-    useSyncedDashboardData();
-  const totalEnquiries = 2 + syncedEnquiries.length;
-  const totalOrders = 3 + syncedOrders.length;
-  const activeOrders = 2 + syncedOrders.filter((o) => o.status !== 'Delivered').length;
+  const firstName = (profile?.fullName || 'Customer').trim().split(/\s+/)[0];
+  const [enquiries, setEnquiries] = useState([]);
+  const [bookings, setBookings] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [galleries, setGalleries] = useState([]);
+  const [cartCount, setCartCount] = useState(0);
+  const [loyaltyPoints, setLoyaltyPoints] = useState(0);
+
+  const loadOverview = useCallback(() => {
+    Promise.all([
+      apiFetch('/api/customer/event-enquiries').catch(() => ({ enquiries: [] })),
+      apiFetch('/api/customer/event-bookings').catch(() => ({ bookings: [] })),
+      apiFetch('/api/customer/product-orders').catch(() => ({ orders: [] })),
+      apiFetch('/api/customer/galleries').catch(() => ({ galleries: [] })),
+      apiFetch('/api/customer/cart').catch(() => ({ items: [] })),
+      apiFetch('/api/customer/loyalty').catch(() => ({ balance: 0 })),
+    ]).then(([enqRes, bkgRes, ordRes, galRes, cartRes, loyRes]) => {
+      setEnquiries(enqRes?.enquiries || []);
+      setBookings(bkgRes?.bookings || []);
+      setOrders(ordRes?.orders || []);
+      setGalleries(galRes?.galleries || []);
+      setCartCount((cartRes?.items || []).reduce((sum, i) => sum + Number(i.quantity || 1), 0));
+      setLoyaltyPoints(Number(loyRes?.balance || 0));
+    });
+  }, []);
+
+  useEffect(() => {
+    loadOverview();
+  }, [loadOverview]);
+
+  useRealtimeSubscription({
+    supabase,
+    channelKey: 'customer-overview',
+    scope: 'customer',
+    subscriptions: [
+      { table: REALTIME_TABLES.EVENT_ENQUIRIES },
+      { table: REALTIME_TABLES.EVENT_BOOKINGS },
+      { table: REALTIME_TABLES.PRODUCT_ORDERS },
+      { table: REALTIME_TABLES.NOTIFICATIONS },
+    ],
+    onInvalidate: loadOverview,
+  });
+
+  const totalEnquiries = enquiries.length;
+  const totalBookings = bookings.length;
+  const totalOrders = orders.length;
+  const deliveredOrders = orders.filter((o) => o.fulfilment_status === 'Delivered').length;
+  const activeOrders = totalOrders - deliveredOrders;
   return (
     <>
       {/* Welcome Banner */}
@@ -32,7 +110,9 @@ export default function OverviewPage({ onNavigate }) {
               Good morning, {firstName}
             </h2>
             <p className="text-[14px] leading-relaxed font-normal text-secondary-text text-pretty max-w-2xl">
-              Your Udaipur wedding photography is in editing, and your Heirloom Linen Album is being prepared by our studio team.
+              {totalEnquiries > 0 || totalBookings > 0 || totalOrders > 0
+                ? `You have ${totalEnquiries} event enquir${totalEnquiries === 1 ? 'y' : 'ies'}, ${totalBookings} confirmed booking${totalBookings === 1 ? '' : 's'}, and ${totalOrders} product order${totalOrders === 1 ? '' : 's'}.`
+                : 'Welcome to Memories 9. Submit an event enquiry or explore handcrafted photo products to get started.'}
             </p>
           </div>
         </div>
@@ -67,7 +147,7 @@ export default function OverviewPage({ onNavigate }) {
           <div className="space-y-1">
             <p className="font-headline text-[30px] sm:text-[34px] leading-tight font-semibold text-heading tabular-nums">{totalEnquiries}</p>
             <p className="text-[13px] font-normal text-secondary-text">
-              {syncedEnquiries.length > 0 ? `${syncedEnquiries.length} synced from Events` : '1 quotation shared'}
+              {totalEnquiries > 0 ? `${totalEnquiries} enquiry record${totalEnquiries === 1 ? '' : 's'}` : 'No enquiries yet'}
             </p>
           </div>
         </article>
@@ -83,8 +163,10 @@ export default function OverviewPage({ onNavigate }) {
             </span>
           </div>
           <div className="space-y-1">
-            <p className="font-headline text-[30px] sm:text-[34px] leading-tight font-semibold text-heading tabular-nums">2</p>
-            <p className="text-[13px] font-normal text-secondary-text">1 in editing, 1 delivered</p>
+            <p className="font-headline text-[30px] sm:text-[34px] leading-tight font-semibold text-heading tabular-nums">{totalBookings}</p>
+            <p className="text-[13px] font-normal text-secondary-text">
+              {totalBookings > 0 ? `${totalBookings} active/completed` : 'No confirmed bookings yet'}
+            </p>
           </div>
         </article>
 
@@ -101,7 +183,7 @@ export default function OverviewPage({ onNavigate }) {
           <div className="space-y-1">
             <p className="font-headline text-[30px] sm:text-[34px] leading-tight font-semibold text-heading tabular-nums">{totalOrders}</p>
             <p className="text-[13px] font-normal text-secondary-text">
-              {activeOrders} active, 1 delivered{cartCount > 0 ? ` · ${cartCount} in cart` : ''}
+              {activeOrders} active, {deliveredOrders} delivered{cartCount > 0 ? ` · ${cartCount} in cart` : ''}
             </p>
           </div>
         </article>
@@ -117,9 +199,9 @@ export default function OverviewPage({ onNavigate }) {
             </span>
           </div>
           <div className="space-y-1">
-            <p className="font-headline text-[30px] sm:text-[34px] leading-tight font-semibold text-heading tabular-nums">245</p>
+            <p className="font-headline text-[30px] sm:text-[34px] leading-tight font-semibold text-heading tabular-nums">{loyaltyPoints}</p>
             <p className="text-[13px] font-normal text-secondary-text">
-              Points · {wishlist.length} wishlist saved
+              Points available
             </p>
           </div>
         </article>
@@ -148,47 +230,32 @@ export default function OverviewPage({ onNavigate }) {
             </div>
 
             <div className="flex flex-col gap-3">
-              <article className="dash-card-interactive border border-border-beige rounded-lg p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-surface hover:border-accent/45">
-                <div className="flex flex-col gap-1.5 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[12px] font-medium text-secondary-text tabular-nums tracking-wide">BK-2026-0189</span>
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-accent-tint text-on-accent-tint border border-accent/25 text-[11px] font-medium">
-                      <span className="w-1.5 h-1.5 rounded-full bg-accent" aria-hidden="true" />
-                      Editing in Progress
-                    </span>
-                  </div>
-                  <h3 className="text-[16px] leading-6 font-semibold text-heading">Wedding &amp; Sangeet Coverage</h3>
-                  <p className="text-[13px] leading-5 font-normal text-secondary-text">14 Nov 2026 · Taj Lake Palace, Udaipur</p>
+              {bookings.length === 0 ? (
+                <div className="border border-border-beige rounded-lg p-5 text-[13px] text-secondary-text">
+                  No confirmed event bookings yet.
                 </div>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('bookings')}
-                  className="inline-flex items-center justify-center min-h-[38px] px-4 sm:px-5 py-2 rounded-xl bg-[#F7F6F3]/80 text-primary border border-black/[0.12] text-[13px] font-medium whitespace-nowrap hover:bg-white/80 hover:border-accent/40 shrink-0 transition-colors duration-state-change cursor-pointer self-end sm:self-center"
-                >
-                  View Booking
-                </button>
-              </article>
-
-              <article className="dash-card-interactive border border-border-beige rounded-lg p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-surface hover:border-accent/45">
-                <div className="flex flex-col gap-1.5 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[12px] font-medium text-secondary-text tabular-nums tracking-wide">BK-2025-0914</span>
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-success-tint text-on-success-tint border border-success/25 text-[11px] font-medium">
-                      <span className="w-1.5 h-1.5 rounded-full bg-success" aria-hidden="true" />
-                      Delivered
-                    </span>
+              ) : bookings.slice(0, 2).map((bk) => (
+                <article key={bk.id} className="dash-card-interactive border border-border-beige rounded-lg p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-surface hover:border-accent/45">
+                  <div className="flex flex-col gap-1.5 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[12px] font-medium text-secondary-text tabular-nums tracking-wide">{bk.booking_number || bk.id}</span>
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-accent-tint text-on-accent-tint border border-accent/25 text-[11px] font-medium">
+                        <span className="w-1.5 h-1.5 rounded-full bg-accent" aria-hidden="true" />
+                        {bk.booking_status || 'Booking Confirmed'}
+                      </span>
+                    </div>
+                    <h3 className="text-[16px] leading-6 font-semibold text-heading">{bk.event_name || 'Event Booking'}</h3>
+                    <p className="text-[13px] leading-5 font-normal text-secondary-text">{bk.event_date || 'Date TBD'} · {bk.venue_name || bk.venue_city || 'Venue TBD'}</p>
                   </div>
-                  <h3 className="text-[16px] leading-6 font-semibold text-heading">First Birthday Celebration</h3>
-                  <p className="text-[13px] leading-5 font-normal text-secondary-text">18 Oct 2025 · Olive Bar &amp; Kitchen, Mehrauli</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('bookings')}
-                  className="inline-flex items-center justify-center min-h-[38px] px-4 sm:px-5 py-2 rounded-xl bg-[#F7F6F3]/80 text-primary border border-black/[0.12] text-[13px] font-medium whitespace-nowrap hover:bg-white/80 hover:border-accent/40 shrink-0 transition-colors duration-state-change cursor-pointer self-end sm:self-center"
-                >
-                  View Booking
-                </button>
-              </article>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('bookings')}
+                    className="inline-flex items-center justify-center min-h-[38px] px-4 sm:px-5 py-2 rounded-xl bg-[#F7F6F3]/80 text-primary border border-black/[0.12] text-[13px] font-medium whitespace-nowrap hover:bg-white/80 hover:border-accent/40 shrink-0 transition-colors duration-state-change cursor-pointer self-end sm:self-center"
+                  >
+                    View Booking
+                  </button>
+                </article>
+              ))}
             </div>
           </section>
 
@@ -211,61 +278,39 @@ export default function OverviewPage({ onNavigate }) {
             </div>
 
             <div className="flex flex-col gap-3">
-              <article className="dash-card-interactive border border-border-beige rounded-lg p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-surface hover:border-accent/45">
-                <div className="flex items-center gap-4 min-w-0">
-                  <img
-                    src="./images/products/product-3.jpg"
-                    alt="Heirloom Linen Photo Album"
-                    className="w-14 h-14 rounded-lg object-cover border border-border-beige shrink-0"
-                  />
-                  <div className="flex flex-col gap-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[12px] font-medium text-secondary-text tabular-nums tracking-wide">ORD-2026-0841</span>
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-warning-tint text-on-warning-tint border border-warning/25 text-[11px] font-medium">
-                        <span className="w-1.5 h-1.5 rounded-full bg-warning" aria-hidden="true" />
-                        Design &amp; Editing
-                      </span>
-                    </div>
-                    <h3 className="text-[16px] leading-6 font-semibold text-heading">Heirloom Linen Photo Album</h3>
-                    <p className="text-[13px] leading-5 font-normal text-secondary-text">Ordered 28 Nov 2026 · 40 Pages · Oatmeal Linen</p>
-                  </div>
+              {orders.length === 0 ? (
+                <div className="border border-border-beige rounded-lg p-5 text-[13px] text-secondary-text">
+                  No product orders yet.
                 </div>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('orders')}
-                  className="inline-flex items-center justify-center min-h-[38px] px-4 sm:px-5 py-2 rounded-xl bg-[#F7F6F3]/80 text-primary border border-black/[0.12] text-[13px] font-medium whitespace-nowrap hover:bg-white/80 hover:border-accent/40 shrink-0 transition-colors duration-state-change cursor-pointer self-end sm:self-center"
-                >
-                  View Order
-                </button>
-              </article>
-
-              <article className="dash-card-interactive border border-border-beige rounded-lg p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-surface hover:border-accent/45">
-                <div className="flex items-center gap-4 min-w-0">
-                  <img
-                    src="./images/products/product-4.jpg"
-                    alt="Framed Fine-Art Print"
-                    className="w-14 h-14 rounded-lg object-cover border border-border-beige shrink-0"
-                  />
-                  <div className="flex flex-col gap-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[12px] font-medium text-secondary-text tabular-nums tracking-wide">ORD-2026-0795</span>
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-accent-tint text-on-accent-tint border border-accent/25 text-[11px] font-medium">
-                        <span className="w-1.5 h-1.5 rounded-full bg-accent" aria-hidden="true" />
-                        Dispatched
-                      </span>
+              ) : orders.slice(0, 2).map((o) => {
+                const firstItem = (o.product_order_items || [])[0];
+                return (
+                  <article key={o.id} className="dash-card-interactive border border-border-beige rounded-lg p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-surface hover:border-accent/45">
+                    <div className="flex items-center gap-4 min-w-0">
+                      <div className="flex flex-col gap-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-[12px] font-medium text-secondary-text tabular-nums tracking-wide">{o.order_number || o.id}</span>
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-warning-tint text-on-warning-tint border border-warning/25 text-[11px] font-medium">
+                            <span className="w-1.5 h-1.5 rounded-full bg-warning" aria-hidden="true" />
+                            {o.fulfilment_status || 'Order placed'}
+                          </span>
+                        </div>
+                        <h3 className="text-[16px] leading-6 font-semibold text-heading">{firstItem?.product_name || 'Custom Product Order'}</h3>
+                        <p className="text-[13px] leading-5 font-normal text-secondary-text">
+                          {o.placed_at ? `Ordered ${new Date(o.placed_at).toLocaleDateString('en-IN')}` : ''} · ₹{Number(o.total_amount || 0).toLocaleString('en-IN')}
+                        </p>
+                      </div>
                     </div>
-                    <h3 className="text-[16px] leading-6 font-semibold text-heading">Framed Fine-Art Print (18×24 in)</h3>
-                    <p className="text-[13px] leading-5 font-normal text-secondary-text">Ordered 19 Nov 2026 · Warm Oak Frame</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('orders')}
-                  className="inline-flex items-center justify-center min-h-[38px] px-4 sm:px-5 py-2 rounded-xl bg-[#F7F6F3]/80 text-primary border border-black/[0.12] text-[13px] font-medium whitespace-nowrap hover:bg-white/80 hover:border-accent/40 shrink-0 transition-colors duration-state-change cursor-pointer self-end sm:self-center"
-                >
-                  View Order
-                </button>
-              </article>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('orders')}
+                      className="inline-flex items-center justify-center min-h-[38px] px-4 sm:px-5 py-2 rounded-xl bg-[#F7F6F3]/80 text-primary border border-black/[0.12] text-[13px] font-medium whitespace-nowrap hover:bg-white/80 hover:border-accent/40 shrink-0 transition-colors duration-state-change cursor-pointer self-end sm:self-center"
+                    >
+                      View Order
+                    </button>
+                  </article>
+                );
+              })}
             </div>
           </section>
 
@@ -284,45 +329,28 @@ export default function OverviewPage({ onNavigate }) {
                 Open All Galleries
               </button>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {[
-                {
-                  title: 'Udaipur Pre-Wedding',
-                  count: '148 Photos',
-                  img: './images/events/event-2.webp',
-                },
-                {
-                  title: "Vihaan's First Year",
-                  count: '86 Photos',
-                  img: './images/events/event-3.webp',
-                },
-                {
-                  title: 'Jaipur Golden Hour',
-                  count: '42 Photos',
-                  img: './images/events/event-1.webp',
-                },
-              ].map((gallery, idx) => (
-                <button
-                  key={gallery.title}
-                  type="button"
-                  onClick={() => onNavigate('memories')}
-                  style={{ '--dash-i': idx + 2 }}
-                  className="group dash-stagger dash-card-interactive border border-border-beige rounded-lg overflow-hidden hover:border-accent text-left cursor-pointer"
-                >
-                  <div className="overflow-hidden">
-                    <img
-                      src={gallery.img}
-                      alt={gallery.title}
-                      className="w-full h-32 object-cover transition-transform duration-300 group-hover:scale-105"
-                    />
-                  </div>
-                  <div className="p-3.5">
-                    <p className="text-[14px] leading-5 font-semibold text-heading truncate">{gallery.title}</p>
-                    <p className="text-[12px] leading-4 font-normal text-secondary-text mt-0.5">{gallery.count}</p>
-                  </div>
-                </button>
-              ))}
-            </div>
+            {galleries.length === 0 ? (
+              <div className="border border-border-beige rounded-lg p-5 text-[13px] text-secondary-text">
+                No released galleries yet. Your event photography galleries will appear here once published.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {galleries.slice(0, 3).map((gallery, idx) => (
+                  <button
+                    key={gallery.id}
+                    type="button"
+                    onClick={() => onNavigate('memories')}
+                    style={{ '--dash-i': idx + 2 }}
+                    className="group dash-stagger dash-card-interactive border border-border-beige rounded-lg overflow-hidden hover:border-accent text-left cursor-pointer"
+                  >
+                    <div className="p-3.5">
+                      <p className="text-[14px] leading-5 font-semibold text-heading truncate">{gallery.title}</p>
+                      <p className="text-[12px] leading-4 font-normal text-secondary-text mt-0.5">{gallery.photo_count || 0} Photos</p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
           </section>
         </div>
 
@@ -342,7 +370,7 @@ export default function OverviewPage({ onNavigate }) {
             <div className="p-4 rounded-lg bg-accent-tint/20 border border-border-beige flex items-center justify-between gap-3">
               <div>
                 <p className="text-[12px] font-medium text-secondary-text">Available Balance</p>
-                <p className="font-headline text-[28px] leading-tight font-semibold text-heading tabular-nums mt-0.5">245 pts</p>
+                <p className="font-headline text-[28px] leading-tight font-semibold text-heading tabular-nums mt-0.5">{loyaltyPoints} pts</p>
               </div>
               <button
                 type="button"
@@ -373,7 +401,9 @@ export default function OverviewPage({ onNavigate }) {
               </button>
             </div>
             <ul className="flex flex-col gap-3">
-              {getRecentActivity(syncedOrders, syncedEnquiries, 4).map((item, idx, arr) => (
+              {buildRecentActivity(orders, enquiries, 4).length === 0 ? (
+                <li className="text-[13px] text-secondary-text py-2">No recent activity yet.</li>
+              ) : buildRecentActivity(orders, enquiries, 4).map((item, idx, arr) => (
                 <li
                   key={item.id}
                   className={idx < arr.length - 1 ? 'pb-3 border-b border-border-beige' : ''}

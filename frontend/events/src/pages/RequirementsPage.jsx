@@ -2,6 +2,15 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useBooking } from '../context/BookingContext';
 import { EVENTS_CONFIG, PACKAGES_CONFIG, BUDGETS_CONFIG, getCombinedSelections } from '../config';
+import { supabase } from '../lib/supabaseClient';
+import { getLoginRedirectUrl } from '../utils/dashboardUrl';
+import { createAuthenticatedApiClient } from '../../../../shared/auth/apiClient';
+
+const apiFetch = createAuthenticatedApiClient(async () => {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  return data?.session?.access_token || null;
+});
 
 const GOLD = '#B88846';
 
@@ -40,6 +49,7 @@ export default function RequirementsPage() {
   const navigate = useNavigate();
   const [confirmed, setConfirmed] = useState(formData.confirmed);
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const { event, services, additionalFeatures, specialRequirements, package: pkg, budget, customer: c } = formData;
   const evObj = EVENTS_CONFIG.find(e => e.id === event);
@@ -49,139 +59,63 @@ export default function RequirementsPage() {
   const selectedServiceNames = combinedList.filter(i => i.kind === 'service').map(i => i.name);
   const selectedFeatureNames = combinedList.filter(i => i.kind === 'feature').map(i => i.name);
 
-  async function sendBookingToAdminServer(orderPayload) {
-    const body = JSON.stringify({ booking: orderPayload });
-    const endpoints = ['/api/admin/bookings'];
-    if (
-      typeof window !== 'undefined' &&
-      (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-    ) {
-      endpoints.push('http://localhost:4101/api/admin/bookings');
+  async function handleSubmit() {
+    if (submitting) return;
+    if (!confirmed) {
+      setError('Please confirm that the information provided above is correct before submitting.');
+      return;
     }
 
-    for (const endpoint of endpoints) {
-      try {
-        const res = await fetch(endpoint, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body,
-        });
-        if (res.ok) return;
-      } catch {
-        // Try fallback endpoint
-      }
+    if (!supabase) {
+      setError('Authentication service is unavailable.');
+      return;
     }
-  }
 
-  function handleSubmit() {
-    if (!confirmed) { setError('Please confirm that the information provided above is correct before submitting.'); return; }
-    const refId = `ENQ-2026-${Math.floor(1000 + Math.random() * 9000)}`;
-    const todayStr = new Date().toLocaleDateString('en-IN', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    });
-    const serviceNames = combinedList.map((s) => s.name);
-    const budgetLabel = bdgObj?.label || pkgObj?.budgetLabel || 'Pending Quotation';
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (!sessionData?.session?.access_token) {
+      window.location.assign(getLoginRedirectUrl('/m9/#/requirements'));
+      return;
+    }
 
+    setError('');
+    setSubmitting(true);
     try {
-      const existing = JSON.parse(localStorage.getItem('m9_synced_enquiries') || '[]');
-      const entry = {
-        id: refId,
-        title: evObj?.name || 'Custom Event Photography',
-        date: c.eventDate || 'Upcoming Date',
-        location: [c.venue, c.eventLocation].filter(Boolean).join(', ') || 'Location TBD',
-        status: 'Submitted to Admin',
-        badgeClass: 'bg-accent-tint text-on-accent-tint',
-        rm: 'Pending Assignment',
-        notes: [
-          pkgObj ? `${pkgObj.name} Package` : null,
-          serviceNames.length ? `Services & Features: ${serviceNames.join(', ')}` : null,
-          c.additionalNotes || null,
-        ]
-          .filter(Boolean)
-          .join(' · ') || 'Submitted from Book Any Event flow.',
-        quoteAmount: budgetLabel,
-        syncedFrom: 'service',
-      };
-      localStorage.setItem('m9_synced_enquiries', JSON.stringify([entry, ...existing]));
-    } catch {
-      // Ignore storage errors
-    }
-
-    const adminOrderPayload = {
-      id: `ord-${refId}`,
-      orderId: refId,
-      linkedEnquiryId: refId,
-      customerName: c.fullName || 'New Customer',
-      email: c.email || 'client@memories9.com',
-      phone: c.mobile || '+91 98000 00000',
-      city: c.eventLocation || 'TBD',
-      eventType: evObj?.name || 'Custom Event Photography',
-      eventDate: c.eventDate || 'Upcoming Date',
-      budget: budgetLabel,
-      guests: 150,
-      venue: c.venue || 'Location TBD',
-      notes:
-        [
-          pkgObj ? `${pkgObj.name} Package` : null,
-          serviceNames.length ? `Services: ${serviceNames.join(', ')}` : null,
-          c.additionalNotes || null,
-        ]
-          .filter(Boolean)
-          .join(' · ') || 'Submitted via Book Any Event flow.',
-      status: 'New',
-      assignedRm: null,
-      checklist: [
-        { id: 'chk-1', label: 'Initial customer call & requirement confirmation', done: false },
-        { id: 'chk-2', label: 'Venue & theme moodboard finalized', done: false },
-        { id: 'chk-3', label: 'Vendor quote & budget approved', done: false },
-        { id: 'chk-4', label: 'Advance payment verified', done: false },
-        { id: 'chk-5', label: 'Final event execution & handover', done: false },
-      ],
-      payment: {
-        totalAmount: budgetLabel,
-        advancePaid: '₹0',
-        balanceDue: budgetLabel,
-        balanceReceivedAmount: '₹0',
-        balanceReceived: false,
-        method: 'Pending',
-        transactionId: `TXN-${refId}`,
-        paymentStatus: 'Pending',
-      },
-      enquiryDetails: {
-        source: 'Book Any Event Website',
-        enquiryDate: todayStr,
-        packageType: pkgObj ? `${pkgObj.name} Package` : 'Custom Plan',
-        budgetTier: bdgObj?.tier || pkgObj?.tier || '',
-        selectedServices: serviceNames,
-        services: selectedServiceNames,
-        features: selectedFeatureNames,
+      const payload = {
+        customerName: c.fullName || sessionData.session.user?.email?.split('@')[0] || 'Customer',
+        email: c.email || sessionData.session.user?.email || '',
+        phone: c.mobile || '',
+        city: c.eventLocation || '',
+        eventType: evObj?.name || event || 'Custom Event Photography',
+        eventDate: c.eventDate || null,
+        venue: c.venue || '',
+        packageType: pkgObj?.id || null,
+        budgetTier: bdgObj?.tier || pkgObj?.tier || null,
+        selectedServices: selectedServiceNames,
+        selectedFeatures: selectedFeatureNames,
         preferredContactTime: c.preferredContactTime || '',
         specialInstructions: c.specialInstructions || '',
-        specialRequests: c.additionalNotes || specialRequirements || 'None',
-      },
-      screenshots: [],
-      syncedFrom: 'm9-booking',
-    };
+        specialRequirements: c.additionalNotes || specialRequirements || '',
+      };
 
-    try {
-      const existingOrders = JSON.parse(localStorage.getItem('m9_user_orders') || '[]');
-      if (Array.isArray(existingOrders)) {
-        localStorage.setItem('m9_user_orders', JSON.stringify([adminOrderPayload, ...existingOrders]));
+      const res = await apiFetch('/api/events/enquiries', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+
+      update({
+        confirmed: true,
+        submittedEnquiryNumber: res?.enquiry?.enquiry_number || '',
+      });
+      navigate('/thank-you');
+    } catch (err) {
+      if (err?.status === 401) {
+        window.location.assign(getLoginRedirectUrl('/m9/#/requirements'));
+        return;
       }
-      if (typeof BroadcastChannel !== 'undefined') {
-        const ch = new BroadcastChannel('m9_portal_sync_v1');
-        ch.postMessage({ origin: 'm9_booking', keys: ['m9_user_orders'], revision: Date.now() });
-        ch.close();
-      }
-    } catch {
-      // Ignore storage/broadcast errors
+      setError(err?.message || 'Unable to submit your requirements. Please try again.');
+    } finally {
+      setSubmitting(false);
     }
-
-    sendBookingToAdminServer(adminOrderPayload);
-    update({ confirmed: true });
-    navigate('/thank-you');
   }
 
   return (
@@ -247,8 +181,8 @@ export default function RequirementsPage() {
           </span>
         </label>
         {error && <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 12, color: '#BA1A1A', margin: 0 }}>{error}</p>}
-        <button onClick={handleSubmit} style={{ width: '100%', padding: '14px', borderRadius: 8, background: GOLD, color: '#FFFFFF', fontFamily: "'Inter', sans-serif", fontSize: 14, fontWeight: 700, letterSpacing: '0.05em', border: 'none', cursor: 'pointer' }}>
-          SUBMIT MY REQUIREMENTS
+        <button onClick={handleSubmit} disabled={submitting} style={{ width: '100%', padding: '14px', borderRadius: 8, background: GOLD, color: '#FFFFFF', fontFamily: "'Inter', sans-serif", fontSize: 14, fontWeight: 700, letterSpacing: '0.05em', border: 'none', cursor: submitting ? 'not-allowed' : 'pointer', opacity: submitting ? 0.7 : 1 }}>
+          {submitting ? 'SUBMITTING...' : 'SUBMIT MY REQUIREMENTS'}
         </button>
       </div>
 

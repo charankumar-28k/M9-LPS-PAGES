@@ -1,10 +1,16 @@
-import { useMemo, useState } from 'react';
-import { Briefcase, Download, Eye, EyeOff, Pencil, Plus, TrendingUp, UserCheck } from 'lucide-react';
-import { PRODUCT_MANAGERS, RELATIONSHIP_MANAGERS } from '../../data/team.js';
-import useLocalStorage from '../../hooks/useLocalStorage.js';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Briefcase, Download, Eye, EyeOff, Pencil, Plus, Trash2, TrendingUp, UserCheck } from 'lucide-react';
 import { downloadCsv, toCsv } from '../../utils/csv.js';
 import SearchBar from '../../components/common/SearchBar.jsx';
 import Modal from '../../components/common/Modal.jsx';
+import { supabase } from '../../lib/supabaseClient.js';
+import { createAuthenticatedApiClient } from '../../../../../shared/auth/apiClient.js';
+
+const apiFetch = createAuthenticatedApiClient(async () => {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  return data?.session?.access_token || null;
+});
 
 const TABS = [
   { key: 'rm', label: 'Relationship Manager', icon: UserCheck },
@@ -17,11 +23,72 @@ export default function UsersPage() {
   const [activeTab, setActiveTab] = useState('rm');
   const [q, setQ] = useState('');
   const [visiblePasswords, setVisiblePasswords] = useState({});
-  const [rms, setRms] = useLocalStorage('m9_relationship_managers', RELATIONSHIP_MANAGERS);
-  const [pms, setPms] = useLocalStorage('m9_product_managers', PRODUCT_MANAGERS);
+  const [rms, setRms] = useState([]);
+  const [pms, setPms] = useState([]);
+  const [staffError, setStaffError] = useState('');
+  const [staffSuccess, setStaffSuccess] = useState('');
+  const [creating, setCreating] = useState(false);
+
+  const loadStaff = useCallback(async () => {
+    try {
+      let profiles = [];
+      let roles = [];
+      try {
+        const res = await apiFetch('/api/admin/staff');
+        profiles = res?.staff || [];
+        roles = res?.roles || [];
+      } catch (err) {
+        if (supabase) {
+          const [{ data: pData }, { data: rData }] = await Promise.all([
+            supabase.from('profiles').select('id, full_name, email, employee_id, region, availability_status'),
+            supabase.from('user_roles').select('user_id, role, is_active').in('role', ['rm', 'pm']),
+          ]);
+          profiles = pData || [];
+          roles = rData || [];
+        } else {
+          throw err;
+        }
+      }
+      const profileMap = new Map(profiles.map((p) => [p.id, p]));
+      const nextRms = [];
+      const nextPms = [];
+      for (const r of roles) {
+        if (!r.is_active) continue;
+        const p = profileMap.get(r.user_id) || {};
+        const row = {
+          id: r.user_id,
+          userId: p.employee_id || String(r.user_id).slice(0, 8).toUpperCase(),
+          name: p.full_name || p.email || 'Staff Member',
+          email: p.email || '',
+          password: '••••••••',
+          role: r.role === 'rm' ? 'Relationship Manager' : r.role === 'pm' ? 'Product Manager' : 'Admin',
+          region: p.region || 'General',
+          tasks: [],
+          deliveredThisWeek: 0,
+          deliveredThisMonth: 0,
+          totalRevenue: '₹0',
+          deliveredProducts: [],
+        };
+        if (r.role === 'rm') nextRms.push(row);
+        if (r.role === 'pm') nextPms.push(row);
+      }
+      setRms(nextRms);
+      setPms(nextPms);
+      setStaffError('');
+    } catch (err) {
+      setStaffError(err?.message || 'Failed to load staff accounts.');
+    }
+  }, []);
+
+  useEffect(() => {
+    loadStaff();
+  }, [loadStaff]);
 
   const [selectedPm, setSelectedPm] = useState(null);
   const [editMember, setEditMember] = useState(null);
+  const [editPasswordVisible, setEditPasswordVisible] = useState(false);
+  const [deletingId, setDeletingId] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [form, setForm] = useState({
     userId: '',
@@ -63,76 +130,119 @@ export default function UsersPage() {
     setAddOpen(true);
   };
 
-  const saveNewMember = (e) => {
+  const saveNewMember = async (e) => {
     e.preventDefault();
-    if (!form.name.trim() || !form.email.trim() || !form.userId.trim() || !form.password.trim()) return;
-
-    if (activeTab === 'rm') {
-      const newRm = {
-        id: `rm-${Date.now()}`,
-        userId: form.userId.trim(),
-        name: form.name.trim(),
-        email: form.email.trim(),
-        password: form.password.trim(),
-        role: form.role.trim() || 'Relationship Manager',
-        region: form.region.trim() || 'General',
-        tasks: [],
-      };
-      setRms((prev) => [newRm, ...prev]);
-    } else {
-      const newPm = {
-        id: `pm-${Date.now()}`,
-        userId: form.userId.trim(),
-        name: form.name.trim(),
-        email: form.email.trim(),
-        password: form.password.trim(),
-        role: form.role.trim() || 'Product Manager',
-        deliveredThisWeek: 0,
-        deliveredThisMonth: 0,
-        totalRevenue: '₹0',
-        deliveredProducts: [],
-      };
-      setPms((prev) => [newPm, ...prev]);
+    if (creating || !form.name.trim() || !form.email.trim() || !form.password.trim()) return;
+    try {
+      setCreating(true);
+      setStaffError('');
+      setStaffSuccess('');
+      const res = await apiFetch('/api/admin/staff', {
+        method: 'POST',
+        body: JSON.stringify({
+          employeeId: form.userId.trim() || null,
+          email: form.email.trim(),
+          fullName: form.name.trim(),
+          role: activeTab === 'rm' ? 'rm' : 'pm',
+          region: form.region.trim() || null,
+          password: form.password.trim(),
+        }),
+      });
+      if (res?.staff?.id) {
+        const created = {
+          id: res.staff.id,
+          userId: res.staff.employeeId || String(res.staff.id).slice(0, 8).toUpperCase(),
+          name: res.staff.fullName || form.name.trim(),
+          email: res.staff.email || form.email.trim(),
+          role: activeTab === 'rm' ? 'Relationship Manager' : 'Product Manager',
+          region: res.staff.region || 'General',
+          status: 'Active',
+          tasks: [],
+          deliveredThisWeek: 0,
+          deliveredThisMonth: 0,
+          totalRevenue: '₹0',
+          deliveredProducts: [],
+        };
+        if (activeTab === 'rm') {
+          setRms((prev) => [created, ...prev.filter((m) => m.id !== created.id)]);
+        } else {
+          setPms((prev) => [created, ...prev.filter((m) => m.id !== created.id)]);
+        }
+      }
+      loadStaff();
+      setStaffSuccess(`Created ${activeTab.toUpperCase()} account for ${form.name.trim()} (${form.email.trim()}).`);
+      setForm({
+        userId: '',
+        name: '',
+        email: '',
+        password: '',
+        role: activeTab === 'rm' ? 'Relationship Manager' : 'Product Manager',
+        region: '',
+      });
+      setAddOpen(false);
+    } catch (err) {
+      setStaffError(err?.message || 'Unable to provision staff account.');
+    } finally {
+      setCreating(false);
     }
-    setAddOpen(false);
   };
 
   const openEditModal = (member) => {
     setEditMember(member);
+    setEditPasswordVisible(false);
+    setStaffError('');
     setForm({
       userId: member.userId,
       name: member.name,
       email: member.email || '',
-      password: member.password,
+      password: '',
       role: member.role,
       region: member.region || '',
     });
   };
 
-  const saveEditMember = (e) => {
+  const saveEditMember = async (e) => {
     e.preventDefault();
-    if (!editMember || !form.name.trim() || !form.email.trim() || !form.password.trim()) return;
-
-    const updater = (prev) =>
-      prev.map((m) =>
-        m.id === editMember.id
-          ? {
-              ...m,
-              name: form.name.trim(),
-              email: form.email.trim(),
-              password: form.password.trim(),
-              role: form.role.trim() || m.role,
-              region: activeTab === 'rm' ? form.region.trim() || m.region : m.region,
-            }
-          : m
-      );
-
-    if (activeTab === 'rm') {
-      setRms(updater);
-    } else {
-      setPms(updater);
+    if (!editMember || !form.name.trim() || !form.email.trim()) return;
+    try {
+      setSavingEdit(true);
+      setStaffError('');
+      await apiFetch(`/api/admin/staff/${editMember.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          fullName: form.name.trim(),
+          email: form.email.trim(),
+          ...(form.password.trim() ? { password: form.password.trim() } : {}),
+          region: activeTab === 'rm' ? form.region.trim() || null : undefined,
+        }),
+      });
+      await loadStaff();
+      setStaffSuccess(`Updated ${form.name.trim()} (${editMember.userId}).`);
+      setEditMember(null);
+    } catch (err) {
+      setStaffError(err?.message || 'Unable to update staff member.');
+    } finally {
+      setSavingEdit(false);
     }
-    setEditMember(null);
+  };
+
+  const deleteMember = async (member) => {
+    if (!member?.id) return;
+    if (!window.confirm(`Delete ${member.name} (${member.userId}) completely?`)) return;
+    try {
+      setDeletingId(member.id);
+      setStaffError('');
+      setStaffSuccess('');
+      await apiFetch(`/api/admin/staff/${member.id}`, { method: 'DELETE' });
+      setRms((prev) => prev.filter((m) => m.id !== member.id));
+      setPms((prev) => prev.filter((m) => m.id !== member.id));
+      setStaffSuccess(`Deleted ${member.name} (${member.userId}) completely.`);
+      loadStaff();
+    } catch (err) {
+      setStaffError(err?.message || 'Unable to delete staff account.');
+    } finally {
+      setDeletingId('');
+    }
   };
 
   const exportPmProducts = (pm) => {
@@ -178,6 +288,11 @@ export default function UsersPage() {
       </div>
 
       <div className="mb-5">
+        {staffSuccess && (
+          <div className="mb-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800">
+            {staffSuccess}
+          </div>
+        )}
         <SearchBar
           className="max-w-md"
           value={q}
@@ -219,20 +334,8 @@ export default function UsersPage() {
                       <span className="truncate font-medium text-ink">{member.email || '—'}</span>
                     </div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-muted">Password</span>
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-mono font-medium text-ink">
-                          {isPwVisible ? member.password : '••••••••'}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => togglePassword(member.id)}
-                          aria-label={isPwVisible ? 'Hide password' : 'Show password'}
-                          className="rounded p-0.5 text-muted hover:text-ink"
-                        >
-                          {isPwVisible ? <EyeOff size={13} /> : <Eye size={13} />}
-                        </button>
-                      </div>
+                      <span className="text-muted">Auth Status</span>
+                      <span className="font-medium text-emerald-700">Active (Supabase Auth)</span>
                     </div>
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-muted">Role</span>
@@ -266,6 +369,16 @@ export default function UsersPage() {
                       Show Progress
                     </button>
                   )}
+                  <button
+                    type="button"
+                    disabled={deletingId === member.id}
+                    onClick={() => deleteMember(member)}
+                    title={`Delete ${member.name}`}
+                    aria-label={`Delete ${member.name}`}
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-red-200 bg-red-50 text-red-600 transition-colors hover:bg-red-100 hover:text-red-700 disabled:opacity-50"
+                  >
+                    <Trash2 size={14} />
+                  </button>
                 </div>
               </div>
             );
@@ -280,15 +393,20 @@ export default function UsersPage() {
         onClose={() => setAddOpen(false)}
         footer={
           <>
-            <button type="button" className="btn" onClick={() => setAddOpen(false)}>Cancel</button>
-            <button type="submit" form="add-member-form" className="btn btn-primary">
+            <button type="button" className="btn" onClick={() => setAddOpen(false)} disabled={creating}>Cancel</button>
+            <button type="submit" form="add-member-form" className="btn btn-primary" disabled={creating}>
               <Plus size={15} />
-              Save
+              {creating ? 'Creating...' : 'Create'}
             </button>
           </>
         }
       >
         <form id="add-member-form" onSubmit={saveNewMember} className="space-y-3">
+          {staffError && (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+              {staffError}
+            </div>
+          )}
           <label className="block text-xs font-medium text-muted">
             User ID
             <input
@@ -323,11 +441,12 @@ export default function UsersPage() {
             Password
             <input
               required
+              minLength={6}
               type="text"
               className="input mt-1"
               value={form.password}
               onChange={(e) => setForm({ ...form, password: e.target.value })}
-              placeholder="Set login password"
+              placeholder="Minimum 6 characters"
             />
           </label>
           <label className="block text-xs font-medium text-muted">
@@ -359,13 +478,20 @@ export default function UsersPage() {
         onClose={() => setEditMember(null)}
         footer={
           <>
-            <button type="button" className="btn" onClick={() => setEditMember(null)}>Cancel</button>
-            <button type="submit" form="edit-member-form" className="btn btn-primary">Save Changes</button>
+            <button type="button" className="btn" onClick={() => setEditMember(null)} disabled={savingEdit}>Cancel</button>
+            <button type="submit" form="edit-member-form" className="btn btn-primary" disabled={savingEdit}>
+              {savingEdit ? 'Saving...' : 'Save Changes'}
+            </button>
           </>
         }
       >
         {editMember && (
           <form id="edit-member-form" onSubmit={saveEditMember} className="space-y-3">
+            {staffError && (
+              <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+                {staffError}
+              </div>
+            )}
             <label className="block text-xs font-medium text-muted">
               Name
               <input
@@ -387,13 +513,24 @@ export default function UsersPage() {
             </label>
             <label className="block text-xs font-medium text-muted">
               Password
-              <input
-                required
-                type="text"
-                className="input mt-1"
-                value={form.password}
-                onChange={(e) => setForm({ ...form, password: e.target.value })}
-              />
+              <div className="relative mt-1">
+                <input
+                  minLength={6}
+                  type={editPasswordVisible ? 'text' : 'password'}
+                  className="input pr-10"
+                  value={form.password}
+                  onChange={(e) => setForm({ ...form, password: e.target.value })}
+                  placeholder="Enter new password (leave blank to keep current)"
+                />
+                <button
+                  type="button"
+                  onClick={() => setEditPasswordVisible((v) => !v)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-ink"
+                  aria-label={editPasswordVisible ? 'Hide password' : 'Show password'}
+                >
+                  {editPasswordVisible ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
+              </div>
             </label>
             <label className="block text-xs font-medium text-muted">
               Role

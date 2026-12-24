@@ -16,7 +16,6 @@ import {
   BOOKING_STATUS_BADGES,
   MANUAL_CHECKLIST_ITEMS,
   computeVerificationProgress,
-  generateSampleReceiptDataUrl,
 } from '../../utils/verificationUtils';
 import { computeQuotationPricing } from '../quotations/QuotationDetailModal';
 import { formatInr } from '../../utils/customerUtils';
@@ -29,6 +28,7 @@ export default function PaymentDetailsModal({ followUp, isOpen, onClose }) {
     profile,
     getVerificationForEnquiry,
     uploadPaymentProof,
+    updatePaymentScreenshot,
     verifyPaymentTransaction,
     rejectPaymentTransaction,
     toggleManualChecklistItem,
@@ -42,6 +42,9 @@ export default function PaymentDetailsModal({ followUp, isOpen, onClose }) {
   const [rejectReason, setRejectReason] = useState('');
   const [confirmBookingOpen, setConfirmBookingOpen] = useState(false);
   const [showManualPaymentForm, setShowManualPaymentForm] = useState(false);
+  const [savingPayment, setSavingPayment] = useState(false);
+  const [verifyingPayment, setVerifyingPayment] = useState(false);
+  const [verifyError, setVerifyError] = useState('');
   const [manualPaymentError, setManualPaymentError] = useState('');
   const [manualPaymentForm, setManualPaymentForm] = useState({
     totalPackageAmount: '',
@@ -49,9 +52,10 @@ export default function PaymentDetailsModal({ followUp, isOpen, onClose }) {
     amount: '',
     date: getLocalDateStr(),
     method: 'UPI',
+    paymentType: 'advance',
     reference: '',
     proofName: '',
-    proofDataUrl: '',
+    proofFile: null,
   });
 
   const enquiry = useMemo(
@@ -91,9 +95,10 @@ export default function PaymentDetailsModal({ followUp, isOpen, onClose }) {
       amount: String(paymentSummary.amountPaid || paymentSummary.advanceRequired || ''),
       date: latestTxn?.date || getLocalDateStr(),
       method: latestTxn?.method || 'UPI',
+      paymentType: latestTxn?.paymentType || 'advance',
       reference: latestTxn?.reference || '',
       proofName: '',
-      proofDataUrl: '',
+      proofFile: null,
     });
     setShowManualPaymentForm((prev) => !prev);
   };
@@ -101,93 +106,94 @@ export default function PaymentDetailsModal({ followUp, isOpen, onClose }) {
   const handleManualFileChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
+    setManualPaymentForm((prev) => ({
+      ...prev,
+      proofName: file.name,
+      proofFile: file,
+    }));
+  };
+
+  const handleDirectScreenshotUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (latestTxn?.id) {
+      await updatePaymentScreenshot(followUp.enquiryId, latestTxn.id, file);
+    } else {
       setManualPaymentForm((prev) => ({
         ...prev,
         proofName: file.name,
-        proofDataUrl: typeof reader.result === 'string' ? reader.result : '',
+        proofFile: file,
       }));
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const handleDirectScreenshotUpload = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
-      if (!dataUrl) return;
-      uploadPaymentProof(followUp.enquiryId, {
-        totalPackageAmount: paymentSummary.total || 150000,
-        advanceRequired: paymentSummary.advanceRequired || 45000,
-        amount:
-          latestTxn?.amount ||
-          paymentSummary.amountPaid ||
-          paymentSummary.advanceRequired ||
-          45000,
-        date: latestTxn?.date || getLocalDateStr(),
-        method: latestTxn?.method || 'UPI',
-        reference: latestTxn?.reference || `TXN-${Date.now()}`,
-        proofName: file.name,
-        proofDataUrl: dataUrl,
-      });
-    };
-    reader.readAsDataURL(file);
+      setShowManualPaymentForm(true);
+    }
     e.target.value = '';
   };
 
-  const handleManualPaymentSubmit = (e) => {
+  const handleManualPaymentSubmit = async (e) => {
     e.preventDefault();
+    if (savingPayment) return;
     setManualPaymentError('');
-    const fallbackUrl =
-      manualPaymentForm.proofDataUrl ||
-      generateSampleReceiptDataUrl({
-        customer: enquiry?.customer || followUp.customer,
-        enquiryId: followUp.enquiryId,
-        amount: manualPaymentForm.amount,
-        reference: manualPaymentForm.reference,
-        date: manualPaymentForm.date,
-      });
-
-    const res = uploadPaymentProof(followUp.enquiryId, {
-      ...manualPaymentForm,
-      proofDataUrl: fallbackUrl,
-      proofName: manualPaymentForm.proofName || 'payment-proof.svg',
-    });
-
-    if (!res?.success) {
-      setManualPaymentError(res?.error || 'Could not save advance payment details.');
+    if (!manualPaymentForm.proofFile) {
+      setManualPaymentError('Please upload a payment screenshot (JPEG, PNG, or WEBP) to save & verify payment.');
       return;
     }
+    setSavingPayment(true);
+    try {
+      const res = await uploadPaymentProof(followUp.enquiryId, {
+        ...manualPaymentForm,
+      });
 
-    setShowManualPaymentForm(false);
+      if (!res?.success) {
+        setManualPaymentError(res?.error || 'Could not save advance payment details.');
+        return;
+      }
+
+      setShowManualPaymentForm(false);
+    } finally {
+      setSavingPayment(false);
+    }
   };
 
-  const handleVerify = () => {
-    if (!latestTxn) return;
-    verifyPaymentTransaction(
-      followUp.enquiryId,
-      latestTxn.id,
-      user?.name || 'CRM Manager',
-      user?.role,
-      user?.id || user?.email || profile?.employeeId
-    );
+  const handleVerify = async () => {
+    if (!latestTxn || verifyingPayment) return;
+    setVerifyError('');
+    setVerifyingPayment(true);
+    try {
+      const res = await verifyPaymentTransaction(
+        followUp.enquiryId,
+        latestTxn.id,
+        user?.name || 'CRM Manager',
+        user?.role,
+        user?.id || user?.email || profile?.employeeId
+      );
+      if (!res?.success) {
+        setVerifyError(res?.error || 'Failed to verify payment. Please try again.');
+      }
+    } finally {
+      setVerifyingPayment(false);
+    }
   };
 
-  const handleReject = () => {
-    if (!latestTxn) return;
-    const res = rejectPaymentTransaction(
-      followUp.enquiryId,
-      latestTxn.id,
-      rejectReason,
-      user?.name || 'CRM Manager',
-      user?.role
-    );
-    if (res?.success) {
-      setRejectReason('');
-      setShowRejectBox(false);
+  const handleReject = async () => {
+    if (!latestTxn || verifyingPayment) return;
+    setVerifyError('');
+    setVerifyingPayment(true);
+    try {
+      const res = await rejectPaymentTransaction(
+        followUp.enquiryId,
+        latestTxn.id,
+        rejectReason,
+        user?.name || 'CRM Manager',
+        user?.role
+      );
+      if (res?.success) {
+        setRejectReason('');
+        setShowRejectBox(false);
+      } else {
+        setVerifyError(res?.error || 'Failed to reject payment.');
+      }
+    } finally {
+      setVerifyingPayment(false);
     }
   };
 
@@ -374,7 +380,7 @@ export default function PaymentDetailsModal({ followUp, isOpen, onClose }) {
                     />
                   </div>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
                   <input
                     type="text"
                     required
@@ -397,6 +403,17 @@ export default function PaymentDetailsModal({ followUp, isOpen, onClose }) {
                     <option>Card</option>
                     <option>Cash</option>
                   </select>
+                  <select
+                    value={manualPaymentForm.paymentType}
+                    onChange={(e) =>
+                      setManualPaymentForm({ ...manualPaymentForm, paymentType: e.target.value })
+                    }
+                    className="rounded-md border-[#EAE5DC] bg-white text-[13px]"
+                  >
+                    <option value="advance">Advance</option>
+                    <option value="partial">Partial</option>
+                    <option value="final">Final</option>
+                  </select>
                   <input
                     type="date"
                     value={manualPaymentForm.date}
@@ -406,18 +423,33 @@ export default function PaymentDetailsModal({ followUp, isOpen, onClose }) {
                     className="rounded-md border-[#EAE5DC] bg-white text-[13px]"
                   />
                 </div>
-                <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <label className="inline-flex items-center gap-2 text-[12px] text-[#292929] cursor-pointer">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#EAE5DC] bg-white font-semibold hover:border-[#C5A46D]">
+                      <Upload className="w-3.5 h-3.5 text-[#C5A46D]" />
+                      {manualPaymentForm.proofName ? `Uploaded: ${manualPaymentForm.proofName}` : 'Upload Payment Screenshot *'}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleManualFileChange}
+                      className="hidden"
+                    />
+                  </label>
                   <button
                     type="submit"
-                    className="px-4 py-1.5 rounded-full bg-[#292929] text-white text-[12px] font-semibold hover:opacity-90"
+                    disabled={savingPayment}
+                    className="px-4 py-1.5 rounded-full bg-[#292929] text-white text-[12px] font-semibold hover:opacity-90 disabled:opacity-50"
                   >
-                    Save Advance &amp; Proof
+                    {savingPayment ? 'Saving...' : 'Save Advance & Proof'}
                   </button>
                 </div>
               </form>
             )}
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-gutter-sm text-[13px] mb-3">
+            {!showManualPaymentForm && (
+              <>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-gutter-sm text-[13px] mb-3">
               <div className="p-2.5 rounded-md bg-[#F8F9FA] border border-[#E5E7EB]">
                 <span className="text-[11px] text-[#6B7280] block">Total Booking Amount</span>
                 <strong className="text-[#252525] text-[15px] tabular-nums">
@@ -470,97 +502,40 @@ export default function PaymentDetailsModal({ followUp, isOpen, onClose }) {
                 )}
               </dl>
             )}
+              </>
+            )}
 
-            {/* Uploaded Payment Proof */}
-            <div className="mt-4 pt-3 border-t border-[#E5E7EB] flex flex-col gap-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[12px] font-semibold text-[#252525] uppercase tracking-wider">
-                  Advance Payment Screenshot
-                </span>
-                <input
-                  ref={screenshotInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handleDirectScreenshotUpload}
-                  className="hidden"
-                />
-                <button
-                  type="button"
-                  onClick={() => screenshotInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-[#EAE5DC] bg-white text-[12px] font-semibold text-[#292929] hover:border-[#C5A46D]"
-                >
-                  <Upload className="w-3.5 h-3.5 text-[#C5A46D]" />
-                  {latestTxn ? 'Replace Screenshot' : 'Upload Screenshot'}
-                </button>
-              </div>
-
-              {latestTxn ? (
-                <div className="flex flex-col gap-3">
+            {/* Verification Actions */}
+            {latestTxn && (
+              <div className="mt-4 pt-3 border-t border-[#E5E7EB] flex flex-col gap-3">
                   {latestTxn.rejected && latestTxn.rejectionReason && (
                     <div className="rounded-md bg-[#FCE4E4] border border-[#F5C2C2] p-2.5 text-[13px] text-[#A83D3D]">
                       <strong>Rejected:</strong> {latestTxn.rejectionReason}
                     </div>
                   )}
 
-                  <div className="rounded-lg border border-[#E5E7EB] bg-[#F8F9FA] p-3 flex flex-col gap-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#6B7280]">
-                      <span>
-                        File: <strong className="text-[#252525]">{latestTxn.proofName}</strong> ·
-                        Uploaded: {latestTxn.uploadedAt}
-                      </span>
-                      <div className="flex items-center gap-2">
-                        {latestTxn.proofDataUrl && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => setEnlarged(true)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-[#E5E7EB] text-[#252525] hover:bg-[#F1F3F5]"
-                            >
-                              <Maximize2 className="w-3.5 h-3.5" />
-                              Preview
-                            </button>
-                            <a
-                              href={latestTxn.proofDataUrl}
-                              download={latestTxn.proofName || 'payment-proof.png'}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-[#E5E7EB] text-[#252525] hover:bg-[#F1F3F5]"
-                            >
-                              <Download className="w-3.5 h-3.5" />
-                              Download
-                            </a>
-                          </>
-                        )}
-                      </div>
+                  {verifyError && (
+                    <div className="rounded-md bg-[#FCE4E4] border border-[#F5C2C2] p-2.5 text-[12px] text-[#A83D3D]">
+                      {verifyError}
                     </div>
-
-                    {latestTxn.proofDataUrl && (
-                      <button
-                        type="button"
-                        onClick={() => setEnlarged(true)}
-                        className="w-full overflow-hidden rounded-md border border-[#E5E7EB] bg-white"
-                      >
-                        <img
-                          src={latestTxn.proofDataUrl}
-                          alt="Uploaded payment proof screenshot"
-                          className="w-full max-h-56 object-contain mx-auto"
-                        />
-                      </button>
-                    )}
-                  </div>
+                  )}
 
                   {!latestTxn.verified && !latestTxn.rejected && (
                     <div className="flex flex-wrap items-center gap-2 pt-1">
                       <button
                         type="button"
+                        disabled={verifyingPayment}
                         onClick={handleVerify}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#218653] text-white text-[13px] font-semibold hover:opacity-90"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#218653] text-white text-[13px] font-semibold hover:opacity-90 disabled:opacity-50"
                       >
                         <CheckCircle2 className="w-4 h-4" />
-                        Verify Advance Payment
+                        {verifyingPayment ? 'Verifying...' : 'Verify Advance Payment'}
                       </button>
                       <button
                         type="button"
+                        disabled={verifyingPayment}
                         onClick={() => setShowRejectBox((prev) => !prev)}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#FCE4E4] text-[#C45151] text-[13px] font-semibold hover:opacity-90"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#FCE4E4] text-[#C45151] text-[13px] font-semibold hover:opacity-90 disabled:opacity-50"
                       >
                         <XCircle className="w-4 h-4" />
                         Reject / Request Re-upload
@@ -603,13 +578,8 @@ export default function PaymentDetailsModal({ followUp, isOpen, onClose }) {
                       </div>
                     </div>
                   )}
-                </div>
-              ) : (
-                <p className="text-[13px] text-[#6B7280]">
-                  No advance payment screenshot uploaded yet.
-                </p>
-              )}
-            </div>
+              </div>
+            )}
           </section>
 
           {/* C. Booking Verification Checklist */}
@@ -723,8 +693,9 @@ export default function PaymentDetailsModal({ followUp, isOpen, onClose }) {
               <button
                 type="button"
                 onClick={() => {
-                  confirmCustomerBooking(followUp.enquiryId, user?.name, user?.role);
+                  const res = confirmCustomerBooking(followUp.enquiryId, user?.name, user?.role);
                   setConfirmBookingOpen(false);
+                  if (res?.success) onClose();
                 }}
                 className="px-4 py-1.5 rounded-full bg-[#218653] text-white text-[13px] font-semibold hover:opacity-90"
               >

@@ -1,51 +1,94 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { supabase } from '../../lib/supabaseClient';
+import { createAuthenticatedApiClient } from '../../../../../shared/auth/apiClient';
+import { useSharedCustomerProfile } from '../../shared/customerProfileStore';
 
-const INITIAL_ADDRESSES = [
-  {
-    id: 'addr-1',
-    label: 'Home (Primary)',
-    name: 'Ananya Sharma',
-    line: 'B-42, Defence Colony, New Delhi – 110024',
-    phone: '+91 98114 23890',
-    isDefault: true,
-  },
-  {
-    id: 'addr-2',
-    label: 'Parents Residence',
-    name: 'Rajesh & Kavita Sharma',
-    line: '18, Civil Lines, Jaipur, Rajasthan – 302006',
-    phone: '+91 98290 11234',
-    isDefault: false,
-  },
-];
+const apiFetch = createAuthenticatedApiClient(async () => {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  return data?.session?.access_token || null;
+});
 
 export default function AddressesPage() {
-  const [addresses, setAddresses] = useState(INITIAL_ADDRESSES);
+  const { profile } = useSharedCustomerProfile();
+  const [addresses, setAddresses] = useState([]);
   const [adding, setAdding] = useState(false);
   const [label, setLabel] = useState('');
   const [line, setLine] = useState('');
 
-  const setDefault = (id) => {
-    setAddresses((prev) => prev.map((a) => ({ ...a, isDefault: a.id === id })));
+  useEffect(() => {
+    let active = true;
+    apiFetch('/api/customer/addresses')
+      .then((res) => {
+        if (!active) return;
+        setAddresses(
+          (res?.addresses || []).map((a) => ({
+            id: a.id,
+            label: a.label,
+            name: a.recipient_name,
+            line: [a.line1, a.line2, a.city, a.state, a.pincode].filter(Boolean).join(', '),
+            phone: a.phone,
+            isDefault: Boolean(a.is_default),
+          }))
+        );
+      })
+      .catch(() => {
+        if (active) setAddresses([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const setDefault = async (id) => {
+    try {
+      await apiFetch(`/api/customer/addresses/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ isDefault: true }),
+      });
+      setAddresses((prev) => prev.map((a) => ({ ...a, isDefault: a.id === id })));
+    } catch {
+      // Ignore error
+    }
   };
 
-  const handleAdd = (e) => {
+  const handleAdd = async (e) => {
     e.preventDefault();
     if (!label.trim() || !line.trim()) return;
-    setAddresses((prev) => [
-      ...prev,
-      {
-        id: `addr-${Date.now()}`,
-        label: label.trim(),
-        name: 'Ananya Sharma',
-        line: line.trim(),
-        phone: '+91 98114 23890',
-        isDefault: false,
-      },
-    ]);
-    setLabel('');
-    setLine('');
-    setAdding(false);
+    try {
+      const res = await apiFetch('/api/customer/addresses', {
+        method: 'POST',
+        body: JSON.stringify({
+          label: label.trim(),
+          recipientName: profile.fullName || 'Customer',
+          phone: profile.phone || '9999999999',
+          line1: line.trim(),
+          city: profile.city || 'India',
+          state: 'India',
+          pincode: '000000',
+          isDefault: addresses.length === 0,
+        }),
+      });
+      const a = res?.address;
+      if (a) {
+        setAddresses((prev) => [
+          ...prev,
+          {
+            id: a.id,
+            label: a.label,
+            name: a.recipient_name,
+            line: a.line1,
+            phone: a.phone,
+            isDefault: Boolean(a.is_default),
+          },
+        ]);
+      }
+      setLabel('');
+      setLine('');
+      setAdding(false);
+    } catch {
+      // Keep form open on error
+    }
   };
 
   return (

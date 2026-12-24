@@ -17,6 +17,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
 import { STATUS_BADGE_MAP } from '../data/dashboardData';
 import {
   buildMailtoHref,
@@ -58,8 +59,14 @@ export default function EnquiryDetailsPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { enquiries, updateEnquiryStatus, logCommunication } = useApp();
+  const { user } = useAuth();
 
   const enquiry = enquiries.find((item) => item.id === id);
+
+  // Resolve RM display name: if assignedToId matches logged-in user, use their name
+  const assignedRmName = enquiry?.assignedToId && user?.id === enquiry.assignedToId
+    ? user.name
+    : enquiry?.assignedTo || '—';
 
   if (!enquiry) {
     return (
@@ -176,7 +183,7 @@ export default function EnquiryDetailsPage() {
               <InfoTile
                 icon={User}
                 label="Assigned RM"
-                value={enquiry.assignedTo}
+                value={assignedRmName}
                 subValue={
                   [
                     enquiry.assignedRmRegion,

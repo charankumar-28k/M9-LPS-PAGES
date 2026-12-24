@@ -1,4 +1,29 @@
+import crypto from 'node:crypto';
 import { createSupabaseUserClient } from './supabase.js';
+
+const AUTH_CACHE_TTL_MS = 10_000;
+const AUTH_CACHE_MAX = 500;
+const verifiedTokenCache = new Map();
+
+function getCachedUser(token) {
+  const key = crypto.createHash('sha256').update(token).digest('hex');
+  const entry = verifiedTokenCache.get(key);
+  if (!entry) return null;
+  if (Date.now() >= entry.expiresAt) {
+    verifiedTokenCache.delete(key);
+    return null;
+  }
+  return entry.user;
+}
+
+function setCachedUser(token, user) {
+  if (verifiedTokenCache.size >= AUTH_CACHE_MAX) {
+    const oldest = verifiedTokenCache.keys().next().value;
+    if (oldest) verifiedTokenCache.delete(oldest);
+  }
+  const key = crypto.createHash('sha256').update(token).digest('hex');
+  verifiedTokenCache.set(key, { user, expiresAt: Date.now() + AUTH_CACHE_TTL_MS });
+}
 
 export function isProductionRuntime() {
   return (
@@ -39,6 +64,7 @@ export function disableLegacyInProduction(_req, res, next) {
 
 /**
  * Verifies Supabase JWT via auth.getUser() and loads authoritative roles from public.user_roles.
+ * Runs getUser + user_roles + profiles concurrently to minimize latency.
  * Never trusts user_metadata or client-supplied role headers.
  */
 export async function requireAuth(req, res, next) {
@@ -58,22 +84,35 @@ export async function requireAuth(req, res, next) {
   }
 
   try {
+    const cached = getCachedUser(token);
+    if (cached) {
+      req.user = cached;
+      req.accessToken = token;
+      req.supabaseUser = userClient;
+      next();
+      return;
+    }
+
+    // Verify JWT first — cannot parallelize profile/role fetch without knowing the user id
     const { data: userData, error: userErr } = await userClient.auth.getUser(token);
     if (userErr || !userData?.user) {
       res.status(401).json({ error: 'Invalid or expired authentication token.' });
       return;
     }
 
+    const userId = userData.user.id;
+
+    // Fetch roles and profile concurrently
     const [{ data: roleRows, error: roleErr }, { data: profileRow, error: profErr }] = await Promise.all([
       userClient
         .from('user_roles')
         .select('role')
-        .eq('user_id', userData.user.id)
+        .eq('user_id', userId)
         .eq('is_active', true),
       userClient
         .from('profiles')
         .select('availability_status, full_name')
-        .eq('id', userData.user.id)
+        .eq('id', userId)
         .maybeSingle(),
     ]);
 
@@ -89,11 +128,12 @@ export async function requireAuth(req, res, next) {
 
     const roles = (roleRows || []).map((r) => r.role);
     req.user = {
-      id: userData.user.id,
+      id: userId,
       email: userData.user.email || '',
       fullName: profileRow?.full_name || '',
       roles,
     };
+    setCachedUser(token, req.user);
     req.accessToken = token;
     req.supabaseUser = userClient;
     next();

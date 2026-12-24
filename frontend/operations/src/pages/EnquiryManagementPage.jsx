@@ -101,14 +101,12 @@ export default function EnquiryManagementPage({ onlyMine = false }) {
   const [viewQuoteState, setViewQuoteState] = useState(null);
   const [followUpTarget, setFollowUpTarget] = useState(null);
 
-  // Role-based scope: RM sees enquiries assigned to them; Admin sees all
+  // Role-based scope: RLS on the backend already enforces that RMs only receive their
+  // assigned enquiries from the API. No client-side UUID filter needed — it causes 0
+  // results when assignedToId hasn't been populated yet on the first hydration cycle.
   const scopedEnquiries = useMemo(() => {
-    if (isAdmin && !onlyMine) return enquiries;
-    if (isAdmin) return enquiries;
-    return enquiries.filter(
-      (item) => item.assignedTo === profile.name || item.assignedTo === user?.name
-    );
-  }, [enquiries, isAdmin, onlyMine, profile.name, user?.name]);
+    return enquiries;
+  }, [enquiries]);
 
   // Exact 4 Summary Cards:
   // Row 1: 1. New Enquiries (#E8F0FE), 2. Confirmed Enquiries (#DDF3E5)
@@ -915,14 +913,16 @@ export default function EnquiryManagementPage({ onlyMine = false }) {
                     Delete
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => downloadQuotationPdf(q, enq)}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white border border-[#EAE5DC] text-[#292929] text-[12px] font-medium hover:border-[#C5A46D]"
-                >
-                  <Download className="w-3.5 h-3.5 text-[#C5A46D]" />
-                  Download PDF
-                </button>
+                {q.status !== 'Draft' && q.sentToDashboard !== false && (
+                  <button
+                    type="button"
+                    onClick={() => downloadQuotationPdf(q, enq)}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white border border-[#EAE5DC] text-[#292929] text-[12px] font-medium hover:border-[#C5A46D]"
+                  >
+                    <Download className="w-3.5 h-3.5 text-[#C5A46D]" />
+                    Download PDF
+                  </button>
+                )}
               </div>
 
               {!isApproved ? (

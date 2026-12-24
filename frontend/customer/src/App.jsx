@@ -228,13 +228,35 @@ export default function App() {
       customerProfileRepository.syncSessionEmail(activeEmail);
 
       const { profile } = await fetchUserProfileAndRoles(supabase, session.user.id);
-      if (active && profile) {
+      const metaName = session.user.user_metadata?.full_name || '';
+      const metaPhone = session.user.user_metadata?.phone || '';
+      const resolvedName = profile?.full_name || metaName || undefined;
+      const resolvedPhone = profile?.phone || metaPhone || undefined;
+
+      if (active && (!profile?.full_name && metaName)) {
+        // Backfill profiles.full_name from auth metadata on first sign-in
+        fetch('/api/customer/profile', {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${session.access_token}`,
+          },
+          body: JSON.stringify({ fullName: metaName, ...(metaPhone ? { phone: metaPhone } : {}) }),
+        }).catch(() => {
+          supabase
+            .from('profiles')
+            .update({ full_name: metaName, ...(metaPhone ? { phone: metaPhone } : {}) })
+            .eq('id', session.user.id);
+        });
+      }
+
+      if (active && (profile || resolvedName)) {
         customerProfileRepository.save({
-          customerId: profile.customer_code || session.user.id,
-          fullName: profile.full_name || undefined,
-          email: profile.email || activeEmail,
-          phone: profile.phone || undefined,
-          city: profile.city || undefined,
+          customerId: profile?.customer_code || session.user.id,
+          fullName: resolvedName,
+          email: profile?.email || activeEmail,
+          phone: resolvedPhone,
+          city: profile?.city || undefined,
         });
       }
     };

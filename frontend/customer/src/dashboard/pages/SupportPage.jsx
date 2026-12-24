@@ -1,17 +1,33 @@
 import React, { useState } from 'react';
+import { supabase } from '../../lib/supabaseClient';
+import { createAuthenticatedApiClient } from '../../../../../shared/auth/apiClient';
+
+const apiFetch = createAuthenticatedApiClient(async () => {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  return data?.session?.access_token || null;
+});
 
 export default function SupportPage() {
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
   const [sent, setSent] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!subject.trim() || !message.trim()) return;
-    setSent(true);
-    setSubject('');
-    setMessage('');
-    setTimeout(() => setSent(false), 4000);
+    try {
+      await apiFetch('/api/customer/support-tickets', {
+        method: 'POST',
+        body: JSON.stringify({ subject: subject.trim(), message: message.trim() }),
+      });
+      setSent(true);
+      setSubject('');
+      setMessage('');
+      setTimeout(() => setSent(false), 4000);
+    } catch {
+      // Keep message on failure
+    }
   };
 
   return (
